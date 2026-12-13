@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>그림책제조기 v1213-2 | PicBook Maker</title>
+<title>그림책제조기 v1213-3 | PicBook Maker</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300;400;600&family=Noto+Sans+KR:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap');
 :root{
@@ -145,7 +145,7 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 <body>
 <div class="wrap">
 <div class="hdr">
-  <h1>📖 그림책<span>제조기</span> <span style="font-size:11px;color:var(--dim);font-weight:400">v1213-2 · NAI V5</span></h1>
+  <h1>📖 그림책<span>제조기</span> <span style="font-size:11px;color:var(--dim);font-weight:400">v1213-3 · NAI V5</span></h1>
   <p class="sub">씨앗 한 톨(단어·주제·사진) → 큐레이터가 해석·논평·영문 프롬프트 집필 → 화가(이미지 모델)가 그린다 → 클릭 한 번으로 Google Drive</p>
   <div style="margin-top:8px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap">
     <button id="newWorkBtn" class="btn-sm" style="border-color:rgba(125,211,168,.4);color:var(--green)">🆕 새 작품</button>
@@ -202,7 +202,7 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 <div class="card">
   <div class="card-hdr"><span class="card-title">➕ 모델 붙여넣기</span><span style="font-size:9px;color:var(--dim)">이름이나 링크 하나면 끝</span></div>
   <div class="card-body" style="font-size:10px;color:var(--dim)">
-    <input type="text" class="inp" id="xIn" style="width:100%;font-size:11px" placeholder="예) fal.ai/models/fal-ai/flux-pro · huggingface.co/… · civitai.com/models/… · openrouter.ai/… · gpt-6.3-astra · kimi-k3.1 · https://내API주소/v1 모델이름">
+    <input type="text" class="inp" id="xIn" style="width:100%;font-size:11px" placeholder="예) wavespeed.ai/models/… · fal.ai/models/fal-ai/flux-pro · huggingface.co/… · civitai.com/models/… · openrouter.ai/… · gpt-6.3-astra · kimi-k3.1 · https://내API주소/v1 모델이름">
     <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-top:5px">
       <select class="inp" id="xKind" style="font-size:10px" title="알아서 고르지만 틀리면 바꿔라"></select>
       <select class="inp" id="xRole" style="font-size:10px"><option value="img">🖌️ 화가</option><option value="cur">🎩 큐레이터</option></select>
@@ -248,6 +248,12 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
       <label class="opt"><input type="checkbox" name="imgEng" value="gptpro"> GPT Image 2.6 Sunburst</label>
       <label class="opt"><input type="checkbox" name="imgEng" value="grok"> Grok Imagine 2.0</label>
       <label class="opt"><input type="checkbox" name="imgEng" value="grokpro"> Grok Imagine 2.0 고화질</label>
+    </div>
+    <div style="font-size:9px;font-weight:600;color:var(--dim);margin:4px 0 2px">⚕️ Hermes에서 쓰던 것</div>
+    <div class="optgrid">
+      <label class="opt"><input type="checkbox" name="imgEng" value="muse"> Meta Muse Image 1.0</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="civzimg"> Civitai Z-Image Turbo</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="civanima"> Civitai Anima (애니·태그)</label>
     </div>
     <div id="customEngWrap"></div>
     <div style="margin-top:8px;padding:8px;border:1px dashed var(--border);border-radius:6px">
@@ -431,13 +437,14 @@ const API_KEYS_CONFIG=[
   {id:'xai',label:'🤖 xAI (Grok 텍스트 + Imagine)',placeholder:'xai-...'},
   {id:'novelai',label:'🎨 NovelAI (주력 화가 · V5)',placeholder:'pst-...'},
   {id:'deepseek',label:'💰 DeepSeek',placeholder:'sk-...'},
-  {id:'meta',label:'♾️ Meta Model API (Muse Spark)',placeholder:'ai.developer.meta.com 키'},
+  {id:'meta',label:'♾️ Meta Model API (Muse Spark + Muse Image · Hermes의 LLAMA_API_KEY)',placeholder:'ai.developer.meta.com 키'},
   {id:'groq',label:'🚀 Groq',placeholder:'gsk_...'},
   {id:'cerebras',label:'⚡ Cerebras',placeholder:'csk-...'},
   {id:'openrouter',label:'🛣️ OpenRouter (400+모델·가성비 라우팅)',placeholder:'sk-or-v1-...'},
   {id:'fal',label:'⚡ fal (FLUX 등 그림 · Hermes 기본 화가)',placeholder:'fal 키 (id:secret)'},
   {id:'civitai',label:'🧩 Civitai (체크포인트로 그리기)',placeholder:'civitai 키'},
   {id:'huggingface',label:'🤗 Hugging Face',placeholder:'hf_...'},
+  {id:'wavespeed',label:'🌊 WaveSpeed (Hermes · Seedream·Z-Image·Wan 등)',placeholder:'wsk_...'},
   {id:'replicate',label:'🔁 Replicate (브라우저 직통 막힐 수 있음)',placeholder:'r8_...'},
   {id:'together',label:'🤝 Together',placeholder:'키'},
   {id:'inception',label:'🌊 Inception (Mercury)',placeholder:'키'},
@@ -729,7 +736,7 @@ function parseCuratorJSON(raw){
 }
 
 // ===== 이미지 엔진 =====
-const IMG_LABELS={nai:'NovelAI V5 Full',nai5c:'NovelAI V5 Curated',nai45:'NovelAI V4.5 Full',nanobana3:'NanoBanana 3',nanobana21:'NanoBanana 2.1',nanobana2lite:'NanoBanana 2 Lite',nanobanapro:'NanoBanana Pro',gpt:'GPT Image 2.6 Flare',gptpro:'GPT Image 2.6 Sunburst',grok:'Grok Imagine 2.0',grokpro:'Grok Imagine 2.0 고화질'};
+const IMG_LABELS={muse:'Meta Muse Image 1.0',civzimg:'Civitai Z-Image Turbo',civanima:'Civitai Anima',nai:'NovelAI V5 Full',nai5c:'NovelAI V5 Curated',nai45:'NovelAI V4.5 Full',nanobana3:'NanoBanana 3',nanobana21:'NanoBanana 2.1',nanobana2lite:'NanoBanana 2 Lite',nanobanapro:'NanoBanana Pro',gpt:'GPT Image 2.6 Flare',gptpro:'GPT Image 2.6 Sunburst',grok:'Grok Imagine 2.0',grokpro:'Grok Imagine 2.0 고화질'};
 const ORI={
   landscape:{gemini:'16:9',gpt:'1536x1024',grok:'16:9',nai:[1216,832]},
   portrait:{gemini:'2:3',gpt:'1024x1536',grok:'2:3',nai:[832,1216]},
@@ -746,6 +753,9 @@ async function genImage(eng,scene,ori,signal){
     case 'gptpro': return genGPT(scene.prompt_natural,'gpt-image-2.6-sunburst',o.gpt,signal);
     case 'grok': return genGrok(scene.prompt_natural,'low',o.grok,signal);
     case 'grokpro': return genGrok(scene.prompt_natural,'medium',o.grok,signal);
+    case 'muse': return genMeta(scene.prompt_natural,'muse-image-1.0',o.gpt,signal);
+    case 'civzimg': return genCustom({id:'civzimg',kind:'civitai',model:'eco:zImage:turbo',keyId:'civitai',dialect:'natural',label:'Civitai Z-Image'},scene,ori,signal);
+    case 'civanima': return genCustom({id:'civanima',kind:'civitai',model:'eco:anima',keyId:'civitai',dialect:'tags',label:'Civitai Anima'},scene,ori,signal);
     case 'nai': return genNAI(scene,'nai-diffusion-5-full',o.nai,signal);
     case 'nai5c': return genNAI(scene,'nai-diffusion-5-curated',o.nai,signal);
     case 'nai45': return genNAI(scene,'nai-diffusion-4-5-full',o.nai,signal);
@@ -782,6 +792,12 @@ async function genGrok(prompt,quality,ratio,signal,model){
   if(d?.data?.[0]?.url)return d.data[0].url;throw new Error('Grok: 이미지 없음');
 }
 
+// Meta Muse Image 1.0 — Hermes에서 쓰던 그대로 (meta 키 = LLAMA_API_KEY)
+async function genMeta(prompt,model,size,signal){
+  const key=getKey('meta');if(!key)throw new Error('Meta 키 필요 (Hermes의 LLAMA_API_KEY)');
+  const d=await xJSON(await xFetch('https://api.meta.ai/v1/images/generations',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({model,prompt:prompt.slice(0,4000),n:1,size})},'Meta',signal),'Meta');
+  const u=findImg(d);if(!u)throw new Error('Meta: 응답에 그림이 없다');return u;
+}
 // ===== 🎨 NAI 설정 (v1213) =====
 // 네거티브 프리셋 — NAI 웹의 Heavy/Light/Human Focus와 같은 뜻. API는 ucPreset 숫자만으로 붙여 주지 않으니 직접 붙인다.
 const NAI_UC={
@@ -914,7 +930,7 @@ const KIND_INFO={ // 회사 → 키 칸 · 기본 역할 · 화가 프롬프트 
   nous:{name:'Nous Portal',key:'nous',cur:'nous'},moonshot:{name:'Kimi(Moonshot)',key:'moonshot',cur:'moonshot'},zai:{name:'Z.ai(GLM)',key:'zai',cur:'zai'},
   minimax:{name:'MiniMax',key:'minimax',cur:'minimax'},mistral:{name:'Mistral',key:'mistral',cur:'mistral'},
   fal:{name:'fal',key:'fal',img:true},replicate:{name:'Replicate',key:'replicate',img:true},civitai:{name:'Civitai',key:'civitai',img:true,tags:true},
-  nai:{name:'NovelAI',key:'novelai',img:true,tags:true},compat:{name:'OpenAI 호환 주소',key:null},
+  nai:{name:'NovelAI',key:'novelai',img:true,tags:true},wavespeed:{name:'WaveSpeed',key:'wavespeed',img:true},compat:{name:'OpenAI 호환 주소',key:null},
 };
 const IMG_RE=/image|imagine|banana|flux|diffusion|sdxl|sd3|stable-?diffusion|dall-?e|seedream|recraft|ideogram|hidream|qwen-image|kolors|playground|pony|illustrious|noob|anima|checkpoint|imagen|auraflow|lumina|kandinsky|riverflow|gpt-image|photon|reve/i;
 function xEngs(){try{return JSON.parse(localStorage.getItem(XENG_KEY)||'[]');}catch(e){return [];}}
@@ -933,6 +949,8 @@ function modelParse(raw){
     if(h==='huggingface.co'&&seg.length>=2&&!['spaces','datasets','docs','blog'].includes(seg[0]))return out('hf',seg[0]+'/'+seg[1]);
     if(h==='replicate.com'&&seg.length>=2)return out('replicate',seg[0]+'/'+seg[1]);
     if(h==='civitai.com'&&seg[0]==='models'&&seg[1]){const v=url.searchParams.get('modelVersionId');return out('civitai',seg[1]+(v?'@'+v:''),{label:'Civitai '+(seg[2]||seg[1]).slice(0,30)});}
+    if(h==='wavespeed.ai'&&seg[0]==='models'&&seg[1])return out('wavespeed',seg.slice(1).filter(x=>x!=='llms.txt').join('/'));
+    if(h==='api.wavespeed.ai'&&seg[0]==='api')return out('wavespeed',seg.slice(2).join('/'));
     if(h==='together.ai'&&seg[0]==='models'&&seg[1])return out('together',seg.slice(1).join('/'));
     if(/novelai/.test(h))return out('nai','nai-diffusion-5-full');
     if(h.endsWith('aistudio.google.com')||h.endsWith('ai.google.dev')){const m=url.searchParams.get('model');if(m)return out('gemini',m);}
@@ -945,6 +963,8 @@ function modelParse(raw){
   if(/^urn:air:/i.test(m))return out('civitai',m,{label:'Civitai '+m.split(':').pop()});
   if(/^nai-diffusion/i.test(m))return out('nai',m,{label:'NovelAI '+m.replace('nai-diffusion-','')});
   if(/^fal-ai\//i.test(m))return out('fal',m);
+  if(/^wavespeed[:/]/i.test(m))return out('wavespeed',m.replace(/^wavespeed:/i,''));
+  if(/^muse-image/i.test(m))return out('meta',m,{role:'img'});
   if(/^(gemini|imagen|nano-?banana|gemma)/i.test(m))return out('gemini',m);
   if(/^(gpt|o\d|dall-e|chatgpt|codex)/i.test(m))return out('openai',m);
   if(/^claude/i.test(m))return out('anthropic',m);
@@ -1021,6 +1041,7 @@ async function genCustom(x,scene,ori,signal){
     case 'openai':return genGPT(scene.prompt_natural,x.model,o.gpt,signal);
     case 'xai':return genGrok(scene.prompt_natural,'medium',o.grok,signal,x.model);
     case 'nai':return genNAI(scene,x.model,o.nai,signal);
+    case 'meta':return genMeta(scene.prompt_natural,x.model,o.gpt,signal);
   }
   need();let r,d,url;
   if(x.kind==='or'){
@@ -1041,6 +1062,18 @@ async function genCustom(x,scene,ori,signal){
   } else if(x.kind==='replicate'){
     r=await xFetch(`https://api.replicate.com/v1/models/${x.model}/predictions`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key,Prefer:'wait=60'},body:JSON.stringify({input:{prompt:prompt.slice(0,4000),negative_prompt:neg||undefined,aspect_ratio:o.grok,width:w,height:h}})},'Replicate',signal);
     d=await xJSON(r,'Replicate');
+  } else if(x.kind==='wavespeed'){
+    r=await xFetch('https://api.wavespeed.ai/api/v3/'+x.model,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({prompt:prompt.slice(0,4000),negative_prompt:neg||undefined,size:w+'*'+h,seed:-1,enable_sync_mode:true,enable_safety_checker:false})},'WaveSpeed',signal);
+    d=await xJSON(r,'WaveSpeed');
+    const g=d?.data?.urls?.get||(d?.data?.id?`https://api.wavespeed.ai/api/v3/predictions/${d.data.id}/result`:null);
+    for(let i=0;i<60&&g&&!(d?.data?.outputs||[]).length;i++){ // 동기 대기가 끝나도 아직이면 2초마다 확인 (최대 2분)
+      const st=d?.data?.status;if(st==='failed'||st==='cancelled')throw new Error('WaveSpeed: '+(d.data.error||st));
+      await new Promise(res=>setTimeout(res,2000));if(signal?.aborted)throw new Error('취소됨');
+      d=await xJSON(await xFetch(g,{headers:{Authorization:'Bearer '+key}},'WaveSpeed',signal),'WaveSpeed');}
+  } else if(x.kind==='civitai'&&/^eco:/.test(x.model)){ // 체크포인트 없는 Civitai 내장 모델 (Z-Image, Anima…)
+    const [,eco,mdl]=x.model.split(':'),pre={zImage:{cfgScale:1,steps:9},anima:{cfgScale:4,steps:30}}[eco]||{cfgScale:4,steps:25};
+    r=await xFetch('https://orchestration.civitai.com/v2/consumer/workflows?wait=90',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({steps:[{$type:'imageGen',input:{engine:'sdcpp',ecosystem:eco,operation:'createImage',...(mdl?{model:mdl}:{}),prompt:prompt.slice(0,3000),negativePrompt:neg||'worst quality, low quality, blurry, bad anatomy',width:w,height:h,...pre}}]})},'Civitai',signal);
+    d=await xJSON(r,'Civitai');
   } else if(x.kind==='civitai'){
     let air=x.model;
     if(!/^urn:air:/i.test(air)){ // 모델 번호 → 공개 API로 AIR 주소 알아내기
