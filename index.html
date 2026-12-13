@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>그림책제조기 v1213 | PicBook Maker</title>
+<title>그림책제조기 v1213-3 | PicBook Maker</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300;400;600&family=Noto+Sans+KR:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap');
 :root{
@@ -145,7 +145,7 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 <body>
 <div class="wrap">
 <div class="hdr">
-  <h1>📖 그림책<span>제조기</span> <span style="font-size:11px;color:var(--dim);font-weight:400">v1213 · NAI V5</span></h1>
+  <h1>📖 그림책<span>제조기</span> <span style="font-size:11px;color:var(--dim);font-weight:400">v1213-3 · NAI V5</span></h1>
   <p class="sub">씨앗 한 톨(단어·주제·사진) → 큐레이터가 해석·논평·영문 프롬프트 집필 → 화가(이미지 모델)가 그린다 → 클릭 한 번으로 Google Drive</p>
   <div style="margin-top:8px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap">
     <button id="newWorkBtn" class="btn-sm" style="border-color:rgba(125,211,168,.4);color:var(--green)">🆕 새 작품</button>
@@ -200,6 +200,22 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 </div>
 
 <div class="card">
+  <div class="card-hdr"><span class="card-title">➕ 모델 붙여넣기</span><span style="font-size:9px;color:var(--dim)">이름이나 링크 하나면 끝</span></div>
+  <div class="card-body" style="font-size:10px;color:var(--dim)">
+    <input type="text" class="inp" id="xIn" style="width:100%;font-size:11px" placeholder="예) wavespeed.ai/models/… · fal.ai/models/fal-ai/flux-pro · huggingface.co/… · civitai.com/models/… · openrouter.ai/… · gpt-6.3-astra · kimi-k3.1 · https://내API주소/v1 모델이름">
+    <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-top:5px">
+      <select class="inp" id="xKind" style="font-size:10px" title="알아서 고르지만 틀리면 바꿔라"></select>
+      <select class="inp" id="xRole" style="font-size:10px"><option value="img">🖌️ 화가</option><option value="cur">🎩 큐레이터</option></select>
+      <input type="password" class="inp" id="xKey" placeholder="이 회사 키 (처음 한 번)" style="font-size:10px;width:130px;display:none">
+      <button class="btn-sm" id="xAdd">장착</button>
+      <button class="btn-sm" id="xOrImg" title="OpenRouter가 가진 그림 모델을 다 불러와 누르면 바로 화가로 장착">🛣️ OR 그림 모델 목록</button>
+    </div>
+    <div id="xInfo" style="margin-top:4px;line-height:1.5"></div>
+    <div id="xList" style="margin-top:3px;max-height:140px;overflow:auto"></div>
+  </div>
+</div>
+
+<div class="card">
   <div class="card-hdr"><span class="card-title">🖌️ 화가 (이미지 엔진)</span></div>
   <div class="card-body">
     <div style="font-size:9px;font-weight:600;color:var(--accent);margin:2px 0;display:flex;justify-content:space-between"><span>🎨 NovelAI — 주력</span><span id="naiAnlas" style="font-weight:400;color:var(--dim)"></span></div>
@@ -233,6 +249,13 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
       <label class="opt"><input type="checkbox" name="imgEng" value="grok"> Grok Imagine 2.0</label>
       <label class="opt"><input type="checkbox" name="imgEng" value="grokpro"> Grok Imagine 2.0 고화질</label>
     </div>
+    <div style="font-size:9px;font-weight:600;color:var(--dim);margin:4px 0 2px">⚕️ Hermes에서 쓰던 것</div>
+    <div class="optgrid">
+      <label class="opt"><input type="checkbox" name="imgEng" value="muse"> Meta Muse Image 1.0</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="civzimg"> Civitai Z-Image Turbo</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="civanima"> Civitai Anima (애니·태그)</label>
+    </div>
+    <div id="customEngWrap"></div>
     <div style="margin-top:8px;padding:8px;border:1px dashed var(--border);border-radius:6px">
       <div style="font-size:9px;font-weight:600;color:var(--accent2);margin-bottom:4px">🖼️ NAI 모방 원본 (흉내 낼 그림 한 장)</div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:9.5px;color:var(--dim)">
@@ -393,7 +416,18 @@ const PROVIDERS = {
     {id:'or-merc25',name:'Mercury 2.5 초고속 (9/8) $0.04/0.15',m:'inception/mercury-2.5',tag:'fast',re:true},
     {id:'or-glim30',name:'Muse Glimmer 30B $0.35/1.5',m:'meta/muse-glimmer-30b',tag:'fast',vision:true,re:true},
   ]},
+  // ↓ 붙여넣기 추가기로 채우는 회사들 (OpenAI 호환). 모델이 없으면 목록에 안 보인다.
+  inception:{name:'🌊 Inception (Mercury)',color:'openrouter',apiType:'openai',baseUrl:'https://api.inceptionlabs.ai/v1',keyId:'inception',vision:false,models:[]},
+  huggingface:{name:'🤗 Hugging Face',color:'openrouter',apiType:'openai',baseUrl:'https://router.huggingface.co/v1',keyId:'huggingface',vision:true,models:[]},
+  together:{name:'🤝 Together',color:'openrouter',apiType:'openai',baseUrl:'https://api.together.xyz/v1',keyId:'together',vision:true,models:[]},
+  nous:{name:'⚕️ Nous Portal (Hermes)',color:'openrouter',apiType:'openai',baseUrl:'https://inference-api.nousresearch.com/v1',keyId:'nous',vision:false,models:[]},
+  moonshot:{name:'🌙 Kimi',color:'openrouter',apiType:'openai',baseUrl:'https://api.moonshot.ai/v1',keyId:'moonshot',vision:true,models:[]},
+  zai:{name:'🇿 Z.ai GLM',color:'openrouter',apiType:'openai',baseUrl:'https://api.z.ai/api/paas/v4',keyId:'zai',vision:true,models:[]},
+  minimax:{name:'🔷 MiniMax',color:'openrouter',apiType:'openai',baseUrl:'https://api.minimax.io/v1',keyId:'minimax',vision:false,models:[]},
+  mistral:{name:'🌬️ Mistral',color:'openrouter',apiType:'openai',baseUrl:'https://api.mistral.ai/v1',keyId:'mistral',vision:true,models:[]},
 };
+// 🔌 붙여넣기로 만든 'OpenAI 호환 주소' 회사들 복원
+(function(){try{JSON.parse(localStorage.getItem('pb_custom_provs')||'[]').forEach(x=>{if(!PROVIDERS[x.pid])PROVIDERS[x.pid]={name:x.name,color:'openrouter',apiType:'openai',baseUrl:x.baseUrl,keyId:x.pid,vision:true,models:[]};});}catch(e){}})();
 // 🛰️ 레이더가 채용한 모델(localStorage)을 부팅 시 복원
 (function(){try{const c=JSON.parse(localStorage.getItem('pb_hub_custom')||'[]');c.forEach(x=>{const p=PROVIDERS[x.pid];if(p&&!p.models.some(m=>m.m===x.m))p.models.push({id:x.id,name:x.name,m:x.m,tag:'new',vision:!!x.vision});});}catch(e){}})();
 const API_KEYS_CONFIG=[
@@ -403,11 +437,24 @@ const API_KEYS_CONFIG=[
   {id:'xai',label:'🤖 xAI (Grok 텍스트 + Imagine)',placeholder:'xai-...'},
   {id:'novelai',label:'🎨 NovelAI (주력 화가 · V5)',placeholder:'pst-...'},
   {id:'deepseek',label:'💰 DeepSeek',placeholder:'sk-...'},
-  {id:'meta',label:'♾️ Meta Model API (Muse Spark)',placeholder:'ai.developer.meta.com 키'},
+  {id:'meta',label:'♾️ Meta Model API (Muse Spark + Muse Image · Hermes의 LLAMA_API_KEY)',placeholder:'ai.developer.meta.com 키'},
   {id:'groq',label:'🚀 Groq',placeholder:'gsk_...'},
   {id:'cerebras',label:'⚡ Cerebras',placeholder:'csk-...'},
   {id:'openrouter',label:'🛣️ OpenRouter (400+모델·가성비 라우팅)',placeholder:'sk-or-v1-...'},
+  {id:'fal',label:'⚡ fal (FLUX 등 그림 · Hermes 기본 화가)',placeholder:'fal 키 (id:secret)'},
+  {id:'civitai',label:'🧩 Civitai (체크포인트로 그리기)',placeholder:'civitai 키'},
+  {id:'huggingface',label:'🤗 Hugging Face',placeholder:'hf_...'},
+  {id:'wavespeed',label:'🌊 WaveSpeed (Hermes · Seedream·Z-Image·Wan 등)',placeholder:'wsk_...'},
+  {id:'replicate',label:'🔁 Replicate (브라우저 직통 막힐 수 있음)',placeholder:'r8_...'},
+  {id:'together',label:'🤝 Together',placeholder:'키'},
+  {id:'inception',label:'🌊 Inception (Mercury)',placeholder:'키'},
+  {id:'nous',label:'⚕️ Nous Portal (Hermes 모델)',placeholder:'키'},
+  {id:'moonshot',label:'🌙 Kimi (Moonshot)',placeholder:'sk-...'},
+  {id:'zai',label:'🇿 Z.ai (GLM)',placeholder:'키'},
+  {id:'minimax',label:'🔷 MiniMax',placeholder:'키'},
+  {id:'mistral',label:'🌬️ Mistral',placeholder:'키'},
 ];
+(function(){try{JSON.parse(localStorage.getItem('pb_custom_provs')||'[]').forEach(x=>API_KEYS_CONFIG.push({id:x.pid,label:x.name+' (붙여넣기로 추가)',placeholder:'키'}));}catch(e){}})();
 // 비누제조기와 동일한 키 이름 → 같은 origin이면 자동 공유
 const apiKeys={};
 function getKey(id){return apiKeys[id]||localStorage.getItem('soap_key_'+id)||'';}
@@ -689,7 +736,7 @@ function parseCuratorJSON(raw){
 }
 
 // ===== 이미지 엔진 =====
-const IMG_LABELS={nai:'NovelAI V5 Full',nai5c:'NovelAI V5 Curated',nai45:'NovelAI V4.5 Full',nanobana3:'NanoBanana 3',nanobana21:'NanoBanana 2.1',nanobana2lite:'NanoBanana 2 Lite',nanobanapro:'NanoBanana Pro',gpt:'GPT Image 2.6 Flare',gptpro:'GPT Image 2.6 Sunburst',grok:'Grok Imagine 2.0',grokpro:'Grok Imagine 2.0 고화질'};
+const IMG_LABELS={muse:'Meta Muse Image 1.0',civzimg:'Civitai Z-Image Turbo',civanima:'Civitai Anima',nai:'NovelAI V5 Full',nai5c:'NovelAI V5 Curated',nai45:'NovelAI V4.5 Full',nanobana3:'NanoBanana 3',nanobana21:'NanoBanana 2.1',nanobana2lite:'NanoBanana 2 Lite',nanobanapro:'NanoBanana Pro',gpt:'GPT Image 2.6 Flare',gptpro:'GPT Image 2.6 Sunburst',grok:'Grok Imagine 2.0',grokpro:'Grok Imagine 2.0 고화질'};
 const ORI={
   landscape:{gemini:'16:9',gpt:'1536x1024',grok:'16:9',nai:[1216,832]},
   portrait:{gemini:'2:3',gpt:'1024x1536',grok:'2:3',nai:[832,1216]},
@@ -706,11 +753,15 @@ async function genImage(eng,scene,ori,signal){
     case 'gptpro': return genGPT(scene.prompt_natural,'gpt-image-2.6-sunburst',o.gpt,signal);
     case 'grok': return genGrok(scene.prompt_natural,'low',o.grok,signal);
     case 'grokpro': return genGrok(scene.prompt_natural,'medium',o.grok,signal);
+    case 'muse': return genMeta(scene.prompt_natural,'muse-image-1.0',o.gpt,signal);
+    case 'civzimg': return genCustom({id:'civzimg',kind:'civitai',model:'eco:zImage:turbo',keyId:'civitai',dialect:'natural',label:'Civitai Z-Image'},scene,ori,signal);
+    case 'civanima': return genCustom({id:'civanima',kind:'civitai',model:'eco:anima',keyId:'civitai',dialect:'tags',label:'Civitai Anima'},scene,ori,signal);
     case 'nai': return genNAI(scene,'nai-diffusion-5-full',o.nai,signal);
     case 'nai5c': return genNAI(scene,'nai-diffusion-5-curated',o.nai,signal);
     case 'nai45': return genNAI(scene,'nai-diffusion-4-5-full',o.nai,signal);
   }
-  throw new Error('알 수 없는 엔진');
+  {const x=xEngs().find(y=>y.id===eng);if(x)return genCustom(x,scene,ori,signal);}
+  throw new Error('알 수 없는 엔진 — 떼어진 화가일 수 있다');
 }
 async function genGemini(prompt,model,ratio,signal){
   const key=getKey('gemini');if(!key)throw new Error('Gemini 키 필요');
@@ -729,18 +780,24 @@ async function genGPT(prompt,model,size,signal){
   if(d?.data?.[0]?.url)return d.data[0].url;throw new Error('GPT Image: 결과 없음');
 }
 // Grok Imagine Image 2.0 (8월 GA): 모델 하나 + quality(low|medium). 옛 quality 모델은 11/2 은퇴.
-async function genGrok(prompt,quality,ratio,signal){
+async function genGrok(prompt,quality,ratio,signal,model){
   const key=getKey('xai');if(!key)throw new Error('xAI 키 필요');
   const go=body=>fetchWithTimeout('https://api.x.ai/v1/images/generations',{method:'POST',headers:{'Authorization':'Bearer '+key,'Content-Type':'application/json'},body:JSON.stringify(body)},TIMEOUT.image,signal);
-  let r;const body={model:'grok-imagine-image-2.0',prompt:prompt.substring(0,4000),n:1,aspect_ratio:ratio,quality,response_format:'b64_json'};
+  let r;const body={model:model||'grok-imagine-image-2.0',prompt:prompt.substring(0,4000),n:1,aspect_ratio:ratio,quality,response_format:'b64_json'};
   try{r=await go(body);
-    if(r.status===400||r.status===404){const t=await r.clone().text();if(/model|quality/i.test(t)){delete body.quality;body.model='grok-imagine-image';r=await go(body);}}}
+    if(r.status===400||r.status===404){const t=await r.clone().text();if(/model|quality/i.test(t)){delete body.quality;if(!model)body.model='grok-imagine-image';r=await go(body);}}}
   catch(e){if(/Failed to fetch|NetworkError/.test(e.message))throw new Error('브라우저 CORS 미지원 — Grok은 서버 프록시 없이 불가');throw e;}
   if(!r.ok){const e=await r.json().catch(()=>({}));throw new Error(e?.error?.message||'Grok '+r.status);}
   const d=await r.json();const b=d?.data?.[0]?.b64_json;if(b)return `data:image/png;base64,${b}`;
   if(d?.data?.[0]?.url)return d.data[0].url;throw new Error('Grok: 이미지 없음');
 }
 
+// Meta Muse Image 1.0 — Hermes에서 쓰던 그대로 (meta 키 = LLAMA_API_KEY)
+async function genMeta(prompt,model,size,signal){
+  const key=getKey('meta');if(!key)throw new Error('Meta 키 필요 (Hermes의 LLAMA_API_KEY)');
+  const d=await xJSON(await xFetch('https://api.meta.ai/v1/images/generations',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({model,prompt:prompt.slice(0,4000),n:1,size})},'Meta',signal),'Meta');
+  const u=findImg(d);if(!u)throw new Error('Meta: 응답에 그림이 없다');return u;
+}
 // ===== 🎨 NAI 설정 (v1213) =====
 // 네거티브 프리셋 — NAI 웹의 Heavy/Light/Human Focus와 같은 뜻. API는 ucPreset 숫자만으로 붙여 주지 않으니 직접 붙인다.
 const NAI_UC={
@@ -861,6 +918,202 @@ async function _genNAI(scene,model,wh,signal){
   const url=URL.createObjectURL(new Blob([blob],{type:f.endsWith('.webp')?'image/webp':'image/png'}));SEEDS.set(url,seed);if(used)NAI_USED.set(url,used);return url;
 }
 const NAI_USED=new Map(); // url → 실제 쓰인 참조 방식 (회항했으면 표시)
+
+// ===== ➕ 모델 붙여넣기 (v1213-2) — 이름이나 링크 하나로 큐레이터·화가 장착 =====
+// 원리: 붙여넣은 글자에서 회사·모델을 알아내고 → 그 회사 키 칸을 쓰고 → 큐레이터면 PROVIDERS에, 화가면 pb_custom_eng에 넣는다.
+const XENG_KEY='pb_custom_eng',XPROV_KEY='pb_custom_provs';
+const KIND_INFO={ // 회사 → 키 칸 · 기본 역할 · 화가 프롬프트 방언(natural=문장, tags=단부루 태그)
+  or:{name:'OpenRouter',key:'openrouter',cur:'openrouter'},gemini:{name:'Gemini',key:'gemini',cur:'gemini'},openai:{name:'OpenAI',key:'openai',cur:'openai'},
+  anthropic:{name:'Claude',key:'anthropic',cur:'anthropic'},xai:{name:'xAI',key:'xai',cur:'xai'},deepseek:{name:'DeepSeek',key:'deepseek',cur:'deepseek'},
+  meta:{name:'Meta',key:'meta',cur:'meta'},groq:{name:'Groq',key:'groq',cur:'groq'},cerebras:{name:'Cerebras',key:'cerebras',cur:'cerebras'},
+  inception:{name:'Inception',key:'inception',cur:'inception'},hf:{name:'Hugging Face',key:'huggingface',cur:'huggingface'},together:{name:'Together',key:'together',cur:'together'},
+  nous:{name:'Nous Portal',key:'nous',cur:'nous'},moonshot:{name:'Kimi(Moonshot)',key:'moonshot',cur:'moonshot'},zai:{name:'Z.ai(GLM)',key:'zai',cur:'zai'},
+  minimax:{name:'MiniMax',key:'minimax',cur:'minimax'},mistral:{name:'Mistral',key:'mistral',cur:'mistral'},
+  fal:{name:'fal',key:'fal',img:true},replicate:{name:'Replicate',key:'replicate',img:true},civitai:{name:'Civitai',key:'civitai',img:true,tags:true},
+  nai:{name:'NovelAI',key:'novelai',img:true,tags:true},wavespeed:{name:'WaveSpeed',key:'wavespeed',img:true},compat:{name:'OpenAI 호환 주소',key:null},
+};
+const IMG_RE=/image|imagine|banana|flux|diffusion|sdxl|sd3|stable-?diffusion|dall-?e|seedream|recraft|ideogram|hidream|qwen-image|kolors|playground|pony|illustrious|noob|anima|checkpoint|imagen|auraflow|lumina|kandinsky|riverflow|gpt-image|photon|reve/i;
+function xEngs(){try{return JSON.parse(localStorage.getItem(XENG_KEY)||'[]');}catch(e){return [];}}
+function xProvs(){try{return JSON.parse(localStorage.getItem(XPROV_KEY)||'[]');}catch(e){return [];}}
+function xHash(s){let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))>>>0;return h.toString(36);}
+function engLabel(eng){return IMG_LABELS[eng]||(xEngs().find(x=>x.id===eng)||{}).label||eng;}
+// 붙여넣은 글 → {kind, model, base?, role:'cur'|'img', label}
+function modelParse(raw){
+  let t=(raw||'').trim().replace(/^["'`<]+|["'`>]+$/g,'');if(!t)return null;
+  const parts=t.split(/\s+/);let url=null;try{if(/^https?:\/\//i.test(parts[0]))url=new URL(parts[0]);}catch(e){}
+  const out=(kind,model,extra={})=>{const role=extra.role||(KIND_INFO[kind]?.img?'img':IMG_RE.test(model)?'img':'cur');return {kind,model,role,label:extra.label||model.split('/').pop(),...extra};};
+  if(url){const h=url.hostname.replace(/^www\./,''),seg=url.pathname.split('/').filter(Boolean);
+    if(h==='openrouter.ai'){const s=seg[0]==='api'?seg.slice(2):seg;if(s.length>=2)return out('or',s[0]+'/'+s[1].replace(/:.*$/,'')+(s[1].includes(':')?':'+s[1].split(':')[1]:''));}
+    if(h==='fal.ai'&&seg[0]==='models')return out('fal',seg.slice(1).filter(x=>!/^(api|playground|llms\.txt)$/.test(x)).join('/'));
+    if(/(^|\.)fal\.run$/.test(h))return out('fal',seg.join('/'));
+    if(h==='huggingface.co'&&seg.length>=2&&!['spaces','datasets','docs','blog'].includes(seg[0]))return out('hf',seg[0]+'/'+seg[1]);
+    if(h==='replicate.com'&&seg.length>=2)return out('replicate',seg[0]+'/'+seg[1]);
+    if(h==='civitai.com'&&seg[0]==='models'&&seg[1]){const v=url.searchParams.get('modelVersionId');return out('civitai',seg[1]+(v?'@'+v:''),{label:'Civitai '+(seg[2]||seg[1]).slice(0,30)});}
+    if(h==='wavespeed.ai'&&seg[0]==='models'&&seg[1])return out('wavespeed',seg.slice(1).filter(x=>x!=='llms.txt').join('/'));
+    if(h==='api.wavespeed.ai'&&seg[0]==='api')return out('wavespeed',seg.slice(2).join('/'));
+    if(h==='together.ai'&&seg[0]==='models'&&seg[1])return out('together',seg.slice(1).join('/'));
+    if(/novelai/.test(h))return out('nai','nai-diffusion-5-full');
+    if(h.endsWith('aistudio.google.com')||h.endsWith('ai.google.dev')){const m=url.searchParams.get('model');if(m)return out('gemini',m);}
+    // 그 밖의 주소 = OpenAI 호환 API 주소 + 모델 이름 (예: https://api.example.com/v1 my-model)
+    const base=url.origin+url.pathname.replace(/\/(chat\/completions|images\/generations|models)\/?$/,'').replace(/\/$/,'');
+    if(parts[1])return out('compat',parts[1],{base,label:parts[1]+' @'+h});
+    return {kind:'compat',model:'',base,role:'cur',label:h,need:'주소 뒤에 띄어쓰기하고 모델 이름도 붙여라 — 예: '+base+' my-model'};
+  }
+  const m=t.replace(/^models\//,'');
+  if(/^urn:air:/i.test(m))return out('civitai',m,{label:'Civitai '+m.split(':').pop()});
+  if(/^nai-diffusion/i.test(m))return out('nai',m,{label:'NovelAI '+m.replace('nai-diffusion-','')});
+  if(/^fal-ai\//i.test(m))return out('fal',m);
+  if(/^wavespeed[:/]/i.test(m))return out('wavespeed',m.replace(/^wavespeed:/i,''));
+  if(/^muse-image/i.test(m))return out('meta',m,{role:'img'});
+  if(/^(gemini|imagen|nano-?banana|gemma)/i.test(m))return out('gemini',m);
+  if(/^(gpt|o\d|dall-e|chatgpt|codex)/i.test(m))return out('openai',m);
+  if(/^claude/i.test(m))return out('anthropic',m);
+  if(/^grok/i.test(m))return out('xai',m);
+  if(/^deepseek/i.test(m))return out('deepseek',m);
+  if(/^muse/i.test(m))return out('meta',m);
+  if(/^mercury/i.test(m))return out('inception',m);
+  if(/^(kimi|moonshot)/i.test(m))return out('moonshot',m);
+  if(/^glm/i.test(m))return out('zai',m);
+  if(/^(minimax|abab)/i.test(m))return out('minimax',m);
+  if(/^(mistral|magistral|codestral|pixtral|ministral)/i.test(m))return out('mistral',m);
+  if(/^hermes/i.test(m))return out('nous',m);
+  if(m.includes('/'))return out('or',m); // org/model → OpenRouter가 제일 넓다 (바꾸려면 회사 칸에서)
+  return out('or',m,{need:'회사를 못 알아봤다 — 아래 회사 칸에서 골라라'});
+}
+function xProvEnsure(kind,base){ // 큐레이터용 회사 칸 보장 → pid
+  if(kind!=='compat')return KIND_INFO[kind]?.cur||null;
+  const pid='cx_'+xHash(base);if(!PROVIDERS[pid]){const host=(()=>{try{return new URL(base).hostname;}catch(e){return base;}})();
+    PROVIDERS[pid]={name:'🔌 '+host,color:'openrouter',apiType:'openai',baseUrl:base,keyId:pid,vision:true,models:[]};
+    const a=xProvs();if(!a.some(x=>x.pid===pid)){a.push({pid,name:'🔌 '+host,baseUrl:base});localStorage.setItem(XPROV_KEY,JSON.stringify(a));}
+    if(!API_KEYS_CONFIG.some(c=>c.id===pid)){API_KEYS_CONFIG.push({id:pid,label:'🔌 '+host+' (붙여넣기로 추가)',placeholder:'키'});renderApiKeys();}}
+  return pid;
+}
+function xAdopt(p,keyVal){
+  if(!p||!p.model)throw new Error(p?.need||'모델 이름이 없다');
+  const info=KIND_INFO[p.kind];let keyId=info?.key||null;
+  if(p.kind==='compat')keyId=xProvEnsure('compat',p.base);
+  if(keyVal&&keyId){localStorage.setItem('soap_key_'+keyId,keyVal.trim());apiKeys[keyId]=keyVal.trim();renderApiKeys();}
+  if(p.role==='cur'){
+    if(info?.img)throw new Error(info.name+'는 그림 전용이다 — 역할을 화가로');
+    const pid=xProvEnsure(p.kind,p.base);if(!PROVIDERS[pid])throw new Error('이 회사는 큐레이터로 못 쓴다');
+    if(!hubAdopt(pid,{m:p.model,name:p.label,vision:true}))throw new Error('이미 목록에 있다');
+    renderModels();const lab=document.querySelector(`.model-cb[data-pid="${pid}"][data-mid^="dyn-"]:last-of-type`);
+    const last=[...document.querySelectorAll(`.model-cb[data-pid="${pid}"]`)].pop();if(last){last.querySelector('input').checked=true;last.classList.add('sel');}
+    return `🎩 큐레이터로 장착: ${PROVIDERS[pid].name} · ${p.model}`;
+  }
+  const id='x_'+xHash(p.kind+'|'+(p.base||'')+'|'+p.model);const a=xEngs();if(a.some(x=>x.id===id))throw new Error('이미 화가로 있다');
+  a.push({id,kind:p.kind,model:p.model,base:p.base||'',keyId,label:`${p.label} (${info?.name||p.kind})`,dialect:info?.tags||/pony|illustrious|noob|anima|anime/i.test(p.model)?'tags':'natural'});
+  localStorage.setItem(XENG_KEY,JSON.stringify(a));xEngRender(id);
+  return `🖌️ 화가로 장착: ${p.label} (${info?.name||p.kind})`+(keyId&&!getKey(keyId)?` — ⚠️ ${info?.name||''} 키를 🔑 칸에 넣어라`:'');
+}
+function xEngRender(checkId){
+  const w=document.getElementById('customEngWrap');if(!w)return;const keep=new Set([...w.querySelectorAll('input:checked')].map(i=>i.value));if(checkId)keep.add(checkId);
+  w.replaceChildren();const a=xEngs();if(!a.length)return;
+  w.appendChild(el('div','',' ➕ 내가 붙인 화가')).style.cssText='font-size:9px;font-weight:600;color:var(--green);margin:4px 0 2px';
+  const g=el('div','optgrid');a.forEach(x=>{const l=el('label','opt'+(keep.has(x.id)?' sel':''));const i=document.createElement('input');i.type='checkbox';i.name='imgEng';i.value=x.id;i.checked=keep.has(x.id);
+    l.append(i,document.createTextNode(' '+x.label));const k=x.keyId&&!getKey(x.keyId);if(k){const s=el('span','',' 🔑?');s.title='키 없음';s.style.color='#f87171';l.appendChild(s);}
+    const del=el('button','btn-sm','✕');del.style.cssText='padding:0 4px;font-size:9px;margin-left:4px';del.title='이 화가 떼기';
+    del.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();localStorage.setItem(XENG_KEY,JSON.stringify(xEngs().filter(y=>y.id!==x.id)));xEngRender();});
+    l.addEventListener('click',e=>{if(e.target===del)return;e.preventDefault();i.checked=!i.checked;l.classList.toggle('sel',i.checked);});
+    l.appendChild(del);g.appendChild(l);});w.appendChild(g);
+}
+// ── 화가 구동 ──
+function xWH(ori){return ori==='portrait'?[832,1216]:ori==='square'?[1024,1024]:[1216,832];}
+function findImg(o,depth=0){ // 응답 JSON 어디에 있든 첫 그림 주소/데이터를 찾는다
+  if(!o||depth>8)return null;
+  if(typeof o==='string'){if(/^data:image\//.test(o))return o;if(/^https?:\/\/\S+$/.test(o)&&(/\.(png|jpe?g|webp|gif)(\?|$)/i.test(o)||/image|img|blob|cdn|output|files/i.test(o)))return o;return null;}
+  if(Array.isArray(o)){for(const v of o){const r=findImg(v,depth+1);if(r)return r;}return null;}
+  if(typeof o==='object'){if(o.b64_json)return 'data:'+(o.media_type||'image/png')+';base64,'+o.b64_json;
+    for(const k of ['url','image_url','blobUrl','uri','image','images','output','data','result','steps','choices','message']){if(k in o){const r=findImg(o[k],depth+1);if(r)return r;}}
+    for(const v of Object.values(o)){const r=findImg(v,depth+1);if(r)return r;}}
+  return null;
+}
+async function xJSON(r,who){const t=await r.text();let d;try{d=JSON.parse(t);}catch(e){d=null;}
+  if(!r.ok)throw new Error(who+' '+r.status+(r.status===401||r.status===403?' 키 오류':r.status===402?' 잔액 부족':'')+': '+((d&&(d.error?.message||d.error||d.detail||d.message))||t).toString().slice(0,140));return d;}
+async function xFetch(url,opts,who,signal){try{return await fetchWithTimeout(url,opts,TIMEOUT.image,signal,1);}
+  catch(e){if(/Failed to fetch|NetworkError|Load failed/i.test(e.message))throw new Error(who+': 브라우저 직통을 이 회사가 막는다(CORS) — 이 사이트에선 못 씀');throw e;}}
+async function genCustom(x,scene,ori,signal){
+  const o=ORI[ori]||ORI.landscape,[w,h]=xWH(ori),key=x.keyId?getKey(x.keyId):'';
+  const prompt=(x.dialect==='tags'?scene.prompt_tags:scene.prompt_natural)||scene.prompt_natural||scene.prompt_tags,neg=scene.negative||'';
+  const need=()=>{if(x.keyId&&!key)throw new Error((KIND_INFO[x.kind]?.name||x.kind)+' 키 필요 — 🔑 칸');};
+  switch(x.kind){
+    case 'gemini':return genGemini(scene.prompt_natural,x.model,o.gemini,signal);
+    case 'openai':return genGPT(scene.prompt_natural,x.model,o.gpt,signal);
+    case 'xai':return genGrok(scene.prompt_natural,'medium',o.grok,signal,x.model);
+    case 'nai':return genNAI(scene,x.model,o.nai,signal);
+    case 'meta':return genMeta(scene.prompt_natural,x.model,o.gpt,signal);
+  }
+  need();let r,d,url;
+  if(x.kind==='or'){
+    r=await xFetch('https://openrouter.ai/api/v1/images',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key,'X-Title':'PicBook Maker'},body:JSON.stringify({model:x.model,prompt:prompt.slice(0,4000),aspect_ratio:o.grok,n:1})},'OpenRouter',signal);
+    if(r.status===404||r.status===405){ // 옛 방식: 채팅으로 그림 받기
+      r=await xFetch('https://openrouter.ai/api/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({model:x.model,modalities:['image','text'],messages:[{role:'user',content:prompt.slice(0,4000)}],image_config:{aspect_ratio:o.grok}})},'OpenRouter',signal);}
+    d=await xJSON(r,'OpenRouter');
+  } else if(x.kind==='fal'){
+    r=await xFetch('https://fal.run/'+x.model,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Key '+key},body:JSON.stringify({prompt:prompt.slice(0,4000),negative_prompt:neg||undefined,image_size:{width:w,height:h},aspect_ratio:o.grok,num_images:1,enable_safety_checker:false,safety_tolerance:'6'})},'fal',signal);
+    d=await xJSON(r,'fal');
+  } else if(x.kind==='hf'){
+    r=await xFetch('https://router.huggingface.co/hf-inference/models/'+x.model,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key,Accept:'image/png'},body:JSON.stringify({inputs:prompt.slice(0,2000),parameters:{negative_prompt:neg||undefined,width:w,height:h}})},'Hugging Face',signal);
+    if(r.ok&&/^image\//.test(r.headers.get('content-type')||''))return URL.createObjectURL(await r.blob());
+    d=await xJSON(r,'Hugging Face');
+  } else if(x.kind==='together'){
+    r=await xFetch('https://api.together.xyz/v1/images/generations',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({model:x.model,prompt:prompt.slice(0,4000),negative_prompt:neg||undefined,width:w,height:h,n:1,response_format:'b64_json'})},'Together',signal);
+    d=await xJSON(r,'Together');
+  } else if(x.kind==='replicate'){
+    r=await xFetch(`https://api.replicate.com/v1/models/${x.model}/predictions`,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key,Prefer:'wait=60'},body:JSON.stringify({input:{prompt:prompt.slice(0,4000),negative_prompt:neg||undefined,aspect_ratio:o.grok,width:w,height:h}})},'Replicate',signal);
+    d=await xJSON(r,'Replicate');
+  } else if(x.kind==='wavespeed'){
+    r=await xFetch('https://api.wavespeed.ai/api/v3/'+x.model,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({prompt:prompt.slice(0,4000),negative_prompt:neg||undefined,size:w+'*'+h,seed:-1,enable_sync_mode:true,enable_safety_checker:false})},'WaveSpeed',signal);
+    d=await xJSON(r,'WaveSpeed');
+    const g=d?.data?.urls?.get||(d?.data?.id?`https://api.wavespeed.ai/api/v3/predictions/${d.data.id}/result`:null);
+    for(let i=0;i<60&&g&&!(d?.data?.outputs||[]).length;i++){ // 동기 대기가 끝나도 아직이면 2초마다 확인 (최대 2분)
+      const st=d?.data?.status;if(st==='failed'||st==='cancelled')throw new Error('WaveSpeed: '+(d.data.error||st));
+      await new Promise(res=>setTimeout(res,2000));if(signal?.aborted)throw new Error('취소됨');
+      d=await xJSON(await xFetch(g,{headers:{Authorization:'Bearer '+key}},'WaveSpeed',signal),'WaveSpeed');}
+  } else if(x.kind==='civitai'&&/^eco:/.test(x.model)){ // 체크포인트 없는 Civitai 내장 모델 (Z-Image, Anima…)
+    const [,eco,mdl]=x.model.split(':'),pre={zImage:{cfgScale:1,steps:9},anima:{cfgScale:4,steps:30}}[eco]||{cfgScale:4,steps:25};
+    r=await xFetch('https://orchestration.civitai.com/v2/consumer/workflows?wait=90',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({steps:[{$type:'imageGen',input:{engine:'sdcpp',ecosystem:eco,operation:'createImage',...(mdl?{model:mdl}:{}),prompt:prompt.slice(0,3000),negativePrompt:neg||'worst quality, low quality, blurry, bad anatomy',width:w,height:h,...pre}}]})},'Civitai',signal);
+    d=await xJSON(r,'Civitai');
+  } else if(x.kind==='civitai'){
+    let air=x.model;
+    if(!/^urn:air:/i.test(air)){ // 모델 번호 → 공개 API로 AIR 주소 알아내기
+      const [mid,vid]=air.split('@');const mr=await fetchWithTimeout(vid?`https://civitai.com/api/v1/model-versions/${vid}`:`https://civitai.com/api/v1/models/${mid}`,{},20000,signal);const md=await mr.json();
+      const ver=vid?md:(md.modelVersions||[])[0];air=ver?.air;if(!air)throw new Error('Civitai: 이 모델의 AIR 주소를 못 찾았다');
+      if(/:lora:|:lycoris:|:embedding:/i.test(air))throw new Error('Civitai: LoRA·임베딩은 단독으로 못 그린다 — 체크포인트 링크를 붙여라');
+      const a=xEngs();const me=a.find(y=>y.id===x.id);if(me){me.model=air;localStorage.setItem(XENG_KEY,JSON.stringify(a));}}
+    const eco=(air.split(':')[2]||'sdxl').toLowerCase();
+    r=await xFetch('https://orchestration.civitai.com/v2/consumer/workflows?wait=90',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({steps:[{$type:'imageGen',input:{engine:'sdcpp',ecosystem:eco,operation:'createImage',model:air,prompt:prompt.slice(0,3000),negativePrompt:neg||'worst quality, low quality, blurry',width:w,height:h,cfgScale:6,steps:28}}]})},'Civitai',signal);
+    d=await xJSON(r,'Civitai');
+  } else if(x.kind==='compat'){
+    r=await xFetch(x.base+'/images/generations',{method:'POST',headers:{'Content-Type':'application/json',...(key?{Authorization:'Bearer '+key}:{})},body:JSON.stringify({model:x.model,prompt:prompt.slice(0,4000),n:1,size:o.gpt,response_format:'b64_json'})},x.label,signal);
+    d=await xJSON(r,x.label);
+  } else throw new Error(x.kind+'는 화가로 못 쓴다');
+  url=findImg(d);if(!url)throw new Error((KIND_INFO[x.kind]?.name||x.kind)+': 응답에 그림이 없다 '+JSON.stringify(d).slice(0,120));
+  return url;
+}
+function xInit(){
+  const inp=document.getElementById('xIn'),kind=document.getElementById('xKind'),role=document.getElementById('xRole'),info=document.getElementById('xInfo'),keyIn=document.getElementById('xKey');
+  Object.entries(KIND_INFO).forEach(([k,v])=>{const o=document.createElement('option');o.value=k;o.textContent=v.name;kind.appendChild(o);});
+  let cur=null;
+  const show=()=>{if(!cur){info.textContent='모델 이름이나 링크를 붙여넣어라';return;}
+    const ki=KIND_INFO[cur.kind]||{};const kid=cur.kind==='compat'?'cx_'+xHash(cur.base||''):ki.key;
+    info.textContent=(cur.need?'⚠️ '+cur.need+' · ':'')+`${ki.name} · ${cur.model||'?'} → ${cur.role==='img'?'🖌️ 화가':'🎩 큐레이터'}`+(kid?(getKey(kid)?' · 🔑 있음':' · 🔑 없음 — 위 키 칸에 넣거나 맨 위 🔑 API 키에서'):'');
+    keyIn.style.display=kid&&!getKey(kid)?'':'none';};
+  const parse=()=>{cur=modelParse(inp.value);if(cur){kind.value=cur.kind;role.value=cur.role;}show();};
+  inp.addEventListener('input',parse);
+  kind.addEventListener('change',()=>{if(cur){cur.kind=kind.value;if(KIND_INFO[cur.kind]?.img)cur.role='img';role.value=cur.role;}show();});
+  role.addEventListener('change',()=>{if(cur)cur.role=role.value;show();});
+  document.getElementById('xAdd').addEventListener('click',()=>{try{const m=xAdopt(cur,keyIn.value);showToast(m);info.textContent='✅ '+m;inp.value='';keyIn.value='';cur=null;}catch(e){showToast('⚠️ '+e.message);info.textContent='⚠️ '+e.message;}});
+  document.getElementById('xOrImg').addEventListener('click',async()=>{ // OpenRouter가 가진 그림 모델 목록 — 눌러서 바로 장착
+    const box=document.getElementById('xList');box.textContent='불러오는 중…';
+    try{const r=await fetchWithTimeout('https://openrouter.ai/api/v1/models?output_modalities=image',{},20000);const d=await r.json();
+      const list=(d.data||[]).filter(x=>(x.architecture?.output_modalities||[]).includes('image'));box.replaceChildren();
+      if(!list.length){box.textContent='목록이 비었다';return;}
+      list.slice(0,60).forEach(x=>{const b=el('button','btn-sm',x.name||x.id);b.title=x.id;b.style.cssText='font-size:9px;margin:2px';
+        b.addEventListener('click',()=>{try{showToast(xAdopt({kind:'or',model:x.id,role:'img',label:x.name||x.id}));b.disabled=true;}catch(e){showToast('⚠️ '+e.message);}});box.appendChild(b);});
+    }catch(e){box.textContent='⚠️ '+e.message;}});
+  xEngRender();show();
+}
 // ── 🖼️ 모방 원본 상태 + 캔버스 재포장 (레터박스 PNG, base64) ──
 const mimic={b64:null,dataUrl:null};
 function mimicResize(tw,th){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=tw;c.height=th;const x=c.getContext('2d');x.fillStyle='#000';x.fillRect(0,0,tw,th);const sc=Math.min(tw/img.width,th/img.height);const nw=Math.round(img.width*sc),nh=Math.round(img.height*sc);x.drawImage(img,(tw-nw)/2,(th-nh)/2,nw,nh);res(c.toDataURL('image/png').split(',')[1]);};img.onerror=()=>rej(new Error('모방 원본 로드 실패'));img.src=mimic.dataUrl;});}
@@ -975,13 +1228,13 @@ async function runAll(){
       // 화가들 출동
       engines.forEach(eng=>{for(let k=0;k<count;k++){
         jobsTotal++;
-        const slot=el('div','img-loading');const sp=el('div','spinner');const lt=el('div','',IMG_LABELS[eng]+' 작업 중');lt.style.cssText='font-size:10px;color:var(--dim)';
+        const slot=el('div','img-loading');const sp=el('div','spinner');const lt=el('div','',engLabel(eng)+' 작업 중');lt.style.cssText='font-size:10px;color:var(--dim)';
         const inner=el('div');inner.style.textAlign='center';inner.append(sp,lt);slot.appendChild(inner);imgs.appendChild(slot);
         const fname=safeName(`${plan.title||'untitled'}_${si+1}_${eng}_${k+1}`);
         genImage(eng,scene,ori,signal).then(url=>{
           if(runId!==currentRunId)return;
-          mountImage(slot,url,{eng,scene,ori,title,fname,label:IMG_LABELS[eng]+(count>1?' #'+(k+1):'')});
-        }).catch(e=>{if(runId!==currentRunId)return;slot.className='img-err';slot.textContent='❌ '+IMG_LABELS[eng]+': '+e.message;}).finally(()=>{if(runId===currentRunId)tick();});
+          mountImage(slot,url,{eng,scene,ori,title,fname,label:engLabel(eng)+(count>1?' #'+(k+1):'')});
+        }).catch(e=>{if(runId!==currentRunId)return;slot.className='img-err';slot.textContent='❌ '+engLabel(eng)+': '+e.message;}).finally(()=>{if(runId===currentRunId)tick();});
       }});
     });
   }));
@@ -1140,6 +1393,7 @@ function renderApiKeys(){
 function renderModels(){
   const list=document.getElementById('modelList');list.replaceChildren();
   Object.entries(PROVIDERS).forEach(([k,p])=>{
+    if(!p.models.length)return; // 빈 회사는 숨김 — ➕ 붙여넣기로 모델을 넣으면 나타난다
     const box=el('div','provider prov-'+p.color);const h=el('div','prov-hdr');h.appendChild(el('span','',p.name));h.appendChild(el('span','cnt',String(p.models.length)));
     const body=el('div','prov-body');h.addEventListener('click',()=>{body.style.display=body.style.display==='none'?'flex':'none';});
     p.models.forEach(m=>{
@@ -1267,7 +1521,7 @@ function init(){
   document.getElementById('goBtn').addEventListener('click',runAll);
   const ha=document.getElementById('hubAuto');ha.checked=localStorage.getItem(HUB.auto)==='1';ha.addEventListener('change',()=>localStorage.setItem(HUB.auto,ha.checked?'1':'0'));
   document.getElementById('hubBtn').addEventListener('click',()=>hubCheck(true));
-  mimicInit();
+  mimicInit();xInit();
   { // 🎨 NAI 설정 — 이 브라우저에 기억
     const c=naiCfg(),set=(id,k,prop='value')=>{const i=document.getElementById(id);i[prop]=c[k];i.addEventListener('change',()=>{const cc=naiCfg();cc[k]=prop==='checked'?i.checked:i.value;naiCfgSave(cc);if(k==='taste')tasteRender();});};
     set('naiSteps','steps');set('naiScale','scale');set('naiSampler','sampler');set('naiUc','uc');
