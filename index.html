@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>그림책제조기 v1216 | PicBook Maker</title>
+<title>그림책제조기 v1216-2 | PicBook Maker</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300;400;600&family=Noto+Sans+KR:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap');
 :root{
@@ -145,7 +145,7 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 <body>
 <div class="wrap">
 <div class="hdr">
-  <h1>📖 그림책<span>제조기</span> <span style="font-size:11px;color:var(--dim);font-weight:400">v1216 · 🔒 키 금고</span></h1>
+  <h1>📖 그림책<span>제조기</span> <span style="font-size:11px;color:var(--dim);font-weight:400">v1216-2 · 🔒 키 금고</span></h1>
   <p class="sub">씨앗 한 톨(단어·주제·사진) → 큐레이터가 해석·논평·영문 프롬프트 집필 → 화가(이미지 모델)가 그린다 → 클릭 한 번으로 Google Drive</p>
   <div style="margin-top:8px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap">
     <button id="newWorkBtn" class="btn-sm" style="border-color:rgba(125,211,168,.4);color:var(--green)">🆕 새 작품</button>
@@ -159,7 +159,7 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
     <div id="ledgerBox" style="display:none;margin-bottom:10px;padding:8px;border:1px dashed var(--border);border-radius:6px">
       <div style="font-size:10px;color:var(--dim);margin-bottom:4px;line-height:1.6">키 장부(api 정리 txt)를 붙여넣거나 파일로 넣어라. 거래 키(Bybit·EXEC_TOKEN), 구버전·invalid 키는 알아서 버린다. 키는 PIN으로 AES 암호화돼 <b>이 브라우저에만</b> 남고, 깃허브·서버로는 한 글자도 안 나간다.</div>
       <textarea id="ledgerText" class="inp" rows="4" style="width:100%;font-size:9px;font-family:monospace" placeholder="여기에 장부 붙여넣기" autocomplete="off" spellcheck="false"></textarea>
-      <div style="display:flex;gap:5px;margin-top:4px;align-items:center"><input type="file" id="ledgerFile" accept=".txt,text/plain" style="font-size:9px"><button class="btn-sm" id="ledgerGo" disabled>🔐 고른 키 금고에 잠그기</button></div>
+      <div style="display:flex;gap:5px;margin-top:4px;align-items:center;flex-wrap:wrap"><button class="btn-sm" id="ledgerPick">📂 파일 고르기</button><button class="btn-sm" id="ledgerClip">📋 클립보드에서 붙여넣기</button><input type="file" id="ledgerFile" style="display:none"><button class="btn-sm" id="ledgerGo" disabled>🔐 고른 키 금고에 잠그기</button></div>
       <div id="ledgerPreview" style="display:flex;flex-direction:column;gap:2px;margin-top:6px"></div>
     </div>
     <div class="grid" id="apiWrap"></div>
@@ -1548,11 +1548,16 @@ function ledgerInit(){
   const labelOf=id=>(API_KEYS_CONFIG.find(c=>c.id===id)||{}).label||({gdrive_cid:'☁️ Google Drive OAuth 클라이언트 ID',minimax_group:'🔷 MiniMax 그룹 ID'})[id]||id;
   const show=()=>{parsed=ledgerParse(ta.value);pv.replaceChildren();const ids=Object.keys(parsed);go.disabled=!ids.length;
     if(!ids.length){pv.textContent=ta.value.trim()?'⚠️ 알아본 키가 없다':'';return;}
-    ids.forEach(id=>{const a=parsed[id],lab=el('label','model-cb sel');lab.style.cssText='display:flex;gap:6px;align-items:center;font-size:10px';
+    ids.forEach(id=>{const a=parsed[id],lab=el('label','model-cb sel');lab.style.cssText='display:flex;gap:6px;align-items:center;font-size:10px;word-break:break-all;line-height:1.4';
       const cb=document.createElement('input');cb.type='checkbox';cb.checked=true;cb.dataset.id=id;cb.addEventListener('change',()=>lab.classList.toggle('sel',cb.checked));
       lab.append(cb,document.createTextNode(`${labelOf(id)} — ${keyMask(a[0].val)} · ${a[0].status||'?'}${a.length>1?` · 예비 ${a.length-1}`:''}`));pv.appendChild(lab);});};
   ta.addEventListener('input',show);
-  fi.addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;ta.value=await f.text();e.target.value='';show();});
+  // 파일: accept 필터 없음(폰에서 txt가 회색으로 막히는 일 방지) · 끌어다 놓기도 됨 · 클립보드 버튼은 폰용
+  const readF=async f=>{if(!f)return;if(f.size>2e6){showToast('⚠️ 파일이 너무 크다');return;}try{ta.value=await f.text();show();showToast('📄 '+f.name+' 읽음');}catch(e){showToast('⚠️ 파일을 못 읽었다: '+e.message);}};
+  document.getElementById('ledgerPick').addEventListener('click',()=>fi.click());
+  fi.addEventListener('change',async e=>{await readF(e.target.files[0]);e.target.value='';});
+  ta.addEventListener('dragover',e=>e.preventDefault());ta.addEventListener('drop',e=>{e.preventDefault();readF(e.dataTransfer.files[0]);});
+  document.getElementById('ledgerClip').addEventListener('click',async()=>{try{const t=await navigator.clipboard.readText();if(!t.trim())throw new Error('클립보드가 비었다');ta.value=t;show();}catch(e){showToast('⚠️ 클립보드 못 읽음 — 칸을 길게 눌러 붙여넣기 ('+e.message+')');ta.focus();}});
   go.addEventListener('click',async()=>{
     if(!parsed)return;const pick=[...pv.querySelectorAll('input:checked')].map(c=>c.dataset.id);if(!pick.length){showToast('⚠️ 고른 키가 없다');return;}
     if(!(vaultExists()?await vaultEnsure('장부를 금고에 넣으려면 PIN'):await vaultPrompt('키 장부를 이 PIN으로 잠근다. PIN은 저장되지 않는다 — 잊으면 장부를 다시 넣어야 한다.','new')))return;
