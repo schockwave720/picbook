@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>그림책제조기 v1213-3 | PicBook Maker</title>
+<title>그림책제조기 v1216 | PicBook Maker</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Noto+Serif+KR:wght@300;400;600&family=Noto+Sans+KR:wght@300;400;500;700&family=JetBrains+Mono:wght@400;600&display=swap');
 :root{
@@ -145,7 +145,7 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 <body>
 <div class="wrap">
 <div class="hdr">
-  <h1>📖 그림책<span>제조기</span> <span style="font-size:11px;color:var(--dim);font-weight:400">v1213-3 · NAI V5</span></h1>
+  <h1>📖 그림책<span>제조기</span> <span style="font-size:11px;color:var(--dim);font-weight:400">v1216 · 🔒 키 금고</span></h1>
   <p class="sub">씨앗 한 톨(단어·주제·사진) → 큐레이터가 해석·논평·영문 프롬프트 집필 → 화가(이미지 모델)가 그린다 → 클릭 한 번으로 Google Drive</p>
   <div style="margin-top:8px;display:flex;gap:6px;justify-content:center;flex-wrap:wrap">
     <button id="newWorkBtn" class="btn-sm" style="border-color:rgba(125,211,168,.4);color:var(--green)">🆕 새 작품</button>
@@ -153,8 +153,17 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 </div>
 
 <details class="card">
-  <summary class="card-hdr"><span class="card-title">🔑 API 키</span><span style="font-size:9px;color:var(--dim)">비누제조기와 같은 계정(github.io)이면 자동 공유됨</span></summary>
-  <div class="card-body"><div class="grid" id="apiWrap"></div></div>
+  <summary class="card-hdr"><span class="card-title">🔑 API 키</span><span style="font-size:9px;color:var(--dim)">🔒 금고 = PIN 암호화 · 평문 = 비누제조기와 공유</span></summary>
+  <div class="card-body">
+    <div id="vaultBar" style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;margin-bottom:8px"></div>
+    <div id="ledgerBox" style="display:none;margin-bottom:10px;padding:8px;border:1px dashed var(--border);border-radius:6px">
+      <div style="font-size:10px;color:var(--dim);margin-bottom:4px;line-height:1.6">키 장부(api 정리 txt)를 붙여넣거나 파일로 넣어라. 거래 키(Bybit·EXEC_TOKEN), 구버전·invalid 키는 알아서 버린다. 키는 PIN으로 AES 암호화돼 <b>이 브라우저에만</b> 남고, 깃허브·서버로는 한 글자도 안 나간다.</div>
+      <textarea id="ledgerText" class="inp" rows="4" style="width:100%;font-size:9px;font-family:monospace" placeholder="여기에 장부 붙여넣기" autocomplete="off" spellcheck="false"></textarea>
+      <div style="display:flex;gap:5px;margin-top:4px;align-items:center"><input type="file" id="ledgerFile" accept=".txt,text/plain" style="font-size:9px"><button class="btn-sm" id="ledgerGo" disabled>🔐 고른 키 금고에 잠그기</button></div>
+      <div id="ledgerPreview" style="display:flex;flex-direction:column;gap:2px;margin-top:6px"></div>
+    </div>
+    <div class="grid" id="apiWrap"></div>
+  </div>
 </details>
 
 <details class="card" open>
@@ -254,6 +263,7 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
       <label class="opt"><input type="checkbox" name="imgEng" value="muse"> Meta Muse Image 1.0</label>
       <label class="opt"><input type="checkbox" name="imgEng" value="civzimg"> Civitai Z-Image Turbo</label>
       <label class="opt"><input type="checkbox" name="imgEng" value="civanima"> Civitai Anima (애니·태그)</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="krea3"> Krea 3</label>
     </div>
     <div id="customEngWrap"></div>
     <div style="margin-top:8px;padding:8px;border:1px dashed var(--border);border-radius:6px">
@@ -425,6 +435,12 @@ const PROVIDERS = {
   zai:{name:'🇿 Z.ai GLM',color:'openrouter',apiType:'openai',baseUrl:'https://api.z.ai/api/paas/v4',keyId:'zai',vision:true,models:[]},
   minimax:{name:'🔷 MiniMax',color:'openrouter',apiType:'openai',baseUrl:'https://api.minimax.io/v1',keyId:'minimax',vision:false,models:[]},
   mistral:{name:'🌬️ Mistral',color:'openrouter',apiType:'openai',baseUrl:'https://api.mistral.ai/v1',keyId:'mistral',vision:true,models:[]},
+  sambanova:{name:'🐘 SambaNova',color:'openrouter',apiType:'openai',baseUrl:'https://api.sambanova.ai/v1',keyId:'sambanova',vision:false,models:[
+    {id:'sn-dsv31',name:'DeepSeek V3.1 (SambaNova)',m:'DeepSeek-V3.1',tag:'fast'},
+    {id:'sn-mm27',name:'MiniMax M2.7 (SambaNova)',m:'MiniMax-M2.7',tag:'new'},
+    {id:'sn-gptoss',name:'GPT-OSS 120B (SambaNova)',m:'gpt-oss-120b',tag:'fast'},
+  ]},
+  arcee:{name:'🧪 Arcee',color:'openrouter',apiType:'openai',baseUrl:'https://api.arcee.ai/api/v1',keyId:'arcee',vision:false,fill:6,models:[]}, // 모델은 첫 레이더 점검 때 /models 상위 6개로 채움
 };
 // 🔌 붙여넣기로 만든 'OpenAI 호환 주소' 회사들 복원
 (function(){try{JSON.parse(localStorage.getItem('pb_custom_provs')||'[]').forEach(x=>{if(!PROVIDERS[x.pid])PROVIDERS[x.pid]={name:x.name,color:'openrouter',apiType:'openai',baseUrl:x.baseUrl,keyId:x.pid,vision:true,models:[]};});}catch(e){}})();
@@ -453,11 +469,19 @@ const API_KEYS_CONFIG=[
   {id:'zai',label:'🇿 Z.ai (GLM)',placeholder:'키'},
   {id:'minimax',label:'🔷 MiniMax',placeholder:'키'},
   {id:'mistral',label:'🌬️ Mistral',placeholder:'키'},
+  {id:'sambanova',label:'🐘 SambaNova (큐레이터 · DeepSeek V3.1 등)',placeholder:'키'},
+  {id:'arcee',label:'🧪 Arcee (큐레이터 · 레이더가 모델 채움)',placeholder:'키'},
+  {id:'krea',label:'🖍️ Krea (화가 · Krea 3) — account_id:secret',placeholder:'id:secret'},
+  {id:'elevenlabs',label:'🔊 ElevenLabs (논평 읽어주기)',placeholder:'sk_...'},
+  {id:'runpod',label:'🏃 RunPod (보관만 · ComfyUI 팟 미연결)',placeholder:'rpa_...'},
+  {id:'jev',label:'⚖️ TypeSafe Jev (보관만)',placeholder:'apikey...'},
+  {id:'nari',label:'🗣️ Nari TTS (보관만)',placeholder:'sk-...'},
 ];
 (function(){try{JSON.parse(localStorage.getItem('pb_custom_provs')||'[]').forEach(x=>API_KEYS_CONFIG.push({id:x.pid,label:x.name+' (붙여넣기로 추가)',placeholder:'키'}));}catch(e){}})();
 // 비누제조기와 동일한 키 이름 → 같은 origin이면 자동 공유
 const apiKeys={};
-function getKey(id){return apiKeys[id]||localStorage.getItem('soap_key_'+id)||'';}
+// 🔒 금고(V.data)가 열려 있으면 그게 1순위 → 평문(비누제조기 공유) → 없음
+function getKey(id){return V.data?.keys?.[id]||apiKeys[id]||localStorage.getItem('soap_key_'+id)||'';}
 
 // ===== 스타일 사전 =====
 // hint: 큐레이터 지시 / tags: NAI 태그 접두 / neg: 부정 프롬프트 추가
@@ -736,7 +760,7 @@ function parseCuratorJSON(raw){
 }
 
 // ===== 이미지 엔진 =====
-const IMG_LABELS={muse:'Meta Muse Image 1.0',civzimg:'Civitai Z-Image Turbo',civanima:'Civitai Anima',nai:'NovelAI V5 Full',nai5c:'NovelAI V5 Curated',nai45:'NovelAI V4.5 Full',nanobana3:'NanoBanana 3',nanobana21:'NanoBanana 2.1',nanobana2lite:'NanoBanana 2 Lite',nanobanapro:'NanoBanana Pro',gpt:'GPT Image 2.6 Flare',gptpro:'GPT Image 2.6 Sunburst',grok:'Grok Imagine 2.0',grokpro:'Grok Imagine 2.0 고화질'};
+const IMG_LABELS={muse:'Meta Muse Image 1.0',civzimg:'Civitai Z-Image Turbo',civanima:'Civitai Anima',krea3:'Krea 3',nai:'NovelAI V5 Full',nai5c:'NovelAI V5 Curated',nai45:'NovelAI V4.5 Full',nanobana3:'NanoBanana 3',nanobana21:'NanoBanana 2.1',nanobana2lite:'NanoBanana 2 Lite',nanobanapro:'NanoBanana Pro',gpt:'GPT Image 2.6 Flare',gptpro:'GPT Image 2.6 Sunburst',grok:'Grok Imagine 2.0',grokpro:'Grok Imagine 2.0 고화질'};
 const ORI={
   landscape:{gemini:'16:9',gpt:'1536x1024',grok:'16:9',nai:[1216,832]},
   portrait:{gemini:'2:3',gpt:'1024x1536',grok:'2:3',nai:[832,1216]},
@@ -756,6 +780,7 @@ async function genImage(eng,scene,ori,signal){
     case 'muse': return genMeta(scene.prompt_natural,'muse-image-1.0',o.gpt,signal);
     case 'civzimg': return genCustom({id:'civzimg',kind:'civitai',model:'eco:zImage:turbo',keyId:'civitai',dialect:'natural',label:'Civitai Z-Image'},scene,ori,signal);
     case 'civanima': return genCustom({id:'civanima',kind:'civitai',model:'eco:anima',keyId:'civitai',dialect:'tags',label:'Civitai Anima'},scene,ori,signal);
+    case 'krea3': return genCustom({id:'krea3',kind:'krea',model:'krea/krea-3',keyId:'krea',dialect:'natural',label:'Krea 3'},scene,ori,signal);
     case 'nai': return genNAI(scene,'nai-diffusion-5-full',o.nai,signal);
     case 'nai5c': return genNAI(scene,'nai-diffusion-5-curated',o.nai,signal);
     case 'nai45': return genNAI(scene,'nai-diffusion-4-5-full',o.nai,signal);
@@ -930,7 +955,8 @@ const KIND_INFO={ // 회사 → 키 칸 · 기본 역할 · 화가 프롬프트 
   nous:{name:'Nous Portal',key:'nous',cur:'nous'},moonshot:{name:'Kimi(Moonshot)',key:'moonshot',cur:'moonshot'},zai:{name:'Z.ai(GLM)',key:'zai',cur:'zai'},
   minimax:{name:'MiniMax',key:'minimax',cur:'minimax'},mistral:{name:'Mistral',key:'mistral',cur:'mistral'},
   fal:{name:'fal',key:'fal',img:true},replicate:{name:'Replicate',key:'replicate',img:true},civitai:{name:'Civitai',key:'civitai',img:true,tags:true},
-  nai:{name:'NovelAI',key:'novelai',img:true,tags:true},wavespeed:{name:'WaveSpeed',key:'wavespeed',img:true},compat:{name:'OpenAI 호환 주소',key:null},
+  nai:{name:'NovelAI',key:'novelai',img:true,tags:true},wavespeed:{name:'WaveSpeed',key:'wavespeed',img:true},krea:{name:'Krea',key:'krea',img:true},
+  sambanova:{name:'SambaNova',key:'sambanova',cur:'sambanova'},arcee:{name:'Arcee',key:'arcee',cur:'arcee'},compat:{name:'OpenAI 호환 주소',key:null},
 };
 const IMG_RE=/image|imagine|banana|flux|diffusion|sdxl|sd3|stable-?diffusion|dall-?e|seedream|recraft|ideogram|hidream|qwen-image|kolors|playground|pony|illustrious|noob|anima|checkpoint|imagen|auraflow|lumina|kandinsky|riverflow|gpt-image|photon|reve/i;
 function xEngs(){try{return JSON.parse(localStorage.getItem(XENG_KEY)||'[]');}catch(e){return [];}}
@@ -953,6 +979,9 @@ function modelParse(raw){
     if(h==='api.wavespeed.ai'&&seg[0]==='api')return out('wavespeed',seg.slice(2).join('/'));
     if(h==='together.ai'&&seg[0]==='models'&&seg[1])return out('together',seg.slice(1).join('/'));
     if(/novelai/.test(h))return out('nai','nai-diffusion-5-full');
+    if(/(^|\.)krea\.ai$/.test(h)){const i=seg.indexOf('image');return out('krea',i>=0&&seg[i+2]?seg[i+1]+'/'+seg[i+2]:'krea/krea-3');}
+    if(h==='cloud.sambanova.ai'&&parts[1])return out('sambanova',parts[1]);
+    if(/arcee\.ai$/.test(h)&&parts[1])return out('arcee',parts[1]);
     if(h.endsWith('aistudio.google.com')||h.endsWith('ai.google.dev')){const m=url.searchParams.get('model');if(m)return out('gemini',m);}
     // 그 밖의 주소 = OpenAI 호환 API 주소 + 모델 이름 (예: https://api.example.com/v1 my-model)
     const base=url.origin+url.pathname.replace(/\/(chat\/completions|images\/generations|models)\/?$/,'').replace(/\/$/,'');
@@ -972,6 +1001,8 @@ function modelParse(raw){
   if(/^deepseek/i.test(m))return out('deepseek',m);
   if(/^muse/i.test(m))return out('meta',m);
   if(/^mercury/i.test(m))return out('inception',m);
+  if(/^krea/i.test(m))return out('krea',m.includes('/')?m:'krea/'+m);
+  if(/^trinity/i.test(m))return out('arcee',m);
   if(/^(kimi|moonshot)/i.test(m))return out('moonshot',m);
   if(/^glm/i.test(m))return out('zai',m);
   if(/^(minimax|abab)/i.test(m))return out('minimax',m);
@@ -992,7 +1023,7 @@ function xAdopt(p,keyVal){
   if(!p||!p.model)throw new Error(p?.need||'모델 이름이 없다');
   const info=KIND_INFO[p.kind];let keyId=info?.key||null;
   if(p.kind==='compat')keyId=xProvEnsure('compat',p.base);
-  if(keyVal&&keyId){localStorage.setItem('soap_key_'+keyId,keyVal.trim());apiKeys[keyId]=keyVal.trim();renderApiKeys();}
+  if(keyVal&&keyId)keySet(keyId,keyVal.trim()).then(renderApiKeys);
   if(p.role==='cur'){
     if(info?.img)throw new Error(info.name+'는 그림 전용이다 — 역할을 화가로');
     const pid=xProvEnsure(p.kind,p.base);if(!PROVIDERS[pid])throw new Error('이 회사는 큐레이터로 못 쓴다');
@@ -1070,6 +1101,14 @@ async function genCustom(x,scene,ori,signal){
       const st=d?.data?.status;if(st==='failed'||st==='cancelled')throw new Error('WaveSpeed: '+(d.data.error||st));
       await new Promise(res=>setTimeout(res,2000));if(signal?.aborted)throw new Error('취소됨');
       d=await xJSON(await xFetch(g,{headers:{Authorization:'Bearer '+key}},'WaveSpeed',signal),'WaveSpeed');}
+  } else if(x.kind==='krea'){ // 비동기 작업: 넣고 → /jobs/{id} 2초마다 (최대 3분) → result.urls[0]
+    r=await xFetch('https://api.krea.ai/generate/image/'+x.model,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({prompt:prompt.slice(0,4000),width:w,height:h})},'Krea',signal);
+    d=await xJSON(r,'Krea');
+    for(let i=0;i<90&&d?.job_id&&d.status!=='completed';i++){
+      if(/failed|cancelled/.test(d.status||''))throw new Error('Krea: '+(d.error?.message||d.error||d.status));
+      await new Promise(res=>setTimeout(res,2000));if(signal?.aborted)throw new Error('취소됨');
+      d=await xJSON(await xFetch('https://api.krea.ai/jobs/'+d.job_id,{headers:{Authorization:'Bearer '+key}},'Krea',signal),'Krea');}
+    if(d?.result?.urls?.[0])return d.result.urls[0];
   } else if(x.kind==='civitai'&&/^eco:/.test(x.model)){ // 체크포인트 없는 Civitai 내장 모델 (Z-Image, Anima…)
     const [,eco,mdl]=x.model.split(':'),pre={zImage:{cfgScale:1,steps:9},anima:{cfgScale:4,steps:30}}[eco]||{cfgScale:4,steps:25};
     r=await xFetch('https://orchestration.civitai.com/v2/consumer/workflows?wait=90',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({steps:[{$type:'imageGen',input:{engine:'sdcpp',ecosystem:eco,operation:'createImage',...(mdl?{model:mdl}:{}),prompt:prompt.slice(0,3000),negativePrompt:neg||'worst quality, low quality, blurry, bad anatomy',width:w,height:h,...pre}}]})},'Civitai',signal);
@@ -1183,6 +1222,8 @@ async function runAll(){
   if(isRunning){showToast('⏳ 제조 중');return;}
   const seed=document.getElementById('seed').value.trim();
   if(!seed&&!refImage){showToast('⚠️ 씨앗을 심어라');return;}
+  if(_vaultAsk)return;
+  if(!await vaultEnsure('제조하려면 키 금고를 열어라'))showToast('🔒 금고 잠김 — 평문 키만 쓴다');
   const curators=[];
   document.querySelectorAll('.model-cb input:checked').forEach(cb=>{const l=cb.closest('.model-cb'),p=PROVIDERS[l.dataset.pid],m=p?.models.find(x=>x.id===l.dataset.mid);if(m)curators.push({pid:l.dataset.pid,prov:p,model:m});});
   if(!curators.length){showToast('⚠️ 큐레이터를 골라라');return;}
@@ -1211,8 +1252,7 @@ async function runAll(){
       card.appendChild(sceneHdr(title,prov,`${model.name} · ${plan.style||''} · ${ori}`));
       const body=el('div','scene-body');
       const left=el('div');
-      if(si===0&&plan.commentary)left.appendChild(el('div','commentary',plan.commentary));
-      else if(scene.scene_ko)left.appendChild(el('div','commentary',scene.scene_ko));
+      {const say=si===0&&plan.commentary?plan.commentary:scene.scene_ko;if(say){left.appendChild(el('div','commentary',say));if(getKey('elevenlabs')||vaultExists())left.appendChild(speakBtn(say));}}
       left.appendChild(promptBox('PROMPT · natural',scene.prompt_natural));
       left.appendChild(promptBox('PROMPT · tags (NovelAI)',scene.prompt_tags));
       if(Array.isArray(scene.characters))scene.characters.filter(x=>x&&x.tags).forEach((x,ci)=>left.appendChild(promptBox(`👥 인물 ${ci+1} · ${x.pos||'C3'}`,x.tags+(x.negative?'\n— 빼기: '+x.negative:''))));
@@ -1377,17 +1417,188 @@ function showModal(src,fname){
   bar.append(bp,b1,b2,b3,bn);m.append(cnt,im,bar);m.addEventListener('click',e=>{if(e.target===m){m.remove();document.removeEventListener('keydown',key);}});document.body.appendChild(m);show(idx);
 }
 
+// ===== 🔒 키 금고 — PIN → PBKDF2(SHA-256, 60만 회) → AES-GCM 256 · localStorage 'pb_vault' =====
+// 키는 암호문으로만 저장된다. PIN은 어디에도 저장 안 함. 열린 키는 이 탭 메모리(V.data)에만 — 새로고침하면 다시 PIN.
+const VAULT_LS='pb_vault',VAULT_FAIL='pb_vault_fail',VAULT_ITER=600000;
+const V={ck:null,salt:null,data:null};
+const vB64=u=>{let s='';new Uint8Array(u).forEach(b=>s+=String.fromCharCode(b));return btoa(s);};
+const vUnB64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+function vaultExists(){return !!localStorage.getItem(VAULT_LS);}
+function vaultOpen(){return !!V.data;}
+async function vaultDerive(pin,salt,iter){
+  if(!crypto?.subtle)throw new Error('금고는 https(github.io)나 localhost에서만 열린다');
+  const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt,iterations:iter,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+async function vaultSave(){
+  if(!V.ck||!V.data)throw new Error('금고가 잠겨 있다');
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},V.ck,new TextEncoder().encode(JSON.stringify(V.data)));
+  localStorage.setItem(VAULT_LS,JSON.stringify({v:1,iter:VAULT_ITER,salt:vB64(V.salt),iv:vB64(iv),ct:vB64(ct)}));
+}
+async function vaultCreate(pin){ // 새 금고 (또는 PIN 바꾸기: 열린 내용 그대로 새 소금·새 PIN으로 다시 잠금)
+  V.salt=crypto.getRandomValues(new Uint8Array(16));V.ck=await vaultDerive(pin,V.salt,VAULT_ITER);
+  V.data=V.data||{keys:{},alts:{},meta:{}};await vaultSave();
+}
+function vaultWait(){const f=JSON.parse(localStorage.getItem(VAULT_FAIL)||'{"n":0,"t":0}');const w=f.n>=3?Math.min(300,2**(f.n-3)*5)*1000:0;return Math.max(0,f.t+w-Date.now());}
+async function vaultUnlock(pin){
+  const wait=vaultWait();if(wait)throw new Error(Math.ceil(wait/1000)+'초 뒤에 다시 — 틀린 PIN이 쌓였다');
+  const j=JSON.parse(localStorage.getItem(VAULT_LS));const salt=vUnB64(j.salt);
+  const ck=await vaultDerive(pin,salt,j.iter||VAULT_ITER);
+  try{const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:vUnB64(j.iv)},ck,vUnB64(j.ct));
+    V.data=JSON.parse(new TextDecoder().decode(pt));V.data.keys||={};V.data.alts||={};V.data.meta||={};V.ck=ck;V.salt=salt;localStorage.removeItem(VAULT_FAIL);
+  }catch(e){const f=JSON.parse(localStorage.getItem(VAULT_FAIL)||'{"n":0,"t":0}');localStorage.setItem(VAULT_FAIL,JSON.stringify({n:f.n+1,t:Date.now()}));throw new Error('PIN이 틀렸다');}
+}
+function vaultLock(){V.ck=null;V.data=null;V.salt=null;vaultRefresh();showToast('🔒 금고 잠금 — 키가 메모리에서 지워졌다');}
+function vaultRefresh(){renderApiKeys();vaultBar();naiAnlas();
+  const cid=V.data?.keys?.gdrive_cid,f=document.getElementById('driveClientId');if(cid&&f&&!f.value){f.value=cid;localStorage.setItem('picbook_drive_cid',cid);}}
+let _vaultAsk=null;
+function vaultPrompt(why,mode){ // mode: 'unlock'(기본) | 'new' → Promise<boolean>
+  if(_vaultAsk)return _vaultAsk;
+  mode=mode||(vaultExists()?'unlock':'new');
+  _vaultAsk=new Promise(done=>{
+    const m=el('div','modal');m.style.zIndex='9999';
+    const box=el('div','card');box.style.cssText='max-width:330px;width:92%;padding:18px;text-align:center';
+    box.appendChild(el('div','card-title',mode==='new'?'🔐 금고 PIN 정하기':'🔒 금고 열기'));
+    const sub=el('div','',why||'');sub.style.cssText='font-size:11px;color:var(--dim);margin:6px 0 10px;line-height:1.6';box.appendChild(sub);
+    const mk=ph=>{const i=document.createElement('input');i.type='password';i.inputMode='numeric';i.autocomplete='off';i.className='inp';i.placeholder=ph;i.style.cssText='width:100%;font-size:16px;text-align:center;letter-spacing:4px;margin-bottom:6px';box.appendChild(i);return i;};
+    const p1=mk(mode==='new'?'새 PIN (6자리 이상 권장)':'PIN'),p2=mode==='new'?mk('한 번 더'):null;
+    const msg=el('div','','');msg.style.cssText='font-size:10px;color:#f08a8a;min-height:14px';box.appendChild(msg);
+    const row=el('div');row.style.cssText='display:flex;gap:6px;justify-content:center;margin-top:6px';
+    const ok=el('button','btn-sm',mode==='new'?'🔐 잠그기':'🔓 열기'),no=el('button','btn-sm','나중에');row.append(ok,no);box.appendChild(row);
+    const end=v=>{m.remove();_vaultAsk=null;done(v);};
+    const go=async()=>{const a=p1.value.trim();if(a.length<4){msg.textContent='4자리 이상';return;}
+      if(p2&&a!==p2.value.trim()){msg.textContent='두 PIN이 다르다';return;}
+      ok.disabled=true;msg.style.color='var(--dim)';msg.textContent='푸는 중… (60만 번 반죽)';
+      try{if(mode==='new')await vaultCreate(a);else await vaultUnlock(a);vaultRefresh();showToast(mode==='new'?'🔐 금고 생성':'🔓 금고 열림 — 키 '+Object.keys(V.data.keys).length+'개');end(true);}
+      catch(e){ok.disabled=false;msg.style.color='#f08a8a';msg.textContent=e.message;p1.value='';if(p2)p2.value='';p1.focus();}};
+    ok.addEventListener('click',go);no.addEventListener('click',()=>end(false));
+    [p1,p2].forEach(i=>i&&i.addEventListener('keydown',e=>{if(e.key==='Enter')go();if(e.key==='Escape')end(false);}));
+    m.appendChild(box);document.body.appendChild(m);setTimeout(()=>p1.focus(),30);
+  });
+  return _vaultAsk;
+}
+async function vaultEnsure(why){if(!vaultExists()||vaultOpen())return true;return vaultPrompt(why);}
+function keySource(id){return V.data?.keys?.[id]?'vault':(apiKeys[id]||localStorage.getItem('soap_key_'+id))?'plain':'';}
+async function keySet(id,v){ // 금고가 있으면 금고에, 없으면 예전처럼 평문(비누제조기와 공유)
+  v=(v||'').replace(/[\s​‌‍﻿ ]/g,'');
+  if(vaultExists()){
+    if(!await vaultEnsure('키를 금고에 넣으려면 PIN'))throw new Error('금고가 잠겨 있다');
+    if(v.length>5)V.data.keys[id]=v;else{delete V.data.keys[id];delete apiKeys[id];localStorage.removeItem('soap_key_'+id);}
+    await vaultSave();return;}
+  if(v.length>5){apiKeys[id]=v;localStorage.setItem('soap_key_'+id,v);}else{delete apiKeys[id];localStorage.removeItem('soap_key_'+id);}
+}
+function keyMask(v){return v?v.slice(0,4)+'••••'+v.slice(-2)+' ('+v.length+'자)':'';}
+async function vaultAdoptPlain(){ // 평문 키 → 금고로, 평문 삭제
+  const ids=Object.keys(localStorage).filter(k=>k.startsWith('soap_key_')).map(k=>k.slice(9));
+  if(!ids.length){showToast('평문 키가 없다');return;}
+  if(!confirm(`평문 키 ${ids.length}개를 금고로 옮기고 평문은 지운다.\n비누제조기는 그 키들을 더는 못 본다 (거기서 다시 넣어야 함). 진행?`))return;
+  if(!await vaultEnsure('평문 키를 옮기려면 PIN'))return;
+  ids.forEach(id=>{const v=localStorage.getItem('soap_key_'+id);if(v&&!V.data.keys[id])V.data.keys[id]=v;localStorage.removeItem('soap_key_'+id);delete apiKeys[id];});
+  await vaultSave();vaultRefresh();showToast('🧳 '+ids.length+'개 금고로 이사 완료');
+}
+function vaultBar(){
+  const b=document.getElementById('vaultBar');if(!b)return;b.replaceChildren();
+  const ex=vaultExists(),op=vaultOpen(),plain=Object.keys(localStorage).filter(k=>k.startsWith('soap_key_')).length;
+  const st=el('span','api-st '+(op?'ok':'no'),!ex?'금고 없음 — 키가 평문':op?`🔓 열림 · ${Object.keys(V.data.keys).length}개`:'🔒 잠김');b.appendChild(st);
+  const btn=(t,f,title)=>{const x=el('button','btn-sm',t);if(title)x.title=title;x.addEventListener('click',f);b.appendChild(x);return x;};
+  btn('📥 키 장부 가져오기',()=>{const l=document.getElementById('ledgerBox');l.style.display=l.style.display==='none'?'':'none';},'api 정리 txt를 붙여넣거나 파일로 — PIN으로 잠가 이 브라우저에만 저장');
+  if(ex&&!op)btn('🔓 열기',()=>vaultPrompt('키를 꺼내려면 PIN'));
+  if(op)btn('🔒 잠그기',vaultLock);
+  if(op)btn('🔑 PIN 바꾸기',()=>vaultPrompt('새 PIN으로 다시 잠근다','new'));
+  if(plain)btn(`🧳 평문 ${plain}개 → 금고`,vaultAdoptPlain,'비누제조기와 공유되던 평문 키를 암호화해 옮기고 평문은 지운다');
+  if(ex)btn('🗑️ 금고 폐기',()=>{if(confirm('금고(암호화된 키 전부)를 지운다. 되돌릴 수 없다. PIN을 잊었을 때만.')){localStorage.removeItem(VAULT_LS);localStorage.removeItem(VAULT_FAIL);V.ck=V.data=V.salt=null;vaultRefresh();}});
+}
+
+// ── 📥 키 장부(api20261209.txt 형식) 해석 → 회사별 키 ──
+// 맨 아래 '사용 흔적 없음/구버전' 섹션, Bybit 거래 키, GROKTRADING_EXEC_TOKEN, invalid 키는 버린다.
+const LEDGER_SKIP=/bybit|trading|exec_token|거래/i;
+const LEDGER_TITLE=[[/typesafe|\bjev\b/i,'jev'],[/inception|mercury/i,'inception'],[/gemini/i,'gemini'],[/novelai|noble/i,'novelai'],[/civitai/i,'civitai'],[/hugging/i,'huggingface'],[/wavespeed/i,'wavespeed'],[/deepseek/i,'deepseek'],[/runpod/i,'runpod'],[/minimax/i,'minimax'],[/elevenlabs/i,'elevenlabs'],[/groq/i,'groq'],[/xai|grok/i,'xai'],[/openai|dall/i,'openai'],[/krea|klea/i,'krea'],[/openrouter/i,'openrouter'],[/nari/i,'nari'],[/anthropic|claude/i,'anthropic'],[/meta|llama/i,'meta'],[/moonshot|kimi/i,'moonshot'],[/cerebras/i,'cerebras'],[/z\.ai|\bzai\b/i,'zai'],[/arcee/i,'arcee'],[/sambanova/i,'sambanova'],[/oauth|client.?id/i,'gdrive_cid'],[/fal\b/i,'fal'],[/replicate/i,'replicate'],[/together/i,'together'],[/mistral/i,'mistral'],[/nous/i,'nous']];
+const LEDGER_PREFIX=[[/^sk-ant-/,'anthropic'],[/^xai-/,'xai'],[/^pst-/,'novelai'],[/^gsk_/,'groq'],[/^csk-/,'cerebras'],[/^sk-or-/,'openrouter'],[/^hf_/,'huggingface'],[/^wsk_/,'wavespeed'],[/^rpa_/,'runpod'],[/^sk-proj-/,'openai'],[/^AIza/,'gemini'],[/^r8_/,'replicate'],[/\.apps\.googleusercontent\.com$/,'gdrive_cid']];
+function ledgerParse(text){
+  const out=[];let top='',sub='',prev='',acct=null,open=[];
+  for(const raw of text.split(/\r?\n/)){
+    const ln=raw.trim();if(!ln)continue;
+    if(/^사용 흔적 없음\/구버전|^원본에서 빼거나/.test(ln))break; // 이 아래는 옛 키·메모
+    let m;
+    if((m=/^(\d+)\.\s+(.+)$/.exec(ln))){top=m[2];sub='';open=[];acct=null;prev=ln;continue;}
+    if((m=/^\d+-[a-z]\.\s+(.+)$/.exec(ln))){sub=m[1];open=[];acct=null;prev=ln;continue;}
+    if((m=/^상태:\s*([a-z]+)/i.exec(ln))){open.forEach(e=>e.status=m[1].toLowerCase());open=[];prev=ln;continue;}
+    const tok=/^[A-Za-z0-9_\-.:+\/=]{16,}$/.test(ln)&&!/^https?:|^\//.test(ln);
+    const isDigits=/^\d{12,}$/.test(ln);
+    if(top&&!LEDGER_SKIP.test(top)&&(tok||isDigits)){
+      const pl=prev.replace(/:$/,'').trim();let id=null,val=ln;
+      if(isDigits){if(/minimax/i.test(top)&&/\bid\b|그룹/i.test(pl))id='minimax_group';}
+      else if(/^account_id$/i.test(pl)){acct=ln;prev=ln;continue;}
+      else{if(/^secret$/i.test(pl)&&acct){val=acct+':'+ln;acct=null;}
+        id=(LEDGER_PREFIX.find(([re])=>re.test(val))||[])[1]||(LEDGER_TITLE.find(([re])=>re.test(top))||[])[1]||null;}
+      if(id){const e={id,val,label:top+(sub?' · '+sub:''),status:''};out.push(e);open.push(e);}
+    }
+    prev=ln;
+  }
+  // 회사별: invalid 버림 → valid 먼저 → 장부 순서. 첫째 = 주 키, 나머지 = 예비 키
+  const rank=s=>s==='valid'?0:s==='invalid'?9:1,by={};
+  out.filter(e=>rank(e.status)<9).forEach(e=>{(by[e.id]||=[]).some(x=>x.val===e.val)||by[e.id].push(e);});
+  Object.values(by).forEach(a=>a.sort((x,y)=>rank(x.status)-rank(y.status)||(/^AIza/.test(y.val)-/^AIza/.test(x.val)))); // Gemini는 ?key= 방식이라 AIza 키를 주 키로
+  return by;
+}
+function ledgerInit(){
+  const ta=document.getElementById('ledgerText'),fi=document.getElementById('ledgerFile'),pv=document.getElementById('ledgerPreview'),go=document.getElementById('ledgerGo');
+  let parsed=null;
+  const labelOf=id=>(API_KEYS_CONFIG.find(c=>c.id===id)||{}).label||({gdrive_cid:'☁️ Google Drive OAuth 클라이언트 ID',minimax_group:'🔷 MiniMax 그룹 ID'})[id]||id;
+  const show=()=>{parsed=ledgerParse(ta.value);pv.replaceChildren();const ids=Object.keys(parsed);go.disabled=!ids.length;
+    if(!ids.length){pv.textContent=ta.value.trim()?'⚠️ 알아본 키가 없다':'';return;}
+    ids.forEach(id=>{const a=parsed[id],lab=el('label','model-cb sel');lab.style.cssText='display:flex;gap:6px;align-items:center;font-size:10px';
+      const cb=document.createElement('input');cb.type='checkbox';cb.checked=true;cb.dataset.id=id;cb.addEventListener('change',()=>lab.classList.toggle('sel',cb.checked));
+      lab.append(cb,document.createTextNode(`${labelOf(id)} — ${keyMask(a[0].val)} · ${a[0].status||'?'}${a.length>1?` · 예비 ${a.length-1}`:''}`));pv.appendChild(lab);});};
+  ta.addEventListener('input',show);
+  fi.addEventListener('change',async e=>{const f=e.target.files[0];if(!f)return;ta.value=await f.text();e.target.value='';show();});
+  go.addEventListener('click',async()=>{
+    if(!parsed)return;const pick=[...pv.querySelectorAll('input:checked')].map(c=>c.dataset.id);if(!pick.length){showToast('⚠️ 고른 키가 없다');return;}
+    if(!(vaultExists()?await vaultEnsure('장부를 금고에 넣으려면 PIN'):await vaultPrompt('키 장부를 이 PIN으로 잠근다. PIN은 저장되지 않는다 — 잊으면 장부를 다시 넣어야 한다.','new')))return;
+    pick.forEach(id=>{const a=parsed[id];V.data.keys[id]=a[0].val;V.data.alts[id]=a.slice(1).map(x=>x.val);V.data.meta[id]={status:a[0].status,label:a[0].label,t:Date.now()};});
+    await vaultSave();ta.value='';pv.replaceChildren();parsed=null;go.disabled=true;document.getElementById('ledgerBox').style.display='none';
+    vaultRefresh();showToast(`🔐 키 ${pick.length}개 금고에 잠금 — 붙여넣은 원문은 지웠다`);
+  });
+}
+
+// ===== 🔊 ElevenLabs 읽어주기 (논평·장면) =====
+let _elAudio=null;
+async function elVoices(){const key=getKey('elevenlabs');if(!key)throw new Error('ElevenLabs 키 없음');
+  const r=await fetchWithTimeout('https://api.elevenlabs.io/v2/voices?page_size=50',{headers:{'xi-api-key':key}},20000);const d=await r.json();
+  if(!r.ok)throw new Error('ElevenLabs '+r.status+': '+(d.detail?.message||JSON.stringify(d.detail||d).slice(0,80)));return d.voices||[];}
+async function elSpeak(text,btn){
+  if(_elAudio&&!_elAudio.paused){_elAudio.pause();_elAudio=null;if(btn)btn.textContent='🔊';return;}
+  if(!getKey('elevenlabs')&&!await vaultEnsure('읽어주기에 ElevenLabs 키가 필요하다'))return;
+  try{if(btn)btn.textContent='⏳';
+    let vid=localStorage.getItem('pb_el_voice');
+    if(!vid){const vs=await elVoices();if(!vs.length)throw new Error('목소리가 없다');vid=vs[0].voice_id;localStorage.setItem('pb_el_voice',vid);showToast('🔊 목소리: '+vs[0].name+' (바꾸려면 🔊 길게 누르기)');}
+    const r=await fetchWithTimeout(`https://api.elevenlabs.io/v1/text-to-speech/${vid}?output_format=mp3_44100_128`,{method:'POST',headers:{'Content-Type':'application/json','xi-api-key':getKey('elevenlabs')},body:JSON.stringify({text:text.slice(0,2500),model_id:'eleven_multilingual_v2'})},TIMEOUT.text);
+    if(!r.ok){const t=await r.text();if(r.status===404)localStorage.removeItem('pb_el_voice');throw new Error('ElevenLabs '+r.status+': '+t.slice(0,120));}
+    _elAudio=new Audio(URL.createObjectURL(await r.blob()));_elAudio.onended=()=>{if(btn)btn.textContent='🔊';};await _elAudio.play();if(btn)btn.textContent='⏹';
+  }catch(e){if(btn)btn.textContent='🔊';showToast('⚠️ '+e.message);}
+}
+async function elPickVoice(){try{const vs=await elVoices();openCtx(innerWidth/2-100,120,vs.slice(0,20).map(v=>[`${v.voice_id===localStorage.getItem('pb_el_voice')?'✓ ':''}${v.name}${v.labels?.language?' · '+v.labels.language:''}`,()=>{localStorage.setItem('pb_el_voice',v.voice_id);showToast('🔊 '+v.name);}]));}catch(e){showToast('⚠️ '+e.message);}}
+function speakBtn(text){const b=el('button','btn-sm','🔊');b.title='ElevenLabs로 읽기 · 길게 누르면 목소리 고르기';b.style.cssText='font-size:10px;margin:2px 0 4px';
+  let t;b.addEventListener('pointerdown',()=>{t=setTimeout(()=>{t=null;elPickVoice();},600);});
+  b.addEventListener('pointerup',()=>{if(t){clearTimeout(t);elSpeak(text,b);}});return b;}
+
 // ===== UI 렌더 / INIT =====
-function renderApiKeys(){
+function renderApiKeys(){ // 키는 화면에 절대 안 띄운다 — 가림 표시만. 입력은 change(엔터/포커스아웃) 때 저장
   const w=document.getElementById('apiWrap');w.replaceChildren();
   API_KEYS_CONFIG.forEach(c=>{
     const card=el('div','api-card');card.appendChild(el('label','',c.label));
-    const row=el('div','api-row');const inp=document.createElement('input');inp.type='text';inp.className='inp';inp.placeholder=c.placeholder;inp.style.fontSize='9px';
-    const st=el('span','api-st no','미입력');
-    const apply=v=>{v=v.replace(/[\s\u200b\u200c\u200d\ufeff\u00a0]/g,'').trim();if(v.length>5){apiKeys[c.id]=v;localStorage.setItem('soap_key_'+c.id,v);st.textContent='✓';st.className='api-st ok';}else{delete apiKeys[c.id];localStorage.removeItem('soap_key_'+c.id);st.textContent='미입력';st.className='api-st no';}inp.value=v;};
-    inp.addEventListener('input',()=>{apply(inp.value);if(c.id==='novelai'){clearTimeout(window._anl);window._anl=setTimeout(naiAnlas,800);}});
-    const s=localStorage.getItem('soap_key_'+c.id);if(s)apply(s);
-    row.append(inp,st);card.appendChild(row);w.appendChild(card);
+    const row=el('div','api-row');const inp=document.createElement('input');inp.type='password';inp.autocomplete='off';inp.className='inp';inp.style.fontSize='9px';
+    const src=keySource(c.id),k=getKey(c.id);
+    inp.placeholder=k?keyMask(k):c.placeholder;
+    const st=el('span','api-st '+(src?'ok':'no'),src==='vault'?'🔒 금고':src==='plain'?'✓ 평문':vaultExists()&&!vaultOpen()?'잠김?':'미입력');
+    inp.addEventListener('change',async()=>{try{await keySet(c.id,inp.value);}catch(e){showToast('⚠️ '+e.message);}inp.value='';renderApiKeys();vaultBar();if(c.id==='novelai')naiAnlas();});
+    row.append(inp,st);
+    const alts=V.data?.alts?.[c.id]||[];
+    if(alts.length){const sw=el('button','btn-sm','⇄'+alts.length);sw.title='예비 키로 바꾸기 (장부의 다른 키)';sw.style.fontSize='9px';
+      sw.addEventListener('click',async()=>{const cur=V.data.keys[c.id];V.data.keys[c.id]=alts[0];V.data.alts[c.id]=[...alts.slice(1),cur];await vaultSave();renderApiKeys();showToast('⇄ '+c.label.split('(')[0]+'예비 키로 교체');});row.appendChild(sw);}
+    if(src){const x=el('button','btn-sm','✕');x.title='이 키 지우기';x.style.fontSize='9px';x.addEventListener('click',async()=>{if(!confirm(c.label+' 키를 지운다?'))return;try{await keySet(c.id,'');}catch(e){showToast('⚠️ '+e.message);}renderApiKeys();vaultBar();});row.appendChild(x);}
+    card.appendChild(row);w.appendChild(card);
   });
 }
 function renderModels(){
@@ -1457,6 +1668,7 @@ async function hubCheck(force){
     if(prev.size){const fresh=list.filter(x=>!prev.has(x.m)&&!PROVIDERS[pid].models.some(mm=>mm.m===x.m));
       if(pid==='openrouter')fresh.sort((a,b)=>(b.created||0)-(a.created||0));
       fresh.slice(0,pid==='openrouter'?12:20).forEach(x=>{report.fresh.push({pid,...x});if(auto&&pid!=='openrouter')hubAdopt(pid,x);});}
+    if(!prev.size&&PROVIDERS[pid].fill&&!PROVIDERS[pid].models.length)list.filter(x=>!IMG_RE.test(x.m)).slice(0,PROVIDERS[pid].fill).forEach(x=>{hubAdopt(pid,x);report.fresh.push({pid,...x});});
     known[pid]=[...ids];
     if(pid==='openrouter'){
       orCatalogSave(list);
@@ -1510,7 +1722,8 @@ function renderStyles(){
   s.addEventListener('change',upd);const sv=localStorage.getItem('picbook_style');s.value=(sv&&STYLES[sv]&&sv!=='auto')?sv:'nishikie';upd();
 }
 function init(){
-  renderApiKeys();renderModels();renderStyles();
+  renderApiKeys();renderModels();renderStyles();vaultBar();ledgerInit();
+  if(vaultExists())setTimeout(()=>vaultPrompt('키 금고가 잠겨 있다. PIN을 넣으면 이 탭에서만 열린다.'),200);
   document.querySelectorAll('.opt').forEach(opt=>opt.addEventListener('click',e=>{
     const inp=opt.querySelector('input');if(!inp)return;
     if(inp.type==='radio'){document.querySelectorAll(`.opt input[name="${inp.name}"]`).forEach(i=>i.closest('.opt').classList.remove('sel'));opt.classList.add('sel');inp.checked=true;}
@@ -1535,7 +1748,7 @@ function init(){
    const as=document.getElementById('autoSave');as.checked=localStorage.getItem('picbook_autoSave')==='1';as.closest('.opt').classList.toggle('sel',as.checked);as.addEventListener('change',()=>localStorage.setItem('picbook_autoSave',as.checked?'1':'0'));
    folderReady(false).catch(()=>{});}
   document.getElementById('hubStamp').textContent=localStorage.getItem(HUB.stamp)||'미점검';
-  setTimeout(()=>hubCheck(false),1500); // 일 1회(KST) 자동 점검 — 비차단
+  setTimeout(async()=>{if(vaultExists()&&_vaultAsk)await _vaultAsk;hubCheck(false);},1500); // 일 1회(KST) 자동 점검 — 비차단 (금고 PIN 창이 떠 있으면 닫힌 뒤)
   document.getElementById('newWorkBtn').addEventListener('click',newWork);
   document.getElementById('exampleBtn').addEventListener('click',()=>{const ex=['비 오는 밤, 척추 수술실. 무영등 아래 잠든 환자와 창밖 네온.','늙은 고양이 한 마리와 위스키 한 잔. 겨울 저녁.','「이카로스의 추락」을 부산 자갈치시장으로 옮겨라.','90년대 OVA풍, 우주정거장 라멘집. 마지막 손님.'];document.getElementById('seed').value=ex[Math.floor(Math.random()*ex.length)];});
   document.getElementById('driveConnectBtn').addEventListener('click',driveConnect);
