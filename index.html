@@ -231,6 +231,7 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
     <div class="optgrid">
       <label class="opt sel"><input type="checkbox" name="imgEng" value="nai" checked> NovelAI V5 Full (기본)</label>
       <label class="opt"><input type="checkbox" name="imgEng" value="nai5c"> NovelAI V5 Curated (얌전·빠름)</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="nai5m"> NovelAI V5 절약 (14스텝·반값)</label>
       <label class="opt"><input type="checkbox" name="imgEng" value="nai45"> NovelAI V4.5 Full (옛맛)</label>
     </div>
     <div class="nai-set">
@@ -760,7 +761,7 @@ function parseCuratorJSON(raw){
 }
 
 // ===== 이미지 엔진 =====
-const IMG_LABELS={muse:'Meta Muse Image 1.0',civzimg:'Civitai Z-Image Turbo',civanima:'Civitai Anima',krea3:'Krea 3',nai:'NovelAI V5 Full',nai5c:'NovelAI V5 Curated',nai45:'NovelAI V4.5 Full',nanobana3:'NanoBanana 3',nanobana21:'NanoBanana 2.1',nanobana2lite:'NanoBanana 2 Lite',nanobanapro:'NanoBanana Pro',gpt:'GPT Image 2.6 Flare',gptpro:'GPT Image 2.6 Sunburst',grok:'Grok Imagine 2.0',grokpro:'Grok Imagine 2.0 고화질'};
+const IMG_LABELS={muse:'Meta Muse Image 1.0',civzimg:'Civitai Z-Image Turbo',civanima:'Civitai Anima',krea3:'Krea 3',nai:'NovelAI V5 Full',nai5c:'NovelAI V5 Curated',nai5m:'NovelAI V5 Full 절약',nai45:'NovelAI V4.5 Full',nanobana3:'NanoBanana 3',nanobana21:'NanoBanana 2.1',nanobana2lite:'NanoBanana 2 Lite',nanobanapro:'NanoBanana Pro',gpt:'GPT Image 2.6 Flare',gptpro:'GPT Image 2.6 Sunburst',grok:'Grok Imagine 2.0',grokpro:'Grok Imagine 2.0 고화질'};
 const ORI={
   landscape:{gemini:'16:9',gpt:'1536x1024',grok:'16:9',nai:[1216,832]},
   portrait:{gemini:'2:3',gpt:'1024x1536',grok:'2:3',nai:[832,1216]},
@@ -783,6 +784,7 @@ async function genImage(eng,scene,ori,signal){
     case 'krea3': return genCustom({id:'krea3',kind:'krea',model:'krea/krea-3',keyId:'krea',dialect:'natural',label:'Krea 3'},scene,ori,signal);
     case 'nai': return genNAI(scene,'nai-diffusion-5-full',o.nai,signal);
     case 'nai5c': return genNAI(scene,'nai-diffusion-5-curated',o.nai,signal);
+    case 'nai5m': return genNAI(scene,'nai-diffusion-5-full-medium',o.nai,signal);
     case 'nai45': return genNAI(scene,'nai-diffusion-4-5-full',o.nai,signal);
   }
   {const x=xEngs().find(y=>y.id===eng);if(x)return genCustom(x,scene,ori,signal);}
@@ -895,6 +897,8 @@ async function _genNAI(scene,model,wh,signal){
   const negative=[scene.negative,NAI_UC[cfg.uc]??NAI_UC.heavy,learned.join(', '),'text, watermark, signature'].filter(Boolean).join(', ');
   const seed=Math.floor(Math.random()*4294967295),[width,height]=wh;
   let steps=Math.max(1,Math.min(50,parseInt(cfg.steps)||28));if(cfg.free)steps=Math.min(steps,28); // Opus 무료: 28스텝·1MP·1장
+  const eco=model==='nai-diffusion-5-full-medium'; // V5 절약(Effort Medium): 14스텝·euler_a 고정, UC는 Heavy 고정이라 negative 무시됨
+  if(eco)steps=14;
   const scale=Math.max(1,Math.min(10,parseFloat(cfg.scale)||5.5));
   // 👥 인물별 프롬프트 (V4.5/V5 공통 포맷: char_captions + centers)
   const chars=(cfg.chars&&Array.isArray(scene.characters)?scene.characters:[]).filter(c=>c&&c.tags).slice(0,6);
@@ -902,7 +906,7 @@ async function _genNAI(scene,model,wh,signal){
   const capP={caption:{base_caption:pos,char_captions:chars.map(c=>({char_caption:c.tags,centers:[naiCenter(c.pos)]}))},use_coords:useCoords,use_order:true};
   const capN={caption:{base_caption:negative,char_captions:chars.map(c=>({char_caption:c.negative||'',centers:[naiCenter(c.pos)]}))},use_coords:false,use_order:false,legacy_uc:false};
   const characterPrompts=chars.map(c=>({prompt:c.tags,uc:c.negative||'',center:naiCenter(c.pos),enabled:true}));
-  const base={params_version:isV5?4:3,width,height,n_samples:1,sampler:cfg.sampler||'k_euler_ancestral',steps,scale,cfg_rescale:0,noise_schedule:'karras',qualityToggle:true,ucPreset:0,legacy:false,negative_prompt:negative,seed,extra_noise_seed:seed,
+  const base={params_version:isV5?4:3,width,height,n_samples:1,sampler:eco?'k_euler_ancestral':(cfg.sampler||'k_euler_ancestral'),steps,scale,cfg_rescale:0,noise_schedule:'karras',qualityToggle:true,ucPreset:0,legacy:false,negative_prompt:negative,seed,extra_noise_seed:seed,
     v4_prompt:capP,v4_negative_prompt:capN,characterPrompts};
   const v45=p=>({...p,params_version:3,uncond_scale:1,autoSmea:true,legacy_v3_extend:false,add_original_image:true,prefer_brownian:true,deliberate_euler_ancestral_bug:false,v4_model_preset:'Illustrative',reference_image_multiple:[],reference_information_extracted_multiple:[],reference_strength_multiple:[]});
   const parameters=isV5?base:v45(base);
@@ -924,9 +928,25 @@ async function _genNAI(scene,model,wh,signal){
       tries.push(['generate','nai-diffusion-4-5-full',{...v45(base),...dir(ref45,kind==='style'?'style':kind==='charstyle'?'character&style':'character',Math.min(1,str/5+0.2),0.4)},'캐릭터참조(4.5)']);}
   }
   tries.push(['generate',model,parameters,'']);
+  // V5는 이미지(img2img·정밀참조)를 JSON base64로 받지 않는다(400) → multipart: JSON은 'request' 파트, 이미지는 PNG 파트로 이름 참조
+  const naiBody=(a,m,p)=>{
+    const req={input:pos,model:m,action:a,parameters:{...p,prompt:pos}};
+    if(!m.startsWith('nai-diffusion-5')||!(p.image||p.director_reference_images?.length))return {body:JSON.stringify(req),ct:'application/json'};
+    const prm=req.parameters,fd=new FormData(),parts=[];
+    const png=b64=>{const bin=atob(b64),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return new Blob([u],{type:'image/png'});};
+    for(const f of ['image','mask'])if(typeof prm[f]==='string'&&prm[f]){parts.push([f,png(prm[f])]);prm[f]=f;}
+    if(prm.director_reference_images?.length){
+      prm.director_reference_images_cached=prm.director_reference_images.map((b64,i)=>{const k=Array.from(crypto.getRandomValues(new Uint8Array(32)),x=>x.toString(16).padStart(2,'0')).join(''),f='director_ref_'+i;parts.push([f,png(b64)]);return {cache_secret_key:k,data:f};});
+      delete prm.director_reference_images;prm.controlnet_strength=1;prm.normalize_reference_strength_multiple=true;
+    }
+    fd.append('request',new Blob([JSON.stringify(req)],{type:'application/json'}),'blob');
+    for(const [f,b] of parts)fd.append(f,b,f);
+    return {body:fd,ct:null};
+  };
   const fire=async(a,m,p)=>{ // 429(동시생성 잠김)·5xx → 최대 8회, 5s→25s 증가 대기 후 재시도
     for(let i=0;;i++){
-      const r=await fetchWithTimeout('https://image.novelai.net/ai/generate-image',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+key,Accept:'application/zip'},body:JSON.stringify({input:pos,model:m,action:a,parameters:{...p,prompt:pos}})},TIMEOUT.image,signal,0);
+      const nb=naiBody(a,m,p),hd={'Authorization':'Bearer '+key,Accept:'application/zip'};if(nb.ct)hd['Content-Type']=nb.ct;
+      const r=await fetchWithTimeout('https://image.novelai.net/ai/generate-image',{method:'POST',headers:hd,body:nb.body},TIMEOUT.image,signal,0);
       if((r.status===429||r.status>=502)&&i<8&&!signal?.aborted){const w=Math.min(25000,5000+i*3000);showToast(`⏳ NAI ${r.status} — ${Math.round(w/1000)}초 뒤 재시도 (${i+1}/8)`);await new Promise(res=>setTimeout(res,w));continue;}
       return r;
     }
