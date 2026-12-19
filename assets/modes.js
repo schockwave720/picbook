@@ -26,15 +26,17 @@ function pbLeaveMag(){
 }
 function pbSetMode(m,first){
   m=m==='mag'?'mag':'book';const was=first?null:pbMode();if(was===m)return;
+  if(was==='book'&&typeof bkLeave==='function')bkLeave();
   if(was==='mag')pbLeaveMag();
   document.body.classList.toggle('mode-mag',m==='mag');document.body.classList.toggle('mode-book',m==='book');
-  const er=document.getElementById('engineRoom');if(er)er.hidden=m==='mag';
+  const er=document.getElementById('engineRoom');if(er)er.hidden=true;
   if(m==='mag')pbEnterMag();else if(first&&PB_SAVED.eng)pbSetEngs(PB_SAVED.eng);
   document.title=m==='mag'?'걸림 편집국 | 그림책제조기':PB_BOOK_TITLE;
   document.querySelectorAll('#pbModes button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
   localStorage.setItem(PB_MODE_KEY,m);
   const u=new URL(location.href);if(u.searchParams.get('mode')!==m){u.searchParams.set('mode',m);history.replaceState(null,'',u);}
-  if(m==='mag'&&!first&&typeof gsEngines==='function'){gsEngines();gsCurators();}
+  if(typeof bkMode==='function')bkMode(m==='book');
+  if(typeof gsEngines==='function'){gsEngines();gsCurators();}
   scrollTo(0,0);
 }
 const PB_BOOK_TITLE=document.title;
