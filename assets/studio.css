@@ -171,3 +171,5 @@ body.mode-book [data-only="mag"],body.mode-mag [data-only="book"]{display:none!i
 body.mode-book{background:#0b0a0b}
 #bkOut #gallery{margin:0}
 #bkRefSlot .upload-box{margin-top:8px}
+.gs-webtray{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.gs-webtray:empty{display:none}
