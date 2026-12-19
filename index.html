@@ -141,25 +141,26 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="assets/studio.css?v=20261219m">
-<link rel="stylesheet" href="assets/textfit.css?v=20261219m">
+<link rel="stylesheet" href="assets/studio.css?v=20261219n">
+<link rel="stylesheet" href="assets/textfit.css?v=20261219n">
 </head>
 <body>
 <nav class="pb-modes" id="pbModes"><button data-m="book" class="on">📖 그림책</button><button data-m="mag">📰 잡지책 (걸림)</button></nav>
 <header class="gs-bar">
-  <a class="gs-logo" href="../gitclaudeMag/">GEOLLIM<small>편집국</small></a>
+  <a class="gs-logo" href="../gitclaudeMag/" data-tbook="📖 그림책<small>제조기</small>" data-hbook="./?mode=book">GEOLLIM<small>편집국</small></a>
   <span class="gs-sp"></span>
   <span class="gs-vault" id="gsVault"></span>
-  <a class="gs-btn" href="../gitclaudeMag/" target="_blank" id="gsView" title="방금 찍은 지면이 있으면 그걸로, 없으면 발행된 호로">📖 잡지 보기</a>
+  <a class="gs-btn" href="../gitclaudeMag/" target="_blank" data-only="mag" id="gsView" title="방금 찍은 지면이 있으면 그걸로, 없으면 발행된 호로">📖 잡지 보기</a>
   <button class="gs-btn" id="gsEngine" title="API 키 · 모델 붙여넣기 · NAI 세부 설정 · 화풍 사전 (picbook 엔진실)">⚙️ 엔진실</button>
 </header>
 
 <main class="gs-main">
   <section class="gs-desk">
     <div class="gs-field">
-      <label for="seed2">주제 · 명령</label>
-      <textarea id="seed2" class="gs-seed" placeholder="한 줄이면 된다. 여기 적은 건 그림과 논평 양쪽에 끝까지 박힌다.&#10;예) 장마철 퇴근길, 젖은 실크 블라우스와 투명 우산 / 한복 배자 위 가터, 달밤 마루 / 크로스드레서 신사, 호텔 바 거울 앞"></textarea>
-      <div class="gs-mat" id="gsMat">
+      <label for="seed2" data-tbook="🌱 씨앗 <small>— 단어 하나, 시 한 줄, 장면 묘사 아무거나</small>">주제 · 명령</label>
+      <textarea id="seed2" class="gs-seed" data-pbook="주제, 단어, 시 한 줄, 장면 묘사… 아무거나.&#10;예) 비 오는 날 척추 수술실 / 할머니 부엌의 된장 냄새 / 새벽 4시 주식 차트" placeholder="한 줄이면 된다. 여기 적은 건 그림과 논평 양쪽에 끝까지 박힌다.&#10;예) 장마철 퇴근길, 젖은 실크 블라우스와 투명 우산 / 한복 배자 위 가터, 달밤 마루 / 크로스드레서 신사, 호텔 바 거울 앞"></textarea>
+      <div id="bkRefSlot" data-only="book"></div>
+      <div class="gs-mat" id="gsMat" data-only="mag">
         <label class="gs-drop" for="gsMatIn">📎 재료 올리기 <small>그림 · 소설 · 문서 (jpg png webp · txt md docx pdf html) — 끌어다 놓거나 붙여넣기. 그림은 올린 그대로 싣고 논평만 붙인다, 그림 한 장 = 한 쪽</small></label>
         <input type="file" id="gsMatIn" multiple accept="image/*,.txt,.md,.markdown,.docx,.pdf,.html,.htm,.csv,.srt" hidden>
         <div class="gs-matlist" id="gsMatList"></div>
@@ -167,7 +168,24 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
       </div>
     </div>
 
-    <div class="gs-field">
+    <div class="gs-field" data-only="book">
+      <label>장면 수 <small>— 2장면 이상이면 주인공·화풍 시트를 먼저 짜서 얼굴이 안 바뀐다</small></label>
+      <div class="gs-seg" id="bkPages"><button data-n="1" class="on">1 <small>단일 작품</small></button><button data-n="2">2</button><button data-n="3">3</button><button data-n="4">4</button><button data-n="6">6</button><button data-n="8">8</button></div>
+      <div class="gs-row" id="bkProgRow" hidden><span>전개</span><select id="bkProg" class="gs-in"></select></div>
+    </div>
+
+    <div class="gs-field" data-only="book">
+      <label>수위</label>
+      <div class="gs-seg" id="bkHeat"><button data-heat="soft" class="on">🧼 순화</button><button data-heat="imply">🌫️ 암시</button><button data-heat="raw">🔞 노골 <small>성인만</small></button></div>
+    </div>
+
+    <div class="gs-field" data-only="book">
+      <label>논평 <small>— 말투와 길이</small></label>
+      <div class="gs-row"><select id="bkTone" class="gs-in gs-wide"></select></div>
+      <div class="gs-seg" id="bkLen" style="margin-top:6px"><button data-len="short">짧게</button><button data-len="normal" class="on">보통</button><button data-len="long">길게</button></div>
+    </div>
+
+    <div class="gs-field" data-only="mag">
       <label>판 짜기</label>
       <div class="gs-seg" id="gsMode">
         <button data-mode="spread" data-n="2" class="on">화보 2쪽 <small>기본</small></button>
@@ -187,10 +205,10 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
         <span>말풍선</span><select id="gsComicBubble" class="gs-in"><option value="ja">일본어 대사</option><option value="blank">빈 말풍선</option><option value="none">없음</option></select>
         <span>방향</span><select id="gsComicOrder" class="gs-in"><option value="rtl">오→왼</option><option value="ltr">왼→오</option></select>
       </div>
-      <div class="gs-row"><button class="gs-btn" id="gsCardBtn" type="button">📥 카드 불러오기</button><small class="gs-civst">콘티 JSON · 🃏 카드 PNG · NovelAI가 만든 PNG → 편집장 건너뛰고 그 레시피 그대로 찍는다</small><input type="file" id="gsCardFile" accept=".json,.png,application/json,image/png" hidden></div>
+      <div class="gs-row" data-only="mag"><button class="gs-btn" id="gsCardBtn" type="button">📥 카드 불러오기</button><small class="gs-civst">콘티 JSON · 🃏 카드 PNG · NovelAI가 만든 PNG → 편집장 건너뛰고 그 레시피 그대로 찍는다</small><input type="file" id="gsCardFile" accept=".json,.png,application/json,image/png" hidden></div>
     </div>
 
-    <div class="gs-field">
+    <div class="gs-field" data-only="mag">
       <label>수위 <small>— 순화 없음. 미성년·실존인물만 절대 금지</small></label>
       <div class="gs-seg" id="gsHeat">
         <button data-heat="hot" class="on">🔥🔥 진하게 <small>속옷 입힌 채 끝까지</small></button>
@@ -198,7 +216,7 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
       </div>
     </div>
 
-    <div class="gs-field">
+    <div class="gs-field" data-only="mag">
       <label>체형 <small>— 허벅지·골반 빈약 금지</small></label>
       <div class="gs-seg" id="gsBody">
         <button data-body="glam" class="on">글래머 <small>기본</small></button>
@@ -237,14 +255,14 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
     </div>
 
     <div class="gs-field">
-      <label for="gsCurator">편집장 (글 쓰는 AI) <small>— 둘 고르면 각자 따로, 동시에 판을 짠다</small></label>
+      <label for="gsCurator" data-tbook="큐레이터 (글 쓰는 AI) <small>— 씨앗을 해석하고 논평과 영문 프롬프트를 쓴다</small>">편집장 (글 쓰는 AI) <small>— 둘 고르면 각자 따로, 동시에 판을 짠다</small></label>
       <select id="gsCurator" class="gs-in gs-wide"></select>
-      <select id="gsCurator2" class="gs-in gs-wide" style="margin-top:6px"></select>
+      <select id="gsCurator2" data-only="mag" class="gs-in gs-wide" style="margin-top:6px"></select>
     </div>
 
     <div class="gs-field">
-      <label for="cInstr2">논평 지시 <small>— 문체·방향. 쓰면 기본 걸림체보다 이긴다</small></label>
-      <textarea id="cInstr2" class="gs-note" placeholder="비워 두면 기본 목소리: 비속·노골·기발·시적·쫀득, 필요하면 성적 묘사 대놓고. 여기 쓰면 그게 이긴다. 예) 편집장이 독자한테 반말로 / 의학 소견서 흉내 내다 무너지게"></textarea>
+      <label for="cInstr2" data-tbook="자유 지시 <small>— 여기 쓴 글이 위 말투보다 강하다</small>">논평 지시 <small>— 문체·방향. 쓰면 기본 걸림체보다 이긴다</small></label>
+      <textarea id="cInstr2" class="gs-note" data-pbook="예) 반말, 욕 한 번 섞어라 / 의사 동료한테 설명하듯 / 마지막 문장은 질문으로" placeholder="비워 두면 기본 목소리: 비속·노골·기발·시적·쫀득, 필요하면 성적 묘사 대놓고. 여기 쓰면 그게 이긴다. 예) 편집장이 독자한테 반말로 / 의학 소견서 흉내 내다 무너지게"></textarea>
     </div>
 
     <div class="gs-field">
@@ -254,13 +272,16 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 
     <input type="hidden" id="magNo" value="2">
 
-    <button class="gs-go" id="gsGo">📰 찍는다</button>
+    <button class="gs-go" id="gsGo" data-tbook="🖼️ 그린다">📰 찍는다</button>
     <div class="gs-prog"><i id="gsProg"></i></div>
     <div class="gs-like" id="gsLikeCnt"></div>
-    <p class="gs-rule">순화 없음: 지시는 최대치로, 독자 기대보다 한 칸 더. 절대 선만 지킨다 — 전원 가상·21세 이상, 실존인물 금지, 그림에 성기·성행위 없음 (유두는 🔥🔥🔥 노골에서만), 결제 없음.</p>
+    <p class="gs-rule" data-only="mag">순화 없음: 지시는 최대치로, 독자 기대보다 한 칸 더. 절대 선만 지킨다 — 전원 가상·21세 이상, 실존인물 금지, 그림에 성기·성행위 없음 (유두는 🔥🔥🔥 노골에서만), 결제 없음.</p>
   </section>
 
-  <section class="gs-out" id="gsOut">
+  <section class="gs-out" id="bkOut" data-only="book">
+    <div class="gs-empty"><div class="gs-empty-m">PICBOOK</div><p>씨앗을 심고 <b>그린다</b>를 누르면<br>큐레이터가 먼저 말을 걸고, 화가가 뒤따른다.</p><p class="gs-dim">세부 설정(키·NAI·화풍 사전·연작 캐릭터)은 ⚙️ 엔진실</p></div>
+  </section>
+  <section class="gs-out" id="gsOut" data-only="mag">
     <div class="gs-empty">
       <div class="gs-empty-m">GEOLLIM</div>
       <p>주제를 던지고 <b>찍는다</b>를 누르면<br>편집장이 걸림체로 쓰고, 화가가 찍고, 여기 잡지 지면이 깔린다.</p>
@@ -2165,14 +2186,15 @@ function init(){
 }
 init();
 </script>
-<script src="assets/modes.js?v=20261219m"></script>
-<script src="assets/textfit.js?v=20261219m"></script>
-<script src="assets/runpod-workflows.js?v=20261219m"></script>
-<script src="assets/studio-engines.js?v=20261219m"></script>
-<script src="assets/studio-mag.js?v=20261219m"></script>
-<script src="assets/studio-ui.js?v=20261219m"></script>
-<script src="assets/studio-mat.js?v=20261219m"></script>
-<script src="assets/studio-web.js?v=20261219m"></script>
-<script src="assets/studio-link.js?v=20261219m"></script>
+<script src="assets/modes.js?v=20261219n"></script>
+<script src="assets/book-ui.js?v=20261219n"></script>
+<script src="assets/textfit.js?v=20261219n"></script>
+<script src="assets/runpod-workflows.js?v=20261219n"></script>
+<script src="assets/studio-engines.js?v=20261219n"></script>
+<script src="assets/studio-mag.js?v=20261219n"></script>
+<script src="assets/studio-ui.js?v=20261219n"></script>
+<script src="assets/studio-mat.js?v=20261219n"></script>
+<script src="assets/studio-web.js?v=20261219n"></script>
+<script src="assets/studio-link.js?v=20261219n"></script>
 </body>
 </html>

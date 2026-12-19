@@ -166,6 +166,8 @@ body.gs-bare .gs-chip[data-adult="0"]{opacity:.35;text-decoration:line-through}
 .pb-modes button{font:600 13px/1 inherit;padding:8px 18px;border:1px solid rgba(232,201,138,.35);background:transparent;color:#bdb4a8;cursor:pointer}
 .pb-modes button:first-child{border-radius:999px 0 0 999px}.pb-modes button:last-child{border-radius:0 999px 999px 0;border-left:0}
 .pb-modes button.on{background:#e8c98a;color:#1a1410;border-color:#e8c98a}
-body.mode-book .gs-bar,body.mode-book .gs-main,body.mode-book #gsEngine{display:none!important}
-body.mode-book .engine-room{border-top:0;margin-top:0;padding-top:0}
 body.mode-mag .gs-bar{top:41px}
+body.mode-book [data-only="mag"],body.mode-mag [data-only="book"]{display:none!important}
+body.mode-book{background:#0b0a0b}
+#bkOut #gallery{margin:0}
+#bkRefSlot .upload-box{margin-top:8px}
