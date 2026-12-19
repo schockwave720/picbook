@@ -442,11 +442,7 @@ const PROVIDERS = {
   zai:{name:'🇿 Z.ai GLM',color:'openrouter',apiType:'openai',baseUrl:'https://api.z.ai/api/paas/v4',keyId:'zai',vision:true,models:[]},
   minimax:{name:'🔷 MiniMax',color:'openrouter',apiType:'openai',baseUrl:'https://api.minimax.io/v1',keyId:'minimax',vision:false,models:[]},
   mistral:{name:'🌬️ Mistral',color:'openrouter',apiType:'openai',baseUrl:'https://api.mistral.ai/v1',keyId:'mistral',vision:true,models:[]},
-  sambanova:{name:'🐘 SambaNova',color:'openrouter',apiType:'openai',baseUrl:'https://api.sambanova.ai/v1',keyId:'sambanova',vision:false,models:[
-    {id:'sn-dsv31',name:'DeepSeek V3.1 (SambaNova)',m:'DeepSeek-V3.1',tag:'fast'},
-    {id:'sn-mm27',name:'MiniMax M2.7 (SambaNova)',m:'MiniMax-M2.7',tag:'new'},
-    {id:'sn-gptoss',name:'GPT-OSS 120B (SambaNova)',m:'gpt-oss-120b',tag:'fast'},
-  ]},
+  sambanova:{name:'🐘 SambaNova',color:'openrouter',apiType:'openai',baseUrl:'https://api.sambanova.ai/v1',keyId:'sambanova',vision:false,models:[]}, // 브라우저 직접 호출 불가 — SambaNova API는 CORS를 안 연다 (공식 포럼 답변). 키는 보관만 (Hermes 서버용)
   arcee:{name:'🧪 Arcee',color:'openrouter',apiType:'openai',baseUrl:'https://api.arcee.ai/api/v1',keyId:'arcee',vision:false,fill:6,models:[]}, // 모델은 첫 레이더 점검 때 /models 상위 6개로 채움
 };
 // 🔌 붙여넣기로 만든 'OpenAI 호환 주소' 회사들 복원
@@ -476,7 +472,7 @@ const API_KEYS_CONFIG=[
   {id:'zai',label:'🇿 Z.ai (GLM)',placeholder:'키'},
   {id:'minimax',label:'🔷 MiniMax',placeholder:'키'},
   {id:'mistral',label:'🌬️ Mistral',placeholder:'키'},
-  {id:'sambanova',label:'🐘 SambaNova (큐레이터 · DeepSeek V3.1 등)',placeholder:'키'},
+  {id:'sambanova',label:'🐘 SambaNova (보관만 · 브라우저에선 CORS로 막혀 편집장 불가)',placeholder:'키'},
   {id:'arcee',label:'🧪 Arcee (큐레이터 · 레이더가 모델 채움)',placeholder:'키'},
   {id:'krea',label:'🖍️ Krea (화가 · Krea 3) — account_id:secret',placeholder:'id:secret'},
   {id:'elevenlabs',label:'🔊 ElevenLabs (논평 읽어주기)',placeholder:'sk_...'},
