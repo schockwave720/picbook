@@ -36,12 +36,12 @@ function bkBtn(){const b=bk$('gsGo');if(!b||pbMode()!=='book')return;b.textConte
 async function bkGo(){
   if(isRunning){if(runAbort)runAbort.abort();return;}
   const v=bk$('gsCurator')?.value||'';
-  if(v==='web|web'){showToast('🌐 웹 편집장은 아직 잡지책 전용 — 다른 큐레이터를 골라라');return;}
+  window.BK_WEB=v==='web|web';
   [['seed2','seed'],['cInstr2','cInstr'],['styleText2','styleText']].forEach(([a,b])=>{const A=bk$(a),B=bk$(b);if(A&&B)B.value=A.value;});
   if(bk$('imgCount')&&bk$('gsCount'))bk$('imgCount').value=bk$('gsCount').value;
   const [pid,mid]=v.split('|');
   const labs=[...document.querySelectorAll('#engineRoom .model-cb')];const pick=labs.find(l=>l.dataset.pid===pid&&l.dataset.mid===mid);
-  if(pick){labs.forEach(l=>{const i=l.querySelector('input');i.checked=l===pick;l.classList.toggle('sel',l===pick);});}
+  if(pick&&!window.BK_WEB){labs.forEach(l=>{const i=l.querySelector('input');i.checked=l===pick;l.classList.toggle('sel',l===pick);});}
   if(!bk$('engineRoom').querySelector('input[name="imgEng"]:checked')){showToast('⚠️ 화가를 하나는 골라라');return;}
   bk$('bkOut').querySelector('.gs-empty')?.remove();
   const t=setInterval(()=>{bkBtn();if(!isRunning){clearInterval(t);bkBtn();}},400);
