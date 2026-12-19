@@ -141,8 +141,135 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
+<link rel="stylesheet" href="assets/studio.css?v=20261219m">
+<link rel="stylesheet" href="assets/textfit.css?v=20261219m">
 </head>
 <body>
+<nav class="pb-modes" id="pbModes"><button data-m="book" class="on">📖 그림책</button><button data-m="mag">📰 잡지책 (걸림)</button></nav>
+<header class="gs-bar">
+  <a class="gs-logo" href="../gitclaudeMag/">GEOLLIM<small>편집국</small></a>
+  <span class="gs-sp"></span>
+  <span class="gs-vault" id="gsVault"></span>
+  <a class="gs-btn" href="../gitclaudeMag/" target="_blank" id="gsView" title="방금 찍은 지면이 있으면 그걸로, 없으면 발행된 호로">📖 잡지 보기</a>
+  <button class="gs-btn" id="gsEngine" title="API 키 · 모델 붙여넣기 · NAI 세부 설정 · 화풍 사전 (picbook 엔진실)">⚙️ 엔진실</button>
+</header>
+
+<main class="gs-main">
+  <section class="gs-desk">
+    <div class="gs-field">
+      <label for="seed2">주제 · 명령</label>
+      <textarea id="seed2" class="gs-seed" placeholder="한 줄이면 된다. 여기 적은 건 그림과 논평 양쪽에 끝까지 박힌다.&#10;예) 장마철 퇴근길, 젖은 실크 블라우스와 투명 우산 / 한복 배자 위 가터, 달밤 마루 / 크로스드레서 신사, 호텔 바 거울 앞"></textarea>
+      <div class="gs-mat" id="gsMat">
+        <label class="gs-drop" for="gsMatIn">📎 재료 올리기 <small>그림 · 소설 · 문서 (jpg png webp · txt md docx pdf html) — 끌어다 놓거나 붙여넣기. 그림은 올린 그대로 싣고 논평만 붙인다, 그림 한 장 = 한 쪽</small></label>
+        <input type="file" id="gsMatIn" multiple accept="image/*,.txt,.md,.markdown,.docx,.pdf,.html,.htm,.csv,.srt" hidden>
+        <div class="gs-matlist" id="gsMatList"></div>
+        <div class="gs-mathint" id="gsMatHint"></div>
+      </div>
+    </div>
+
+    <div class="gs-field">
+      <label>판 짜기</label>
+      <div class="gs-seg" id="gsMode">
+        <button data-mode="spread" data-n="2" class="on">화보 2쪽 <small>기본</small></button>
+        <button data-mode="spread" data-n="4">화보 4쪽</button>
+        <button data-mode="spread" data-n="1">1쪽</button>
+        <button data-mode="issue">한 호 통째</button>
+      </div>
+    </div>
+
+    <div class="gs-field">
+      <label>🎞️ 만화 콘티 <small>— NovelAI 전용 · 그림 한 장 = 만화 한 쪽, 인물은 칸마다 따로</small></label>
+      <div class="gs-seg" id="gsComic">
+        <button data-comic="off">끔 <small>화보</small></button><button data-comic="color">컬러 만화</button><button data-comic="mono">흑백 스크린톤</button>
+      </div>
+      <div class="gs-row" id="gsComicOpts" hidden>
+        <span>칸</span><select id="gsComicLayout" class="gs-in"></select>
+        <span>말풍선</span><select id="gsComicBubble" class="gs-in"><option value="ja">일본어 대사</option><option value="blank">빈 말풍선</option><option value="none">없음</option></select>
+        <span>방향</span><select id="gsComicOrder" class="gs-in"><option value="rtl">오→왼</option><option value="ltr">왼→오</option></select>
+      </div>
+      <div class="gs-row"><button class="gs-btn" id="gsCardBtn" type="button">📥 카드 불러오기</button><small class="gs-civst">콘티 JSON · 🃏 카드 PNG · NovelAI가 만든 PNG → 편집장 건너뛰고 그 레시피 그대로 찍는다</small><input type="file" id="gsCardFile" accept=".json,.png,application/json,image/png" hidden></div>
+    </div>
+
+    <div class="gs-field">
+      <label>수위 <small>— 순화 없음. 미성년·실존인물만 절대 금지</small></label>
+      <div class="gs-seg" id="gsHeat">
+        <button data-heat="hot" class="on">🔥🔥 진하게 <small>속옷 입힌 채 끝까지</small></button>
+        <button data-heat="bare">🔥🔥🔥 노골 <small>상반신 노출 허용</small></button>
+      </div>
+    </div>
+
+    <div class="gs-field">
+      <label>체형 <small>— 허벅지·골반 빈약 금지</small></label>
+      <div class="gs-seg" id="gsBody">
+        <button data-body="glam" class="on">글래머 <small>기본</small></button>
+        <button data-body="max">육감 최대</button>
+        <button data-body="slim">슬림 모델</button>
+      </div>
+    </div>
+
+    <div class="gs-field">
+      <label>판형</label>
+      <div class="gs-seg" id="gsOri">
+        <button data-ori="auto" class="on">그림마다 자동</button>
+        <button data-ori="portrait">세로</button>
+        <button data-ori="landscape">가로</button>
+        <button data-ori="square">정사각</button>
+      </div>
+    </div>
+
+    <div class="gs-field">
+      <label>화가 <small id="gsEngCnt"></small></label>
+      <div class="gs-chips" id="gsEngines"></div>
+      <div class="gs-row"><span>모델당 장수</span>
+        <select id="gsCount" class="gs-in"><option value="1" selected>1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option></select>
+        <span class="gs-anlas" id="gsAnlas"></span>
+      </div>
+      <details class="gs-rp"><summary>🏃 RunPod 볼륨 화가 세부 <small>— 비우면 모델 기본값 · 장당 약 $0.01–0.03, 첫 장은 1–3분 (콜드스타트)</small></summary>
+        <div class="gs-row"><span>steps</span><input id="gsRpSteps" class="gs-in" type="number" min="10" max="40" placeholder="SemiReal 28 · MOSS 25">
+          <span>CFG</span><input id="gsRpCfg" class="gs-in" type="number" step="0.5" min="1" max="9" placeholder="SemiReal 5.5 · MOSS 3.5 · Dirty 2.5"></div>
+        <div class="gs-row"><span>Dirty-Moss 디테일러</span><input id="gsRpDet" class="gs-in" type="number" step="0.1" min="0" max="1" placeholder="0.8"></div>
+        <small class="gs-civst">볼륨 워커는 1대라 여러 개 고르면 줄을 선다. 실패가 아니라 대기다.</small>
+      </details>
+      <div class="gs-civ">
+        <div class="gs-row"><input id="gsCivIn" class="gs-in" placeholder="🔗 Civitai 링크 붙이기 — 체크포인트든 LoRA든 (civitai.com/models/…)"><button id="gsCivAdd" class="gs-btn">화가로 들이기</button></div>
+        <div class="gs-row"><span>LoRA 세기</span><select id="gsCivW" class="gs-in"><option>0.6</option><option>0.7</option><option selected>0.8</option><option>0.9</option><option>1.0</option><option>1.2</option></select><small class="gs-civst" id="gsCivSt">LoRA는 맞는 바탕(Pony·Illustrious·SDXL·Flux·Z-Image) 위에 얹고, 트리거 단어는 알아서 넣는다</small></div>
+      </div>
+    </div>
+
+    <div class="gs-field">
+      <label for="gsCurator">편집장 (글 쓰는 AI) <small>— 둘 고르면 각자 따로, 동시에 판을 짠다</small></label>
+      <select id="gsCurator" class="gs-in gs-wide"></select>
+      <select id="gsCurator2" class="gs-in gs-wide" style="margin-top:6px"></select>
+    </div>
+
+    <div class="gs-field">
+      <label for="cInstr2">논평 지시 <small>— 문체·방향. 쓰면 기본 걸림체보다 이긴다</small></label>
+      <textarea id="cInstr2" class="gs-note" placeholder="비워 두면 기본 목소리: 비속·노골·기발·시적·쫀득, 필요하면 성적 묘사 대놓고. 여기 쓰면 그게 이긴다. 예) 편집장이 독자한테 반말로 / 의학 소견서 흉내 내다 무너지게"></textarea>
+    </div>
+
+    <div class="gs-field">
+      <label for="styleText2">화풍 <small>— NAI 작가 태그 그대로 붙여도 된다</small></label>
+      <textarea id="styleText2" class="gs-note" placeholder="예) fashion editorial photo, film grain, 35mm / 1.2::artist:xxx::, oil painting"></textarea>
+    </div>
+
+    <input type="hidden" id="magNo" value="2">
+
+    <button class="gs-go" id="gsGo">📰 찍는다</button>
+    <div class="gs-prog"><i id="gsProg"></i></div>
+    <div class="gs-like" id="gsLikeCnt"></div>
+    <p class="gs-rule">순화 없음: 지시는 최대치로, 독자 기대보다 한 칸 더. 절대 선만 지킨다 — 전원 가상·21세 이상, 실존인물 금지, 그림에 성기·성행위 없음 (유두는 🔥🔥🔥 노골에서만), 결제 없음.</p>
+  </section>
+
+  <section class="gs-out" id="gsOut">
+    <div class="gs-empty">
+      <div class="gs-empty-m">GEOLLIM</div>
+      <p>주제를 던지고 <b>찍는다</b>를 누르면<br>편집장이 걸림체로 쓰고, 화가가 찍고, 여기 잡지 지면이 깔린다.</p>
+      <p class="gs-dim">그림 누르면 크게 · 크게 연 그림을 한 번 더 누르면 원본 크기</p>
+    </div>
+  </section>
+</main>
+
+<div id="engineRoom" class="engine-room">
 <div class="wrap">
 <div class="hdr">
   <h1>📖 그림책<span>제조기</span> <span style="font-size:11px;color:var(--dim);font-weight:400">v1218 · 🎞️ 만화 콘티</span></h1>
@@ -233,6 +360,7 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
       <label class="opt"><input type="checkbox" name="imgEng" value="nai5c"> NovelAI V5 Curated (얌전·빠름)</label>
       <label class="opt"><input type="checkbox" name="imgEng" value="nai5m"> NovelAI V5 절약 (14스텝·반값)</label>
       <label class="opt"><input type="checkbox" name="imgEng" value="nai45"> NovelAI V4.5 Full (옛맛)</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="nai45c"> NovelAI V4.5 Curated (옛맛·얌전)</label>
     </div>
     <div class="nai-set">
       <span title="Opus 무료 한도는 28까지">스텝 <input type="number" class="inp" id="naiSteps" min="1" max="50" style="width:46px"></span>
@@ -273,6 +401,24 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
       <label class="opt"><input type="checkbox" name="imgEng" value="civzimg"> Civitai Z-Image Turbo</label>
       <label class="opt"><input type="checkbox" name="imgEng" value="civanima"> Civitai Anima (애니·태그)</label>
       <label class="opt"><input type="checkbox" name="imgEng" value="krea3"> Krea 3</label>
+    </div>
+    <div style="font-size:9px;font-weight:600;color:var(--dim);margin:4px 0 2px">🏃 RunPod · 🅿️ Poe · 💎 추가</div>
+    <div class="optgrid">
+      <label class="opt"><input type="checkbox" name="imgEng" value="rpzimage"> RunPod Z-Image Turbo (싸고 성인 가능)</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="rpsemireal"> RunPod SemiRealMM v5 (반실사·성인 가능)</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="rpprimelust"> RunPod PrimeLust MOSS (실사 화보·성인 가능)</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="rpyogi"> RunPod Yogi MOSS v2 (실사·성인 가능)</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="rpdirtymoss"> RunPod Dirty-Moss V2 (사진풍·성인 가능)</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="gemflash"> Gemini 3.1 Flash Image</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="poeflux2"> Poe FLUX 2 Pro</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="poeseedream"> Poe Seedream 5.0 Pro</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="poeideogram"> Poe Ideogram v3</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="poeqwen"> Poe Qwen Image 2 Pro</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="poeflux2max"> Poe FLUX 2 Max</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="poeflux2flash"> Poe FLUX 2 Flash (빠름)</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="poekontext"> Poe FLUX Kontext Pro</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="poenano2"> Poe Nano Banana 2</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="webpaint"> 🌐 웹 화가 (ChatGPT·Gemini·Grok·Meta 구독 · API 0원 · 손으로 붙여넣기)</label>
     </div>
     <div id="customEngWrap"></div>
     <div style="margin-top:8px;padding:8px;border:1px dashed var(--border);border-radius:6px">
@@ -377,6 +523,7 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 </div>
 </div>
 </div>
+</div><!-- /engineRoom -->
 <div class="toast" id="toast"></div>
 
 <script>
@@ -476,7 +623,10 @@ const API_KEYS_CONFIG=[
   {id:'arcee',label:'🧪 Arcee (큐레이터 · 레이더가 모델 채움)',placeholder:'키'},
   {id:'krea',label:'🖍️ Krea (화가 · Krea 3) — account_id:secret',placeholder:'id:secret'},
   {id:'elevenlabs',label:'🔊 ElevenLabs (논평 읽어주기)',placeholder:'sk_...'},
-  {id:'runpod',label:'🏃 RunPod (보관만 · ComfyUI 팟 미연결)',placeholder:'rpa_...'},
+  {id:'github',label:'🐙 GitHub (걸림 편집국 🚀 직행 · contents:write 토큰)',placeholder:'github_pat_...'},
+  {id:'venice',label:'🎭 Venice.ai (무검열 화가 · Lustify·Flux Uncensored)',placeholder:'키'},
+  {id:'runpod',label:'🏃 RunPod (서버리스 Z-Image · 성인 가능)',placeholder:'rpa_...'},
+  {id:'poe',label:'🅿️ Poe (화가 · FLUX 2·Seedream·Ideogram 등)',placeholder:'키'},
   {id:'jev',label:'⚖️ TypeSafe Jev (보관만)',placeholder:'apikey...'},
   {id:'nari',label:'🗣️ Nari TTS (보관만)',placeholder:'sk-...'},
 ];
@@ -600,7 +750,7 @@ OUTPUT: valid JSON only, no markdown fences, no commentary outside JSON:
 
 // ===== RUN STATE / fetch =====
 let isRunning=false,currentRunId=0,runAbort=null;
-const TIMEOUT={text:90000,image:150000};
+const TIMEOUT={text:300000,image:150000};
 async function fetchWithTimeout(url,opts,ms,signal,retry=1){
   const ctrl=new AbortController();
   const tid=setTimeout(()=>ctrl.abort(new DOMException('timeout','AbortError')),ms);
@@ -672,35 +822,35 @@ async function callCurator(provKey,modelInfo,seed,signal,retryNote){
   const heat=heatMode();seed=(heat==='soft'?softenSeed(seed).text:seed)+(retryNote?(heat==='raw'?RAW_RETRY:retryNote):'');
   const prov=PROVIDERS[provKey],key=getKey(prov.keyId);
   if(!key)throw new Error(prov.name+' API 키 없음');
-  const sys=buildCuratorPrompt();
-  const useImg=refImage&&(modelInfo.vision||prov.vision);
-  const userMsg=`SEED:\n${seed||'(reference image only)'}${refImage&&!useImg?'\n(A reference image was attached but this model cannot see images — interpret the text only.)':''}`;
+  const sys=(typeof pbMode==='function'&&pbMode()==='mag')?buildMagPrompt():buildCuratorPrompt();
+  const REFS=(typeof gmRefList==='function'?gmRefList():(refImage?[refImage]:[]));const useImg=REFS.length&&(modelInfo.vision||prov.vision);
+  const userMsg=`SEED:\n${seed||'(reference image only)'}${REFS.length&&!useImg?'\n(A reference image was attached but this model cannot see images — interpret the text only.)':''}`;
   let raw='';
   if(prov.apiType==='anthropic'){
-    const content=[];if(useImg)content.push({type:'image',source:{type:'base64',media_type:refImage.mimeType,data:refImage.base64}});
+    const content=[];if(useImg)REFS.forEach(R=>content.push({type:'image',source:{type:'base64',media_type:R.mimeType,data:R.base64}}));
     content.push({type:'text',text:userMsg});
-    const r=await fetchWithTimeout('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:modelInfo.m,max_tokens:4000,system:sys,messages:[{role:'user',content}]})},TIMEOUT.text,signal);
+    const r=await fetchWithTimeout('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'Content-Type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:modelInfo.m,max_tokens:16000,system:sys,messages:[{role:'user',content}]})},TIMEOUT.text,signal);
     const d=await r.json();if(d.error)throw new Error(d.error.message);
     raw=(d.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('\n');
   } else if(prov.apiType==='gemini'){
-    const parts=[];if(useImg)parts.push({inline_data:{mime_type:refImage.mimeType,data:refImage.base64}});
+    const parts=[];if(useImg)REFS.forEach(R=>parts.push({inline_data:{mime_type:R.mimeType,data:R.base64}}));
     parts.push({text:userMsg});
     const r=await fetchWithTimeout(`${prov.baseUrl}/models/${modelInfo.m}:generateContent?key=${key}`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({system_instruction:{parts:[{text:sys}]},contents:[{parts}],generationConfig:{responseMimeType:'application/json'}})},TIMEOUT.text,signal);
     const d=await r.json();if(d.error)throw new Error(d.error.message);
     raw=(d.candidates?.[0]?.content?.parts||[]).filter(p=>p.text&&!p.thought).map(p=>p.text).join('\n');
   } else {
     const messages=[{role:'system',content:sys}];
-    if(useImg)messages.push({role:'user',content:[{type:'image_url',image_url:{url:`data:${refImage.mimeType};base64,${refImage.base64}`,detail:'high'}},{type:'text',text:userMsg}]});
+    if(useImg)messages.push({role:'user',content:[...REFS.map(R=>({type:'image_url',image_url:{url:`data:${R.mimeType};base64,${R.base64}`,detail:'high'}})),{type:'text',text:userMsg}]});
     else messages.push({role:'user',content:userMsg});
     const body={model:modelInfo.m,messages};
-    if(provKey==='openai'){body.max_completion_tokens=8000;body.reasoning_effort='low';body.response_format={type:'json_object'};}
-    else body.max_tokens=4000;
-    if(provKey==='cerebras'){ if(/qwen-3\.8/.test(modelInfo.m)){body.reasoning_effort='low';body.reasoning_format='hidden';} else if(modelInfo.m.includes('qwen')){body.reasoning_effort='none';} else {body.reasoning_effort='low';body.reasoning_format='hidden';} body.max_tokens=8000; }
-    if(provKey==='groq'){ if(modelInfo.m.includes('gpt-oss')){body.reasoning_effort='low';body.max_tokens=8000;} else if(modelInfo.m.includes('qwen')){body.reasoning_effort='none';body.reasoning_format='hidden';} }
-    if(provKey==='deepseek'){body.thinking={type:'disabled'};body.reasoning_effort='none';body.max_tokens=8000;}
-    if(provKey==='openrouter'){body.max_tokens=8000;body.reasoning=modelInfo.re?{effort:'low',exclude:true}:{exclude:true};body.response_format={type:'json_object'};}
+    if(provKey==='openai'){body.max_completion_tokens=16000;body.reasoning_effort='low';body.response_format={type:'json_object'};}
+    else body.max_tokens=16000;
+    if(provKey==='cerebras'){ if(/qwen-3\.8/.test(modelInfo.m)){body.reasoning_effort='low';body.reasoning_format='hidden';} else if(modelInfo.m.includes('qwen')){body.reasoning_effort='none';} else {body.reasoning_effort='low';body.reasoning_format='hidden';} body.max_tokens=16000; }
+    if(provKey==='groq'){ if(modelInfo.m.includes('gpt-oss')){body.reasoning_effort='low';body.max_tokens=16000;} else if(modelInfo.m.includes('qwen')){body.reasoning_effort='none';body.reasoning_format='hidden';} }
+    if(provKey==='deepseek'){body.thinking={type:'disabled'};body.reasoning_effort='none';body.max_tokens=16000;}
+    if(provKey==='openrouter'){body.max_tokens=16000;body.reasoning=modelInfo.re?{effort:'low',exclude:true}:{exclude:true};body.response_format={type:'json_object'};}
     if(provKey==='xai')body.reasoning_effort='low';
-    if(provKey==='meta'){body.reasoning_effort='minimal';body.max_tokens=8000;} // Muse Spark: none은 400 · max_tokens와 max_completion_tokens는 상호배타 → max_tokens만 // 큐레이팅에 xhigh 사고는 낭비 — 실패하면 아래서 파라미터 빼고 1회 재시도
+    if(provKey==='meta'){body.reasoning_effort='minimal';body.max_tokens=16000;} // Muse Spark: none은 400 · max_tokens와 max_completion_tokens는 상호배타 → max_tokens만 // 큐레이팅에 xhigh 사고는 낭비 — 실패하면 아래서 파라미터 빼고 1회 재시도
     const hdr={'Content-Type':'application/json','Authorization':'Bearer '+key};
     if(provKey==='openrouter'){hdr['HTTP-Referer']='https://schockwave720.github.io/aiartwithjp/';hdr['X-Title']='PicBook Maker';}
     let r=await fetchWithTimeout(`${prov.baseUrl}/chat/completions`,{method:'POST',headers:hdr,body:JSON.stringify(body)},TIMEOUT.text,signal);
@@ -763,13 +913,14 @@ function parseCuratorJSON(raw){
 }
 
 // ===== 이미지 엔진 =====
-const IMG_LABELS={muse2:'Meta Muse Image 2.0',muse:'Meta Muse Image 1.0',civzimg:'Civitai Z-Image Turbo',civanima:'Civitai Anima',krea3:'Krea 3',nai:'NovelAI V5 Full',nai5c:'NovelAI V5 Curated',nai5m:'NovelAI V5 Full 절약',nai45:'NovelAI V4.5 Full',nanobana3:'NanoBanana 3',nanobana21:'NanoBanana 2.1',nanobana2lite:'NanoBanana 2 Lite',nanobanapro:'NanoBanana Pro',gpt:'GPT Image 2.6 Flare',gptpro:'GPT Image 2.6 Sunburst',grok:'Grok Imagine 2.0',grokpro:'Grok Imagine 2.0 고화질'};
+const IMG_LABELS={rpzimage:'RunPod Z-Image Turbo',rpsemireal:'RunPod SemiRealMM v5',rpprimelust:'RunPod PrimeLust MOSS',rpyogi:'RunPod Yogi MOSS v2',rpdirtymoss:'RunPod Dirty-Moss V2',nai45c:'NovelAI V4.5 Curated',gemflash:'Gemini 3.1 Flash Image',poeflux2:'Poe FLUX 2 Pro',poeseedream:'Poe Seedream 5.0 Pro',poeideogram:'Poe Ideogram v3',poeqwen:'Poe Qwen Image 2 Pro',poeflux2max:'Poe FLUX 2 Max',poeflux2flash:'Poe FLUX 2 Flash',poekontext:'Poe FLUX Kontext Pro',poenano2:'Poe Nano Banana 2',webpaint:'🌐 웹 화가 (구독)',muse2:'Meta Muse Image 2.0',muse:'Meta Muse Image 1.0',civzimg:'Civitai Z-Image Turbo',civanima:'Civitai Anima',krea3:'Krea 3',nai:'NovelAI V5 Full',nai5c:'NovelAI V5 Curated',nai5m:'NovelAI V5 Full 절약',nai45:'NovelAI V4.5 Full',nanobana3:'NanoBanana 3',nanobana21:'NanoBanana 2.1',nanobana2lite:'NanoBanana 2 Lite',nanobanapro:'NanoBanana Pro',gpt:'GPT Image 2.6 Flare',gptpro:'GPT Image 2.6 Sunburst',grok:'Grok Imagine 2.0',grokpro:'Grok Imagine 2.0 고화질'};
 const ORI={
   landscape:{gemini:'16:9',gpt:'1536x1024',grok:'16:9',nai:[1216,832]},
   portrait:{gemini:'2:3',gpt:'1024x1536',grok:'2:3',nai:[832,1216]},
   square:{gemini:'1:1',gpt:'1024x1024',grok:'1:1',nai:[1024,1024]},
 };
 async function genImage(eng,scene,ori,signal){
+  if(typeof gmBare==='function'&&gmBare()&&!gmAdultOk(eng))throw new Error('🔞 노골은 NovelAI·RunPod만 — 이 화가는 건너뜀');
   const o=ORI[ori]||ORI.landscape;
   switch(eng){
     case 'nanobana3': return genGemini(scene.prompt_natural,'gemini-nano-banana-3',o.gemini,signal);
@@ -789,6 +940,18 @@ async function genImage(eng,scene,ori,signal){
     case 'nai5c': return genNAI(scene,'nai-diffusion-5-curated',o.nai,signal);
     case 'nai5m': return genNAI(scene,'nai-diffusion-5-full-medium',o.nai,signal);
     case 'nai45': return genNAI(scene,'nai-diffusion-4-5-full',o.nai,signal);
+    case 'rpzimage': return genRunpodZImage(scene,ori,signal);
+    case 'rpsemireal': case 'rpprimelust': case 'rpyogi': case 'rpdirtymoss': return genRunpodVol(eng,scene,ori,signal);
+    case 'nai45c': return genNAI(scene,'nai-diffusion-4-5-curated',o.nai,signal);
+    case 'gemflash': return genGemini(scene.prompt_natural,'gemini-3.1-flash-image',o.gemini,signal);
+    case 'poeflux2': return genPoe(scene,'flux-2-pro',signal);
+    case 'poeseedream': return genPoe(scene,'seedream-5.0-pro',signal);
+    case 'poeideogram': return genPoe(scene,'ideogram-v3',signal);
+    case 'poeqwen': return genPoe(scene,'qwen-image-2-pro',signal);
+    case 'poeflux2max': return genPoe(scene,'flux-2-max',signal);
+    case 'poeflux2flash': return genPoe(scene,'flux-2-flash',signal);
+    case 'poekontext': return genPoe(scene,'flux-kontext-pro',signal);
+    case 'poenano2': return genPoe(scene,'nano-banana-2',signal);
   }
   {const x=xEngs().find(y=>y.id===eng);if(x)return genCustom(x,scene,ori,signal);}
   throw new Error('알 수 없는 엔진 — 떼어진 화가일 수 있다');
@@ -1256,7 +1419,7 @@ async function xFetch(url,opts,who,signal){try{return await fetchWithTimeout(url
   catch(e){if(/Failed to fetch|NetworkError|Load failed/i.test(e.message))throw new Error(who+': 브라우저 직통을 이 회사가 막는다(CORS) — 이 사이트에선 못 씀');throw e;}}
 async function genCustom(x,scene,ori,signal){
   const o=ORI[ori]||ORI.landscape,[w,h]=xWH(ori),key=x.keyId?getKey(x.keyId):'';
-  const prompt=(x.dialect==='tags'?scene.prompt_tags:scene.prompt_natural)||scene.prompt_natural||scene.prompt_tags,neg=scene.negative||'';
+  const prompt=(x.trigger?x.trigger+', ':'')+((x.dialect==='tags'?scene.prompt_tags:scene.prompt_natural)||scene.prompt_natural||scene.prompt_tags),neg=scene.negative||'';
   const need=()=>{if(x.keyId&&!key)throw new Error((KIND_INFO[x.kind]?.name||x.kind)+' 키 필요 — 🔑 칸');};
   switch(x.kind){
     case 'gemini':return genGemini(scene.prompt_natural,x.model,o.gemini,signal);
@@ -1302,17 +1465,18 @@ async function genCustom(x,scene,ori,signal){
     if(d?.result?.urls?.[0])return d.result.urls[0];
   } else if(x.kind==='civitai'&&/^eco:/.test(x.model)){ // 체크포인트 없는 Civitai 내장 모델 (Z-Image, Anima…)
     const [,eco,mdl]=x.model.split(':'),pre={zImage:{cfgScale:1,steps:9},anima:{cfgScale:4,steps:30}}[eco]||{cfgScale:4,steps:25};
-    r=await xFetch('https://orchestration.civitai.com/v2/consumer/workflows?wait=90',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({steps:[{$type:'imageGen',input:{engine:'sdcpp',ecosystem:eco,operation:'createImage',...(mdl?{model:mdl}:{}),prompt:prompt.slice(0,3000),negativePrompt:neg||'worst quality, low quality, blurry, bad anatomy',width:w,height:h,...pre}}]})},'Civitai',signal);
+    r=await xFetch('https://orchestration.civitai.com/v2/consumer/workflows?wait=90',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({steps:[{$type:'imageGen',input:{engine:'sdcpp',ecosystem:eco,operation:'createImage',...(mdl?{model:mdl}:{}),...(x.loras?{loras:x.loras}:{}),prompt:prompt.slice(0,3000),negativePrompt:neg||'worst quality, low quality, blurry, bad anatomy',width:w,height:h,...pre}}]})},'Civitai',signal);
     d=await xJSON(r,'Civitai');
   } else if(x.kind==='civitai'){
     let air=x.model;
     if(!/^urn:air:/i.test(air)){ // 모델 번호 → 공개 API로 AIR 주소 알아내기
-      const [mid,vid]=air.split('@');const mr=await fetchWithTimeout(vid?`https://civitai.com/api/v1/model-versions/${vid}`:`https://civitai.com/api/v1/models/${mid}`,{},20000,signal);const md=await mr.json();
-      const ver=vid?md:(md.modelVersions||[])[0];air=ver?.air;if(!air)throw new Error('Civitai: 이 모델의 AIR 주소를 못 찾았다');
+      const [mid,vid]=air.split('@');const CH={headers:{Authorization:'Bearer '+key}};let md={};
+      try{const mr=await fetchWithTimeout(vid?`https://civitai.com/api/v1/model-versions/${vid}`:`https://civitai.com/api/v1/models/${mid}?nsfw=true`,CH,20000,signal);md=await mr.json();}catch(e){if(signal?.aborted)throw e;}
+      const ver=vid?md:(md.modelVersions||[])[0];air=ver?.air||gmCivAir(mid,ver,x);if(!air)throw new Error('Civitai: 모델 '+mid+' 조회 실패'+(md.error?' ('+(md.error.message||md.error)+')':'')+' — Civitai 키 확인, 또는 모델 페이지 링크(…@버전번호)로 다시 붙여라');
       if(/:lora:|:lycoris:|:embedding:/i.test(air))throw new Error('Civitai: LoRA·임베딩은 단독으로 못 그린다 — 체크포인트 링크를 붙여라');
       const a=xEngs();const me=a.find(y=>y.id===x.id);if(me){me.model=air;localStorage.setItem(XENG_KEY,JSON.stringify(a));}}
     const eco=(air.split(':')[2]||'sdxl').toLowerCase();
-    r=await xFetch('https://orchestration.civitai.com/v2/consumer/workflows?wait=90',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({steps:[{$type:'imageGen',input:{engine:'sdcpp',ecosystem:eco,operation:'createImage',model:air,prompt:prompt.slice(0,3000),negativePrompt:neg||'worst quality, low quality, blurry',width:w,height:h,cfgScale:6,steps:28}}]})},'Civitai',signal);
+    r=await xFetch('https://orchestration.civitai.com/v2/consumer/workflows?wait=90',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({steps:[{$type:'imageGen',input:{engine:'sdcpp',ecosystem:eco,operation:'createImage',...(eco==='flux1'?{diffuserModel:air,prompt:prompt.slice(0,1000),cfgScale:3.5}:{model:air,prompt:prompt.slice(0,3000),cfgScale:6}),negativePrompt:neg||'worst quality, low quality, blurry',width:w,height:h,steps:28,...(x.loras?{loras:x.loras}:{})}}]})},'Civitai',signal);
     d=await xJSON(r,'Civitai');
   } else if(x.kind==='compat'){
     r=await xFetch(x.base+'/images/generations',{method:'POST',headers:{'Content-Type':'application/json',...(key?{Authorization:'Bearer '+key}:{})},body:JSON.stringify({model:x.model,prompt:prompt.slice(0,4000),n:1,size:o.gpt,response_format:'b64_json'})},x.label,signal);
@@ -1438,6 +1602,7 @@ async function runAll(){
     if(runId!==currentRunId)return;
     if(err){const c=el('div','scene');c.appendChild(sceneHdr(model.name+' — 실패',prov));c.appendChild(el('div','err-box','❌ '+err.message));gal.appendChild(c);return;}
     const ori=oriSel==='auto'?plan.orientation:oriSel;
+    window.GM_MK=pbMode()==='mag'?magBegin(plan,model,prov,gal):null;const MO=(sc,o)=>pbMode()==='mag'?magOri(sc,o):o;
     plan.scenes.forEach((scene,si)=>{
       if(comicOn()){const lay=comicLayout(scene.layout);if(lay){scene.layout=lay;const c=naiCfg();scene.comic=c.comic;scene.bubbles=c.bubble;}else delete scene.layout;}
       mountScene(ctx,plan,scene,si,ori,prov,model.name);
@@ -1453,11 +1618,11 @@ async function runAll(){
 }
 function mountScene(ctx,plan,scene,si,ori,prov,who){
   const card=el('div','scene');
-  const title=(plan.title||'무제')+(plan.scenes.length>1?` — ${si+1}/${plan.scenes.length} ${scene.scene_ko||''}`:'');
+  const title=pbMode()==='mag'?(plan.title||'무제')+` — ${scene.slot||si+1} ${scene.scene_ko||''}`:(plan.title||'무제')+(plan.scenes.length>1?` — ${si+1}/${plan.scenes.length} ${scene.scene_ko||''}`:'');
   card.appendChild(sceneHdr(title,prov,`${who} · ${scene.layout?'🎞️ '+scene.layout.panels.length+'칸 · ':''}${plan.style||''} · ${ori}`));
   const body=el('div','scene-body');
   const left=el('div');
-  {const say=si===0&&plan.commentary?plan.commentary:scene.scene_ko;if(say){left.appendChild(el('div','commentary',say));if(getKey('elevenlabs')||vaultExists())left.appendChild(speakBtn(say));}}
+  {const say=pbMode()==='mag'?scene.scene_ko:(si===0&&plan.commentary?plan.commentary:scene.scene_ko);if(say){left.appendChild(el('div','commentary',say));if(getKey('elevenlabs')||vaultExists())left.appendChild(speakBtn(say));}}
   left.appendChild(promptBox('PROMPT · natural',scene.prompt_natural));
   left.appendChild(promptBox('PROMPT · tags (NovelAI)',scene.prompt_tags));
   if(Array.isArray(scene.characters))scene.characters.filter(x=>x&&x.tags).forEach((x,ci)=>left.appendChild(promptBox(`👥 인물 ${ci+1} · ${x.pos||'C3'}`,x.tags+(x.negative?'\n— 빼기: '+x.negative:''))));
@@ -1478,9 +1643,9 @@ function mountScene(ctx,plan,scene,si,ori,prov,who){
     const slot=el('div','img-loading');const sp=el('div','spinner');const lt=el('div','',engLabel(eng)+' 작업 중');lt.style.cssText='font-size:10px;color:var(--dim)';
     const inner=el('div');inner.style.textAlign='center';inner.append(sp,lt);slot.appendChild(inner);imgs.appendChild(slot);
     const fname=safeName(`${plan.title||'untitled'}_${si+1}_${eng}_${k+1}`);
-    genImage(eng,scene,ori,ctx.signal).then(url=>{
+    genImage(eng,scene,(pbMode()==='mag'?magOri(scene,ori):ori),ctx.signal).then(url=>{
       if(!ctx.isLive())return;
-      mountImage(slot,url,{eng,scene,ori,title,fname,label:engLabel(eng)+(ctx.count>1?' #'+(k+1):'')});
+      mountImage(slot,url,{eng,scene,ori:(pbMode()==='mag'?magOri(scene,ori):ori),title,fname,label:engLabel(eng)+(ctx.count>1?' #'+(k+1):'')});if(window.GM_MK)magImg(window.GM_MK,scene,url,slot);
     }).catch(e=>{if(!ctx.isLive())return;slot.className='img-err';slot.textContent='❌ '+engLabel(eng)+': '+e.message;}).finally(()=>{if(ctx.isLive())ctx.tick();});
   }});
 }
@@ -1730,7 +1895,7 @@ function vaultBar(){
 // ── 📥 키 장부(api20261209.txt 형식) 해석 → 회사별 키 ──
 // 맨 아래 '사용 흔적 없음/구버전' 섹션, Bybit 거래 키, GROKTRADING_EXEC_TOKEN, invalid 키는 버린다.
 const LEDGER_SKIP=/bybit|trading|exec_token|거래/i;
-const LEDGER_TITLE=[[/typesafe|\bjev\b/i,'jev'],[/inception|mercury/i,'inception'],[/gemini/i,'gemini'],[/novelai|noble/i,'novelai'],[/civitai/i,'civitai'],[/hugging/i,'huggingface'],[/wavespeed/i,'wavespeed'],[/deepseek/i,'deepseek'],[/runpod/i,'runpod'],[/minimax/i,'minimax'],[/elevenlabs/i,'elevenlabs'],[/groq/i,'groq'],[/xai|grok/i,'xai'],[/openai|dall/i,'openai'],[/krea|klea/i,'krea'],[/openrouter/i,'openrouter'],[/nari/i,'nari'],[/anthropic|claude/i,'anthropic'],[/meta|llama/i,'meta'],[/moonshot|kimi/i,'moonshot'],[/cerebras/i,'cerebras'],[/z\.ai|\bzai\b/i,'zai'],[/arcee/i,'arcee'],[/sambanova/i,'sambanova'],[/oauth|client.?id/i,'gdrive_cid'],[/fal\b/i,'fal'],[/replicate/i,'replicate'],[/together/i,'together'],[/mistral/i,'mistral'],[/nous/i,'nous']];
+const LEDGER_TITLE=[[/\bpoe\b/i,'poe'],[/venice/i,'venice'],[/typesafe|\bjev\b/i,'jev'],[/inception|mercury/i,'inception'],[/gemini/i,'gemini'],[/novelai|noble/i,'novelai'],[/civitai/i,'civitai'],[/hugging/i,'huggingface'],[/wavespeed/i,'wavespeed'],[/deepseek/i,'deepseek'],[/runpod/i,'runpod'],[/minimax/i,'minimax'],[/elevenlabs/i,'elevenlabs'],[/groq/i,'groq'],[/xai|grok/i,'xai'],[/openai|dall/i,'openai'],[/krea|klea/i,'krea'],[/openrouter/i,'openrouter'],[/nari/i,'nari'],[/anthropic|claude/i,'anthropic'],[/meta|llama/i,'meta'],[/moonshot|kimi/i,'moonshot'],[/cerebras/i,'cerebras'],[/z\.ai|\bzai\b/i,'zai'],[/arcee/i,'arcee'],[/sambanova/i,'sambanova'],[/oauth|client.?id/i,'gdrive_cid'],[/fal\b/i,'fal'],[/replicate/i,'replicate'],[/together/i,'together'],[/mistral/i,'mistral'],[/nous/i,'nous']];
 const LEDGER_PREFIX=[[/^sk-ant-/,'anthropic'],[/^xai-/,'xai'],[/^pst-/,'novelai'],[/^gsk_/,'groq'],[/^csk-/,'cerebras'],[/^sk-or-/,'openrouter'],[/^hf_/,'huggingface'],[/^wsk_/,'wavespeed'],[/^rpa_/,'runpod'],[/^sk-proj-/,'openai'],[/^AIza/,'gemini'],[/^r8_/,'replicate'],[/\.apps\.googleusercontent\.com$/,'gdrive_cid']];
 function ledgerParse(text){
   const out=[];let top='',sub='',prev='',acct=null,open=[];
@@ -2000,5 +2165,14 @@ function init(){
 }
 init();
 </script>
+<script src="assets/modes.js?v=20261219m"></script>
+<script src="assets/textfit.js?v=20261219m"></script>
+<script src="assets/runpod-workflows.js?v=20261219m"></script>
+<script src="assets/studio-engines.js?v=20261219m"></script>
+<script src="assets/studio-mag.js?v=20261219m"></script>
+<script src="assets/studio-ui.js?v=20261219m"></script>
+<script src="assets/studio-mat.js?v=20261219m"></script>
+<script src="assets/studio-web.js?v=20261219m"></script>
+<script src="assets/studio-link.js?v=20261219m"></script>
 </body>
 </html>

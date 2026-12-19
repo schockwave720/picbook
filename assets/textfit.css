@@ -1,0 +1,24 @@
+/* 걸림 — 그림 속에 녹는 글씨 (textfit.js가 자리와 먹색을 고른다) */
+.zoned{position:absolute!important;inset:auto!important;background:none!important;padding:0!important;margin:0!important;max-width:50%;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.35),0 2px 14px rgba(0,0,0,.35);pointer-events:none;line-height:normal}
+.zoned.ink-dark{color:#3b1722;text-shadow:0 1px 2px rgba(255,255,255,.4),0 0 14px rgba(255,255,255,.45)}
+.zoned[data-zone=bl]{left:5%!important;bottom:5%!important;text-align:left}
+.zoned[data-zone=br]{right:5%!important;bottom:5%!important;text-align:right}
+.zoned[data-zone=tl]{left:5%!important;top:5%!important;text-align:left}
+.zoned[data-zone=tr]{right:5%!important;top:5%!important;text-align:right}
+.zoned[data-zone=lv]{left:4%!important;top:5%!important;max-width:none;max-height:62%;writing-mode:vertical-rl;text-orientation:mixed}
+.zoned[data-zone=rv]{right:4%!important;top:5%!important;max-width:none;max-height:62%;writing-mode:vertical-rl;text-orientation:mixed}
+/* 킥커: 가는 선 하나 */
+.zoned .kick,.zoned .kk{display:inline-block;font-weight:600!important;font-size:clamp(10px,.95vw,13px)!important;letter-spacing:.22em!important;padding:0 0 4px!important;margin:0 0 8px!important;border:0!important;border-bottom:1px solid currentColor!important;opacity:.85;color:inherit!important}
+.zoned[data-zone$=v] .kick,.zoned[data-zone$=v] .kk{padding:0 0 0 4px!important;margin:0 0 0 10px!important;border-bottom:0!important;border-left:1px solid currentColor!important}
+/* 제목: 크되 진하지 않게 */
+.zoned h3,.zoned h4{font-family:'Noto Serif KR',serif!important;font-weight:600!important;font-size:clamp(20px,2.5vw,42px)!important;line-height:1.22!important;letter-spacing:.02em;margin:0 0 8px!important;color:inherit!important;opacity:.95;word-break:keep-all}
+.zoned[data-zone$=v] h3,.zoned[data-zone$=v] h4{font-size:clamp(22px,2.9vw,48px)!important;letter-spacing:.12em;margin:0 0 0 12px!important}
+/* 논평: 가늘게 */
+.zoned .body p,.zoned>p{font-weight:400!important;font-size:clamp(12px,1vw,15.5px)!important;line-height:1.65!important;color:inherit!important;opacity:.9;margin:0!important;max-width:30em;text-align:inherit!important}
+.zoned[data-zone$=v] .body p,.zoned[data-zone$=v]>p{max-width:none;max-height:100%;font-size:clamp(12px,1vw,15px)!important;letter-spacing:.06em}
+.zoned .body .tk,.zoned .tk{color:inherit!important;opacity:.8;font-style:italic}
+.zoned q{display:block;font-size:12.5px!important;color:inherit!important;opacity:.75;margin:6px 0 0!important}
+.zoned[data-zone$=v] q,.zoned[data-zone$=v] .fc{display:none}
+.zoned .fc{font-size:11px!important;opacity:.75;color:inherit!important;margin-top:6px!important}
+.zoned .fc b{color:inherit!important}
+@media(max-width:700px){.zoned{max-width:78%}.zoned h3,.zoned h4{font-size:clamp(17px,5.4vw,26px)!important}.zoned .body p,.zoned>p{font-size:12px!important}}
