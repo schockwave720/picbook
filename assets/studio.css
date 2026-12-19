@@ -1,0 +1,171 @@
+/* 걸림 편집국 — 잡지 전용 화면 (picbook 화면은 #engineRoom 에 접혀 있다) */
+body.mode-mag{background:#0b0a0b}
+.engine-room{border-top:2px solid #6e1028;margin-top:30px;padding-top:10px}
+.engine-room[hidden]{display:none!important}
+.gs-bar{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:10px;padding:10px 18px;background:rgba(11,10,11,.92);backdrop-filter:blur(10px);border-bottom:1px solid #2d2830}
+.gs-logo{font-family:'Playfair Display','Noto Serif KR',serif;font-weight:900;letter-spacing:.18em;color:#E8C98A;font-size:19px;text-decoration:none}
+.gs-logo small{font-family:'Noto Serif KR',serif;letter-spacing:.1em;font-weight:600;color:#9b1b3d;font-size:12px;margin-left:8px}
+.gs-sp{flex:1}
+.gs-vault{font-size:11px;color:#8f8790}
+.gs-btn{background:#1c191d;color:#ece6dc;border:1px solid #2d2830;padding:6px 12px;font-size:12px;text-decoration:none;cursor:pointer;border-radius:3px}
+.gs-btn:hover{border-color:#b89a5c}
+.gs-main{display:grid;grid-template-columns:360px minmax(0,1fr);gap:22px;padding:20px 18px 60px;max-width:1900px;margin:0 auto}
+.gs-desk{position:sticky;top:64px;align-self:start;max-height:calc(100vh - 80px);overflow-y:auto;padding-right:6px;scrollbar-width:thin}
+.gs-field{margin-bottom:14px}
+.gs-field>label{display:block;font-size:10px;letter-spacing:.25em;color:#b89a5c;font-weight:700;margin-bottom:6px}
+.gs-field>label small{letter-spacing:0;font-weight:400;color:#6f6670}
+.gs-seed{width:100%;min-height:120px;background:#141215;border:1px solid #6e1028;color:#ece6dc;padding:12px;font-family:'Noto Serif KR',serif;font-size:15px;line-height:1.6;resize:vertical}
+.gs-note{width:100%;min-height:58px;background:#141215;border:1px solid #2d2830;color:#ece6dc;padding:8px 10px;font-size:12.5px;line-height:1.5;resize:vertical;margin-top:6px;font-family:inherit}
+.gs-seed:focus,.gs-note:focus,.gs-in:focus{outline:none;border-color:#E8C98A}
+.gs-in{background:#141215;border:1px solid #2d2830;color:#ece6dc;padding:5px 8px;font-size:12px;font-family:inherit}
+.gs-wide{width:100%}
+.gs-seg{display:flex;flex-wrap:wrap;gap:4px}
+.gs-seg button{flex:1 1 auto;background:#141215;border:1px solid #2d2830;color:#8f8790;padding:7px 8px;font-size:12px;cursor:pointer;font-family:inherit}
+.gs-seg button small{font-size:9px;color:#9b1b3d}
+.gs-seg button.on{border-color:#E8C98A;color:#E8C98A;background:rgba(232,201,138,.07)}
+.gs-chips{display:flex;flex-wrap:wrap;gap:4px}
+.gs-chip{background:#141215;border:1px solid #2d2830;color:#8f8790;padding:5px 9px;font-size:11.5px;cursor:pointer;border-radius:14px;user-select:none}
+.gs-chip.on{border-color:#9b1b3d;background:#6e1028;color:#fff}
+.gs-chip .k{color:#f87171;margin-left:3px}
+.gs-chip-h{width:100%;font-size:9.5px;color:#6f6670;letter-spacing:.15em;margin:6px 0 1px}
+.gs-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:11.5px;color:#8f8790;margin-top:8px}
+.gs-anlas{margin-left:auto;font-size:11px;color:#b89a5c}
+.gs-check{display:flex;gap:6px;align-items:center;font-size:11.5px;color:#8f8790;margin-top:8px}
+.gs-more{border:1px solid #2d2830;padding:8px 10px;margin-bottom:14px;font-size:12px}
+.gs-more summary{cursor:pointer;color:#b89a5c;font-size:11px;letter-spacing:.1em}
+.gs-go{width:100%;padding:15px;font-size:17px;font-weight:700;font-family:'Noto Serif KR',serif;letter-spacing:.2em;cursor:pointer;border:0;color:#1a1208;background:linear-gradient(90deg,#b89a5c,#E8C98A,#b89a5c)}
+.gs-go:disabled{opacity:.6;cursor:wait}
+.gs-go.stop{background:#6e1028;color:#fff}
+.gs-prog{height:3px;background:#1c191d;margin-top:6px}
+.gs-prog i{display:block;height:100%;width:0;background:#E8C98A;transition:width .4s}
+.gs-rule{font-size:10px;color:#5f5860;margin-top:10px;line-height:1.6}
+
+/* 결과: 잡지 지면 */
+.gs-out{min-width:0}
+.gs-empty{border:1px dashed #2d2830;min-height:70vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#8f8790;font-size:14px;line-height:1.8}
+.gs-empty-m{font-family:'Playfair Display',serif;font-weight:900;font-size:64px;letter-spacing:.15em;color:#2d2228}
+.gs-dim{font-size:11px;color:#5f5860;margin-top:8px}
+.gs-issuebar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:12px 14px;background:linear-gradient(90deg,rgba(110,16,40,.45),rgba(20,18,21,.9));border:1px solid #6e1028;margin-bottom:18px}
+.gs-issuebar h2{font-family:'Noto Serif KR',serif;font-size:18px;font-weight:900;color:#fff;margin-right:auto}
+.gs-issuebar h2 small{display:block;font-size:10px;letter-spacing:.3em;color:#E8C98A;font-weight:400}
+.gs-issuebar .st{width:100%;font-size:11px;color:#b8aeb5}
+.gs-lead{font-family:'Noto Serif KR',serif;font-size:14px;color:#d8cfc6;border-left:3px solid #E8C98A;padding:4px 0 4px 14px;margin:-6px 0 20px;line-height:1.8}
+
+.gs-spread{display:grid;grid-template-columns:minmax(0,2.6fr) minmax(250px,1fr);background:#f3ede2;color:#1d1719;margin-bottom:28px;box-shadow:0 22px 60px rgba(0,0,0,.6);min-height:72vh}
+.gs-spread.land{grid-template-columns:1fr}
+.gs-spread.land .gs-pic{min-height:56vh}
+.gs-pic{position:relative;background:#050405;display:flex;align-items:center;justify-content:center;overflow:hidden;min-height:72vh}
+.gs-pic .bg{position:absolute;inset:-30px;background-size:cover;background-position:center;filter:blur(28px) brightness(.45);transform:scale(1.1)}
+.gs-pic img.main{position:relative;max-width:100%;max-height:88vh;width:auto;height:auto;object-fit:contain;cursor:zoom-in;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.gs-pic .wait{position:relative;color:#8f8790;font-size:12px;text-align:center;line-height:1.8}
+.gs-pic .wait .sp{width:34px;height:34px;border:2px solid #2d2830;border-top-color:#E8C98A;border-radius:50%;margin:0 auto 10px;animation:gsspin 1s linear infinite}
+@keyframes gsspin{to{transform:rotate(360deg)}}
+.gs-pic .err{position:relative;color:#f87171;font-size:12px;padding:20px;max-width:80%}
+.gs-pic .no{position:absolute;left:14px;top:12px;font-family:'Playfair Display',serif;font-weight:900;font-size:13px;color:#E8C98A;letter-spacing:.1em;z-index:2}
+.gs-pic .tools{position:absolute;right:10px;top:10px;display:flex;gap:4px;z-index:2}
+.gs-pic .tools button{background:rgba(0,0,0,.6);border:1px solid rgba(232,201,138,.4);color:#E8C98A;font-size:11px;padding:4px 8px;cursor:pointer}
+.gs-thumbs{position:absolute;left:0;right:0;bottom:0;display:flex;gap:6px;padding:8px 10px;background:linear-gradient(transparent,rgba(0,0,0,.75));z-index:2;overflow-x:auto}
+.gs-thumbs .t{flex:0 0 auto;width:58px;height:58px;object-fit:cover;cursor:pointer;border:2px solid transparent;opacity:.7}
+.gs-thumbs .t.on{border-color:#E8C98A;opacity:1}
+.gs-thumbs .lbl{align-self:center;font-size:9.5px;color:#ccc;white-space:nowrap}
+.gs-text{padding:40px 36px 40px;position:relative;display:flex;flex-direction:column}
+.gs-spread.land .gs-text{padding:30px 40px}
+.gs-text .kick{font-size:10px;letter-spacing:.35em;color:#9b1b3d;font-weight:700}
+.gs-text h3{font-family:'Noto Serif KR',serif;font-weight:900;font-size:clamp(24px,2.4vw,34px);line-height:1.25;margin:10px 0 14px;word-break:keep-all}
+.gs-text q{display:block;font-family:'Noto Serif KR',serif;font-style:italic;font-size:16px;color:#6e1028;border-left:3px solid #b89a5c;padding-left:12px;margin-bottom:16px;quotes:none}
+.gs-text .body p{font-size:14.5px;line-height:1.85;margin-bottom:12px;text-align:justify;word-break:keep-all;color:#2a2124}
+.gs-text .body .tk{font-size:.86em;color:#9b1b3d;font-weight:500}
+.gs-text .body>p:first-child::first-letter{float:left;font-family:'Noto Serif KR',serif;font-weight:900;font-size:50px;line-height:.9;padding:6px 8px 0 0;color:#6e1028}
+.gs-text .cm{margin-top:auto;padding-top:14px;border-top:1px solid rgba(0,0,0,.12);font-size:12px}
+.gs-text .cm div{padding:4px 0;border-bottom:1px dotted rgba(0,0,0,.12)}
+.gs-text .cm b{color:#555;font-weight:500}.gs-text .cm i{font-style:normal;color:#999;font-size:11px}.gs-text .cm em{float:right;color:#b03;font-style:normal;font-size:11px}
+.gs-text .pno{position:absolute;right:20px;bottom:12px;font-family:'Playfair Display',serif;font-weight:700;color:#8a7f78;font-size:12px}
+.gs-text .prm{margin-top:12px;font-size:10px;color:#8a7f78}
+.gs-text .prm summary{cursor:pointer}
+.gs-text .prm pre{white-space:pre-wrap;font-size:10px;background:rgba(0,0,0,.05);padding:6px;margin-top:4px;max-height:160px;overflow:auto}
+.gs-err{border:1px solid #6e1028;background:rgba(110,16,40,.15);color:#f3c2cc;padding:14px;margin-bottom:14px;font-size:13px}
+@media(max-width:1000px){
+  .gs-main{grid-template-columns:1fr}
+  .gs-desk{position:static;max-height:none}
+  .gs-spread{grid-template-columns:1fr}
+  .gs-pic{min-height:50vh}
+}
+.gs-like{font-size:11px;color:#e07a95;margin-top:8px;cursor:pointer}
+.gs-text{padding:30px 26px}
+.gs-text h3{font-size:clamp(22px,2vw,30px)}
+.gs-text .body p{font-size:15.5px;line-height:1.75;font-weight:500}
+.gs-text .body>p:first-child::first-letter{float:none;font-size:inherit;padding:0;color:inherit;font-weight:inherit}
+.gs-spread.land{grid-template-columns:1fr}
+.gs-spread.land .gs-text{display:grid;grid-template-columns:1fr 1.4fr;gap:6px 30px;padding:22px 30px}
+.gs-spread.land .gs-text .kick,.gs-spread.land .gs-text h3,.gs-spread.land .gs-text q{grid-column:1}
+.gs-spread.land .gs-text .body,.gs-spread.land .gs-text .cm{grid-column:2;grid-row:1/span 3}
+.gs-pic img.main{max-height:92vh}
+body.gs-bare .gs-chip[data-adult="0"]{opacity:.35;text-decoration:line-through}
+.gs-text .body p{text-align:left}
+
+/* 📎 재료 올리기 */
+.gs-mat{margin-top:8px;border:1px dashed #6e1028;border-radius:6px;padding:8px 10px;transition:.15s}
+.gs-mat.over{border-color:#E8C98A;background:rgba(232,201,138,.07)}
+.gs-drop{display:block;cursor:pointer;color:#E8C98A;font-weight:700;font-size:14px}
+.gs-drop small{display:block;font-weight:400;color:#9a9087;font-size:11.5px;margin-top:2px}
+.gs-matlist{display:flex;flex-wrap:wrap;gap:6px}.gs-matlist:not(:empty){margin-top:8px}
+.gs-matc{position:relative;display:flex;align-items:center;gap:6px;background:#141215;border:1px solid #3a2a30;border-radius:4px;font-size:12px;color:#ece6dc}
+.gs-matc.img{width:72px;height:72px;overflow:hidden}.gs-matc.img img{width:100%;height:100%;object-fit:cover}
+.gs-matc.img span{position:absolute;left:3px;bottom:2px;font-size:10px;background:rgba(0,0,0,.7);padding:0 3px}
+.gs-matc.txt{padding:5px 26px 5px 8px;max-width:260px}.gs-matc.txt span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gs-matc.txt small{color:#9a9087}
+.gs-matc button{position:absolute;right:2px;top:2px;background:rgba(0,0,0,.75);color:#fff;border:0;border-radius:3px;font-size:10px;cursor:pointer;padding:1px 4px}
+.gs-mathint{font-size:11.5px;color:#c9a46a;margin-top:6px}.gs-mathint:empty{display:none}
+
+/* 편집장 둘 — 판 나란히 */
+.gs-run+.gs-run{margin-top:34px;padding-top:22px;border-top:2px solid #6e1028}
+.gs-runhd{font-size:13px;color:#c9a46a;margin:0 0 10px;letter-spacing:.04em}.gs-runhd b{display:inline-block;background:#6e1028;color:#fff;border-radius:3px;padding:0 7px;margin-right:6px}
+.gs-runwait{color:#9a9087;padding:30px 0;text-align:center}
+
+.gs-civ{margin-top:8px;border-top:1px dashed #3a2a30;padding-top:8px}.gs-civ #gsCivIn{flex:1;min-width:0}.gs-civst{color:#9a9087;font-size:11.5px}
+
+.gs-rp{margin-top:8px;font-size:12.5px;color:#c9a46a}.gs-rp summary{cursor:pointer}.gs-rp summary small{color:#9a9087}.gs-rp .gs-in{width:90px}.gs-rp input#gsRpCfg{width:150px}.gs-rp input#gsRpSteps{width:130px}
+
+/* 화보 지면 — 그림이 판을 먹고, 글은 그림 아래쪽에 겹쳐 앉는다 */
+.gs-spread,.gs-spread.land{display:block;background:#050405;color:#fff;min-height:0}
+.gs-pic,.gs-spread.land .gs-pic{min-height:60vh}
+.gs-pic .frame{position:relative;display:none;line-height:0;max-width:100%;z-index:1}
+.gs-pic .frame.has{display:inline-block}
+.gs-pic .frame img.main{display:block;max-width:100%;max-height:calc(100vh - 110px);box-shadow:0 10px 40px rgba(0,0,0,.6)}
+.gs-ov{position:absolute;left:0;right:0;bottom:0;line-height:normal;padding:22% 5.5% 4.5%;background:linear-gradient(to bottom,transparent,rgba(0,0,0,.25) 35%,rgba(0,0,0,.78));color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.55);pointer-events:none}
+.gs-ov .kick{display:inline-block;font-size:clamp(11px,1vw,15px);font-weight:800;letter-spacing:.04em;padding-bottom:6px;border-bottom:2px solid #ff6f91;margin-bottom:10px}
+.gs-ov h3{font-family:'Noto Serif KR',serif;font-weight:900;font-size:clamp(22px,2.7vw,46px);line-height:1.2;margin:0 0 10px;word-break:keep-all}
+.gs-ov .body p{font-size:clamp(12.5px,1.05vw,17px);line-height:1.6;margin:0 0 2px;font-weight:500;max-width:46em;word-break:keep-all}
+.gs-ov .body .tk{color:#ffb3c4}
+.gs-ov .pno{position:absolute;right:3.5%;bottom:3%;font-size:clamp(10px,.9vw,14px);opacity:.85;letter-spacing:.06em}
+.gs-under{background:#141114;padding:12px 18px;font-size:12.5px;color:#d8cfc6;border-top:1px solid #2d2428}
+.gs-under q{display:block;font-family:'Noto Serif KR',serif;font-style:italic;color:#E8C98A;quotes:none;margin-bottom:6px}
+.gs-under .cm div{padding:3px 0}.gs-under .cm b{color:#ccc;font-weight:500}.gs-under .cm i{font-style:normal;color:#888;font-size:11px}.gs-under .cm em{float:right;color:#ff7a95;font-style:normal;font-size:11px}
+@media(max-width:700px){.gs-ov{padding:30% 5% 5%}.gs-ov h3{font-size:clamp(19px,6vw,30px)}.gs-ov .body p{font-size:12.5px}}
+.gs-pic img.main{max-height:calc(100vh - 110px)}
+.gs-pno{position:absolute;right:3%;bottom:2.5%;font-size:12px;color:#fff;opacity:.7;text-shadow:0 1px 6px rgba(0,0,0,.6);line-height:1}
+
+/* 🎞️ 만화 지면: 글은 그림 밑으로 */
+.gs-spread.comic .gs-under{padding:14px 18px}
+.gs-ctitle{font-family:'Noto Serif KR',serif;font-size:18px;color:#fff;margin-bottom:6px}.gs-ctitle b{font-family:inherit;font-size:11px;letter-spacing:.2em;color:#ff7a95;margin-right:8px;font-weight:700}
+.gs-cbody p{margin:0 0 4px;line-height:1.6}
+#gsComicOpts{flex-wrap:wrap;gap:6px;margin-top:6px}#gsComicOpts .gs-in{width:auto;max-width:200px}
+
+/* 🌐 웹 구독 모드 */
+.gs-web,.gs-webpaint{border:1px dashed #E8C98A;background:rgba(232,201,138,.06);padding:14px 16px;margin:6px 0 14px;font-size:13px;color:#e9e1d6;line-height:1.7}
+.gs-webpaint{position:relative;max-width:560px;margin:20px auto;z-index:2}
+.gs-webhd{color:#E8C98A;font-weight:700;margin-bottom:6px}
+.gs-web ol{margin:0 0 8px 18px}.gs-web textarea{width:100%;min-height:120px}
+.gs-webbtn{display:inline-block;margin:2px 4px 2px 0;padding:2px 8px;border:1px solid #6e1028;border-radius:3px;color:#E8C98A;text-decoration:none;font-size:12px}
+.gs-webbtn:hover{background:#6e1028;color:#fff}
+.gs-webdrop{margin-top:10px;border:2px dashed #6e1028;padding:26px 12px;text-align:center;cursor:text;color:#cfc4bb}
+.gs-webdrop.over,.gs-webdrop:focus{border-color:#E8C98A;outline:none;background:rgba(232,201,138,.08)}
+.gs-weberr{color:#f87171;font-size:12px;margin-left:8px}
+
+/* 📖 그림책 / 📰 잡지책 모드 */
+.pb-modes{position:sticky;top:0;z-index:60;display:flex;justify-content:center;gap:0;padding:6px 0;background:rgba(10,10,12,.92);backdrop-filter:blur(6px);border-bottom:1px solid rgba(255,255,255,.08)}
+.pb-modes button{font:600 13px/1 inherit;padding:8px 18px;border:1px solid rgba(232,201,138,.35);background:transparent;color:#bdb4a8;cursor:pointer}
+.pb-modes button:first-child{border-radius:999px 0 0 999px}.pb-modes button:last-child{border-radius:0 999px 999px 0;border-left:0}
+.pb-modes button.on{background:#e8c98a;color:#1a1410;border-color:#e8c98a}
+body.mode-book .gs-bar,body.mode-book .gs-main,body.mode-book #gsEngine{display:none!important}
+body.mode-book .engine-room{border-top:0;margin-top:0;padding-top:0}
+body.mode-mag .gs-bar{top:41px}
