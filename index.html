@@ -1989,21 +1989,22 @@ function renderApiKeys(){ // 키는 화면에 절대 안 띄운다 — 가림 �
   const w=document.getElementById('apiWrap');w.replaceChildren();
   API_KEYS_CONFIG.forEach(c=>{
     const card=el('div','api-card');card.appendChild(el('label','',c.label));
-    const row=el('div','api-row');const inp=document.createElement('input');inp.type='password';inp.autocomplete='off';inp.className='inp';inp.style.fontSize='9px';
+    const row=el('div','api-row');const inp=document.createElement('input');inp.type='text';inp.autocomplete='off';inp.name='k_'+c.id+'_'+Math.random().toString(36).slice(2,7);inp.setAttribute('data-lpignore','true');inp.setAttribute('data-1p-ignore','');inp.spellcheck=false;inp.className='inp';inp.style.cssText='font-size:9px;-webkit-text-security:disc';
     const src=keySource(c.id),k=getKey(c.id);
     inp.placeholder=k?keyMask(k):c.placeholder;
     const st=el('span','api-st '+(src?'ok':'no'),src==='vault'?'🔒 금고':src==='plain'?'✓ 평문':vaultExists()&&!vaultOpen()?'잠김?':'미입력');
     const save=async()=>{const v=inp.value.replace(/[\s\u200b-\u200d\ufeff\u00a0]/g,'');if(!v)return;if(v.length<=5){showToast('⚠️ 키가 너무 짧다 — 전체를 붙여넣어라');return;}
       try{await keySet(c.id,v);showToast('💾 '+c.label.split('(')[0].trim()+' 키 저장 ('+keyMask(v)+')');}catch(e){showToast('⚠️ 저장 실패: '+e.message);return;}
       inp.value='';renderApiKeys();vaultBar();if(c.id==='novelai')naiAnlas();if(KEY_TESTS[c.id])keyTest(c.id);};
-    inp.addEventListener('change',save);inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();inp.blur();}});
+    let typed=false;inp.addEventListener('paste',()=>typed=true);inp.addEventListener('keydown',e=>{typed=true;if(e.key==='Enter'){e.preventDefault();inp.blur();}});
+    inp.addEventListener('change',()=>{if(typed)save();else inp.value='';});
     const sv=el('button','btn-sm','💾');sv.title='붙여넣은 키 저장 (엔터도 된다)';sv.style.fontSize='9px';sv.addEventListener('mousedown',e=>e.preventDefault());sv.addEventListener('click',save);
     row.append(inp,sv,st);
     if(KEY_TESTS[c.id]&&src){const t=el('button','btn-sm','🧪');t.title='이 키가 진짜 먹히는지 확인 (무료 호출)';t.style.fontSize='9px';t.addEventListener('click',()=>keyTest(c.id));row.appendChild(t);}
     const alts=V.data?.alts?.[c.id]||[];
     if(alts.length){const sw=el('button','btn-sm','⇄'+alts.length);sw.title='예비 키로 바꾸기 (장부의 다른 키)';sw.style.fontSize='9px';
-      sw.addEventListener('click',async()=>{const cur=V.data.keys[c.id];V.data.keys[c.id]=alts[0];V.data.alts[c.id]=[...alts.slice(1),cur];await vaultSave();renderApiKeys();showToast('⇄ '+c.label.split('(')[0]+'예비 키로 교체');});row.appendChild(sw);}
-    if(src){const x=el('button','btn-sm','✕');x.title='이 키 지우기';x.style.fontSize='9px';x.addEventListener('click',async()=>{if(!confirm(c.label+' 키를 지운다?'))return;try{await keySet(c.id,'');}catch(e){showToast('⚠️ '+e.message);}renderApiKeys();vaultBar();});row.appendChild(x);}
+      sw.addEventListener('click',async()=>{const cur=V.data.keys[c.id];V.data.keys[c.id]=alts[0];V.data.alts[c.id]=[...alts.slice(1),cur].filter(Boolean);await vaultSave();renderApiKeys();showToast('⇄ '+c.label.split('(')[0]+'예비 키로 교체');});row.appendChild(sw);}
+    if(src){const x=el('button','btn-sm','✕');x.title='이 키 지우기';x.style.fontSize='9px';x.addEventListener('click',async()=>{if(!x.dataset.arm){x.dataset.arm='1';x.textContent='정말?';x.style.color='#f08a8a';setTimeout(()=>{delete x.dataset.arm;x.textContent='✕';x.style.color='';},3000);return;}try{await keySet(c.id,'');showToast('🗑️ '+c.label.split('(')[0].trim()+' 키 지움');}catch(e){showToast('⚠️ '+e.message);}renderApiKeys();vaultBar();});row.appendChild(x);}
     card.appendChild(row);w.appendChild(card);
   });
 }
