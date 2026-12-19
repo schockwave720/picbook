@@ -1971,6 +1971,20 @@ function speakBtn(text){const b=el('button','btn-sm','🔊');b.title='ElevenLabs
   b.addEventListener('pointerup',()=>{if(t){clearTimeout(t);elSpeak(text,b);}});return b;}
 
 // ===== UI 렌더 / INIT =====
+// 🧪 키 확인 — 돈 안 드는 목록 호출로 진짜 먹히는지 본다
+const KEY_TESTS={
+  openai:k=>fetch('https://api.openai.com/v1/models',{headers:{Authorization:'Bearer '+k}}),
+  xai:k=>fetch('https://api.x.ai/v1/models',{headers:{Authorization:'Bearer '+k}}),
+  gemini:k=>fetch('https://generativelanguage.googleapis.com/v1beta/models?key='+encodeURIComponent(k)),
+};
+async function keyTest(id){
+  const k=getKey(id);if(!k){showToast('⚠️ 저장된 키가 없다');return;}
+  try{const r=await KEY_TESTS[id](k);
+    if(r.ok){showToast('✅ '+id+' 키 정상 ('+keyMask(k)+')');return;}
+    const d=await r.json().catch(()=>({}));const m=(d.error&&(d.error.message||d.error.code))||'';
+    showToast('❌ '+id+' 키 거절 '+r.status+(r.status===401?' — 키가 틀렸거나 지워진 키다':r.status===429?' — 결제·한도 문제 (Billing 확인)':r.status===403?' — 권한 없음 (프로젝트·조직 확인)':'')+(m?': '+String(m).slice(0,120):''));
+  }catch(e){showToast('❌ 확인 실패: '+e.message);}
+}
 function renderApiKeys(){ // 키는 화면에 절대 안 띄운다 — 가림 표시만. 입력은 change(엔터/포커스아웃) 때 저장
   const w=document.getElementById('apiWrap');w.replaceChildren();
   API_KEYS_CONFIG.forEach(c=>{
@@ -1979,8 +1993,13 @@ function renderApiKeys(){ // 키는 화면에 절대 안 띄운다 — 가림 �
     const src=keySource(c.id),k=getKey(c.id);
     inp.placeholder=k?keyMask(k):c.placeholder;
     const st=el('span','api-st '+(src?'ok':'no'),src==='vault'?'🔒 금고':src==='plain'?'✓ 평문':vaultExists()&&!vaultOpen()?'잠김?':'미입력');
-    inp.addEventListener('change',async()=>{try{await keySet(c.id,inp.value);}catch(e){showToast('⚠️ '+e.message);}inp.value='';renderApiKeys();vaultBar();if(c.id==='novelai')naiAnlas();});
-    row.append(inp,st);
+    const save=async()=>{const v=inp.value.replace(/[\s\u200b-\u200d\ufeff\u00a0]/g,'');if(!v)return;if(v.length<=5){showToast('⚠️ 키가 너무 짧다 — 전체를 붙여넣어라');return;}
+      try{await keySet(c.id,v);showToast('💾 '+c.label.split('(')[0].trim()+' 키 저장 ('+keyMask(v)+')');}catch(e){showToast('⚠️ 저장 실패: '+e.message);return;}
+      inp.value='';renderApiKeys();vaultBar();if(c.id==='novelai')naiAnlas();if(KEY_TESTS[c.id])keyTest(c.id);};
+    inp.addEventListener('change',save);inp.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();inp.blur();}});
+    const sv=el('button','btn-sm','💾');sv.title='붙여넣은 키 저장 (엔터도 된다)';sv.style.fontSize='9px';sv.addEventListener('mousedown',e=>e.preventDefault());sv.addEventListener('click',save);
+    row.append(inp,sv,st);
+    if(KEY_TESTS[c.id]&&src){const t=el('button','btn-sm','🧪');t.title='이 키가 진짜 먹히는지 확인 (무료 호출)';t.style.fontSize='9px';t.addEventListener('click',()=>keyTest(c.id));row.appendChild(t);}
     const alts=V.data?.alts?.[c.id]||[];
     if(alts.length){const sw=el('button','btn-sm','⇄'+alts.length);sw.title='예비 키로 바꾸기 (장부의 다른 키)';sw.style.fontSize='9px';
       sw.addEventListener('click',async()=>{const cur=V.data.keys[c.id];V.data.keys[c.id]=alts[0];V.data.alts[c.id]=[...alts.slice(1),cur];await vaultSave();renderApiKeys();showToast('⇄ '+c.label.split('(')[0]+'예비 키로 교체');});row.appendChild(sw);}
