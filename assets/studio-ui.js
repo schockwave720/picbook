@@ -4,7 +4,7 @@
 'use strict';
 const GS={ds:[],mode:'spread',n:2,ori:'auto',run:null,d:null,seq:0};
 // 논평 지시 칸이 비어 있을 때 쓰는 기본 목소리 — 형이 직접 적은 주문 그대로
-const GS_DEFAULT_VOICE=`비속하고 노골적이고 기발하고 시적이고 쫀득한 맛. 필요하면 성적인 묘사를 대놓고 한다. 너무 점잖으면 실패. 딴지일보처럼 근엄하게 떠들다 한 줄 밑에서 쌈마이로 꺾고, 디씨처럼 과몰입한다. 독자의 음욕을 자극하고 웃기고 다음 장을 넘기게 한다. 뻔한 말·안전한 말·설교 금지.`;
+const GS_DEFAULT_VOICE=`아카라이브·야설 갤러리 말투로 짧고 노골적으로. 젖·보지·자지·박다·싸다·꼴린다 같은 말을 돌려 말하지 말고 대놓고, 비속어도 섞어서. 글은 짧게(한두 문장), 그림이 주인공. 비속하고 기발하고 쫀득한 맛. 너무 점잖으면 실패. 딴지일보처럼 근엄하게 떠들다 한 줄 밑에서 쌈마이로 꺾고, 디씨처럼 과몰입한다. 독자의 음욕을 자극하고 웃기고 다음 장을 넘기게 한다. 뻔한 말·안전한 말·설교 금지.`;
 const gs$=id=>document.getElementById(id);
 const GSLS={get(k,d){try{return JSON.parse(localStorage.getItem('gm_st_'+k))??d;}catch(e){return d;}},set(k,v){localStorage.setItem('gm_st_'+k,JSON.stringify(v));}};
 function gsEsc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -25,7 +25,7 @@ function gsHeat(){
 ${bare?'LEVEL 노골: lingerie falling off, topless, bare breasts and nipples, nude from behind, sheer fabric clinging to a bare body are ALLOWED and expected whenever the topic leans that way.':'LEVEL 진하게: everyone keeps lingerie / clothing on, at maximum heat — micro lingerie, sheer and wet see-through fabric, slipping straps, cleavage, underboob, ass and thigh focus, garter tension, bent-over and arched-back poses, legs apart in lingerie, bedroom eyes, lip bite, fingers hooked in straps and waistbands, from-below and from-behind angles.'}`,
     rule:`No exposed genitals and no depicted intercourse or sex act in IMAGES.${bare?' Bare breasts, nipples and nude backs are allowed.':' No visible nipples in images.'} Text may be openly sexual (see KOREAN TEXT).`,
     text:`- VOICE — 비속하고 노골적이고 기발하고 시적이고 쫀득하게. 점잖으면 실패다. Mix gutter slang with a poet's metaphor in the same breath; every paragraph needs one image the reader can't unsee and one line that makes them snort.
-- EXPLICIT IS WANTED when it serves the heat: name body parts plainly (가슴, 젖꼭지, 엉덩이, 허벅지 안쪽, 골반, 사타구니 그늘…), say what the reader wants to do with them, describe arousal, heat, wetness, breath, the sound of fabric giving way. Dirty puns, 음담패설 parody, 야한 비유 everywhere. Take it right to the brink and cut on the most frustrating line.
+- EXPLICIT IS THE PRODUCT (TEXT ONLY — never in the image): write like an 아카라이브 성인 채널 / 야설 갤러리 고인물. Name body parts and sex plainly and often — 젖, 젖꼭지, 보지, 자지, 클리, 엉덩이, 허벅지 안쪽, 사타구니, 박다, 싸다, 빨다, 꼴린다, 발정, 질척, 흥건 — and say exactly what the reader wants to do. 비속어 환영 (씨발, 존나, 개꼴림…). Dirty puns, 음담패설 parody, 야한 비유. The filthier and more precise, the more copies we sell — but SHORT: one hard line beats three soft ones. Cut on the most frustrating word.
 - 쫀득함 = rhythm: short punch sentences, then one long sticky sentence that coils around a body part, then a ((츳코미)) that breaks it. Concrete sensory detail beats abstraction every time.
 - BANNED words/moves: "아름다움", "예술적", "건강한 관능", "우아한", "매혹적인 자태", generic praise, moralizing, safety hedges, explaining the joke.
 - TONE SAMPLES (imitate the voltage, do NOT copy):
@@ -72,9 +72,9 @@ KOREAN TEXT — 걸림 house style (unless the owner's direction says otherwise)
 - 디씨 감성 for the reader comments: nick "ㅇㅇ" or a gallery handle, fake partial IP like "118.235", an "up" count; 개드립, 과몰입.
 ${H.text}
 - Witty, literary, sharp. No greetings, no disclaimers, no moralizing, never explain the joke.
-THE PICTURE IS THE STAR; the words are a caption that bites. Per page: "kicker" (1-3 English words, caps), "headline" (Korean, ≤ 18 chars, a filthy hook), "quote" (≤ 25 chars, what the model whispers, in “ ”), "body" (the 논평: 60-160 Korean chars, 2-3 SHORT sentences, one paragraph — every sentence must land: 찰지게, 노골적, 비속, 음란, 웃기게. Long = FAILURE), "comments" (1-2 DC-style one-liners, ≤ 30 chars each).
+THE PICTURE IS THE STAR; the words are a caption that bites. Per page: "kicker" (1-3 English words, caps), "headline" (Korean, ≤ 14 chars, a filthy hook), "quote" (≤ 18 chars, what the model whispers, in “ ”), "body" (the 논평: 30-90 Korean chars, 1-2 SHORT punch sentences — every word must land: 찰지게, 노골적, 비속, 음란, 웃기게. It sits in a corner of the picture, so a novel-like paragraph = FAILURE), "comments" (0-1 DC-style one-liner, ≤ 24 chars).
 
-LAYOUT — PICTURE AND WORDS ARE ONE PAGE: the kicker, headline and 논평 are set INTO the picture, in its emptiest area, with no band or box behind them — like a vintage magazine cover where the title lives in the sky or the side margin. So (1) compose every picture with one generous calm area — open sky, plain wall, empty floor, a soft side margin or negative space beside the model — kept free of the face and body, while the model fills the rest; (2) write each headline and 논평 for THAT exact picture — name what the eye sees in it (the garment, the pose, the curve, the light), never generic lines that could sit on any photo; (3) the image itself still contains no text.
+LAYOUT — PICTURE AND WORDS ARE ONE PAGE: the kicker, headline and 논평 are set INTO the picture, in its emptiest area, with no band or box behind them — like a vintage magazine cover where the title lives in the sky or the side margin. So (1) compose every picture with one generous calm area — open sky, plain wall, empty floor, a soft side margin or negative space beside the model — kept free of the face and body, while the model fills the rest — the words are SMALL and sit in a corner or margin; they must never cover a face, chest, crotch or hands; (2) write each headline and 논평 for THAT exact picture — name what the eye sees in it (the garment, the pose, the curve, the light), never generic lines that could sit on any photo; (3) the image itself still contains no text.
 PICTURE per page:
 - "orientation": ${forced?`always "${forced}" (owner forced it).`:'choose per composition — "portrait" for full-body fashion, "landscape" for wide scenes, rooms, two people or environment, "square" for close-ups and details. Mix them when the sequence benefits.'}
 - prompt_tags (NovelAI V5 — the default painter, so make this the strongest): start "very aesthetic, best quality, absurdres, no text", then count/subject tags (1girl / 1boy / mature female / adult…), then garment tags, the hottest pose and camera angle the topic allows, heat tags (${H.tags}), lighting, setting, then style${styleText?` — OWNER'S STYLE: ${styleText} (copy NAI artist tags verbatim at the very front)`:' (fashion editorial photography or refined illustration that suits the topic)'}. Emphasis only as 1.2::tag::.
@@ -145,14 +145,19 @@ function gsEngines(){
 }
 function gsSaveEng(){const on=[...document.querySelectorAll('#engineRoom input[name="imgEng"]:checked')].map(i=>i.value);if(pbMode()==='mag')GSLS.set('engines',on);gs$('gsEngCnt').textContent=on.length?`— ${on.length}명 출동`:'— 하나는 골라라';}
 function gsCurators(){
-  const sel=gs$('gsCurator');sel.replaceChildren();const labs=[...document.querySelectorAll('#engineRoom .model-cb')];
-  labs.forEach(l=>{const p=PROVIDERS[l.dataset.pid];const o=document.createElement('option');o.value=l.dataset.pid+'|'+l.dataset.mid;o.textContent=`${p?.name||l.dataset.pid} · ${(l.childNodes[1]?.textContent||l.dataset.mid).trim()}`;sel.appendChild(o);});
-  if(typeof GM_WEB_CUR!=='undefined')sel.prepend(new Option('🌐 웹 편집장 — ChatGPT·Gemini·Claude·Meta·Grok 구독 (API 0원, 복사·붙여넣기)','web|web'));
-  if(!GSLS.get('webdef',false)){GSLS.set('webdef',true);GSLS.set('curator','web|web');}
-  const keep=GSLS.get('curator','');const pick=labs.find(l=>l.dataset.pid+'|'+l.dataset.mid===keep)||labs.find(l=>l.dataset.pid==='gemini')||labs[0];
-  if(keep==='web|web')sel.value='web|web';else if(pick)sel.value=pick.dataset.pid+'|'+pick.dataset.mid;
+  const sel=gs$('gsCurator');sel.replaceChildren();
+  const hid=typeof deskHidden==='function'?deskHidden():new Set();let rec=[];try{rec=JSON.parse(localStorage.getItem('pb_cur_rec')||'[]');}catch(e){}
+  const labs=[...document.querySelectorAll('#engineRoom .model-cb')].filter(l=>{const mm=PROVIDERS[l.dataset.pid]?.models.find(x=>x.id===l.dataset.mid);return !(mm&&(hid.has(l.dataset.pid+'|'+mm.m)||mm.ghost));});
+  const opt=l=>{const p=PROVIDERS[l.dataset.pid];return new Option(`${p?.name||l.dataset.pid} · ${(l.childNodes[1]?.textContent||l.dataset.mid).trim()}`,l.dataset.pid+'|'+l.dataset.mid);};
+  const isRec=l=>{const v=l.dataset.pid+'|'+l.dataset.mid;if(typeof DESK_DEF_CUR!=='undefined'&&v===DESK_DEF_CUR)return true;const mm=PROVIDERS[l.dataset.pid]?.models.find(x=>x.id===l.dataset.mid);return l.dataset.pid==='openrouter'&&mm&&rec.includes(mm.m);};
+  const g1=document.createElement('optgroup');g1.label='⭐ 추천 — 싸고 쓸 만함 · 무료 · 최신';labs.filter(isRec).forEach(l=>g1.appendChild(opt(l)));
+  const g2=document.createElement('optgroup');g2.label='🌐 구독 웹 (API 0원 · 복사·붙여넣기)';if(typeof GM_WEB_CUR!=='undefined')g2.appendChild(new Option('🌐 웹 큐레이터 — ChatGPT·Gemini·Claude·Meta·Grok','web|web'));
+  const g3=document.createElement('optgroup');g3.label='전체';labs.filter(l=>!isRec(l)).forEach(l=>g3.appendChild(opt(l)));
+  [g1,g2,g3].forEach(g=>g.children.length&&sel.appendChild(g));
+  const keep=GSLS.get('curator','');const vals=[...sel.options].map(o=>o.value);
+  sel.value=vals.includes(keep)?keep:(typeof DESK_DEF_CUR!=='undefined'&&vals.includes(DESK_DEF_CUR)?DESK_DEF_CUR:vals[0]);
   sel.onchange=()=>{GSLS.set('curator',sel.value);};
-  const s2=gs$('gsCurator2');if(s2){s2.replaceChildren(new Option('— 없음 (혼자 쓴다) —',''),...[...sel.options].map(o=>new Option(o.textContent,o.value)));
+  const s2=gs$('gsCurator2');if(s2){s2.replaceChildren(new Option('— 큐레이터 하나만 —',''),...[...sel.options].map(o=>new Option(o.textContent,o.value)));
     const k2=GSLS.get('curator2','');s2.value=[...s2.options].some(o=>o.value===k2)?k2:'';s2.onchange=()=>GSLS.set('curator2',s2.value);}
 }
 // 잔액·한도 부족이면 그 지면 자리에서 바로 🌐 웹 화가로
@@ -200,10 +205,10 @@ async function gsRun(preset){
   const hasMat=typeof gsMatHas==='function'&&gsMatHas();
   let seed=gs$('seed2').value.trim();if(!seed&&!hasMat&&!preset){showToast('⚠️ 주제부터 던지거나 📎 재료를 올려라');gs$('seed2').focus();return;}
   if(!seed)seed='(주제 없음 — 올린 재료가 곧 주제다. 재료에서 가장 꼴리는 각도를 네가 잡아라.)';
-  const upImgs=GS.mode!=='issue'&&hasMat?GS.mat.imgs.slice():[];
+  const upImgs=GS.mode!=='issue'&&hasMat&&gmAsis()?GS.mat.imgs.slice():[];if(typeof gmNaiRef==='function')gmNaiRef();
   const curs=preset?[{pid:'card',prov:{name:'📥 카드'},model:{name:'불러온 레시피'}}]:gsCuratorList();if(!curs.length){showToast('⚠️ 편집장(글 AI)을 골라라 — ⚙️ 엔진실에서 키부터');return;}
   const engines=[...document.querySelectorAll('#engineRoom input[name="imgEng"]:checked')].map(c=>c.value);
-  if(!engines.length&&!(hasMat&&GS.mat.imgs.length)){showToast('⚠️ 화가를 하나는 골라라');return;}
+  if(!engines.length&&!(hasMat&&gmAsis())){showToast('⚠️ 화가를 하나는 골라라');return;}
   if(hasMat&&GS.mat.imgs.length){const blind=curs.filter(c=>!(c.model.vision||c.prov.vision));if(blind.length)showToast('⚠️ '+blind.map(c=>c.model.name).join(', ')+' 은 그림을 못 본다 — Gemini·Claude·OpenAI라야 그림 보고 논평한다');}
   if(typeof vaultEnsure==='function'&&!await vaultEnsure('찍으려면 키 금고를 열어라'))showToast('🔒 금고 잠김 — 평문 키만 쓴다');
   gsVaultBadge();

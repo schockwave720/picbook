@@ -23,10 +23,13 @@ function gmTextZone(img){
     const s=e/n+Math.sqrt(v)*0.8+(sk/n)*2.5+(k==='bl'||k==='br'?-0.01:0); // 아래쪽을 살짝 편애 (화보 관례)
     if(!best||s<best.s)best={k,s,m};
   }
-  return best?{zone:best.k,dark:best.m>0.58}:null;
+  return best?{zone:best.k,dark:best.m>0.58,s:best.s}:null;
 }
 function gmApplyZone(cap,img){
+  if(cap._home&&cap.parentNode!==cap._home)cap._home.appendChild(cap); // 전에 아래로 뺐던 글씨는 제자리로
   let r=null;try{r=gmTextZone(img);}catch(e){}
   if(!r)r={zone:'bl',dark:false};
+  // 빈 자리가 없다(어디 올려도 얼굴·몸·복잡한 무늬를 덮는다) → 그림을 훼손하지 말고 그림 밖 아래로
+  if(r.s>0.8){r={zone:'below',dark:false};const pic=cap.closest('.gs-pic');if(pic&&pic.parentNode){cap._home=pic;pic.parentNode.insertBefore(cap,pic.nextSibling);}}
   cap.dataset.zone=r.zone;cap.classList.toggle('ink-dark',r.dark);cap.classList.add('zoned');
 }

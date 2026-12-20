@@ -26,8 +26,7 @@ function bkTexts(book){
 function bkMoveOut(book){
   const g=bk$('gallery'),ref=bk$('refBox');if(!g)return;
   if(!BK.galHome){BK.galHome=g.parentNode;BK.galNext=g.nextSibling;BK.refHome=ref?.parentNode;BK.refNext=ref?.nextSibling;}
-  if(book){bk$('bkOut').appendChild(g);if(ref)bk$('bkRefSlot').appendChild(ref);}
-  else{BK.galHome.insertBefore(g,BK.galNext);if(ref&&BK.refHome)BK.refHome.insertBefore(ref,BK.refNext);}
+  if(book)bk$('bkOut').appendChild(g);else BK.galHome.insertBefore(g,BK.galNext);
 }
 function bkMode(book){bkTexts(book);bkMoveOut(book);if(book)bkPull();bkBtn();}
 // 그림책을 떠날 때: 책상 값을 엔진실에 남기고, 잡지 쪽 입력값을 돌려놓는다
@@ -38,6 +37,12 @@ async function bkGo(){
   const v=bk$('gsCurator')?.value||'';
   window.BK_WEB=v==='web|web';
   [['seed2','seed'],['cInstr2','cInstr'],['styleText2','styleText']].forEach(([a,b])=>{const A=bk$(a),B=bk$(b);if(A&&B)B.value=A.value;});
+  // 📎 참고 자료: 글은 씨앗 뒤에 붙이고(세계관·인물·순서), 그림은 큐레이터에게 + NAI 정밀 참조
+  {const t=typeof gsMatText==='function'?gsMatText():'';const sd=bk$('seed');
+   if(t)sd.value=(sd.value?sd.value+'\n\n':'')+'[참고 글 — 이 글의 세계관·등장인물(모두 21세 이상 가상 성인)·사건 순서를 그대로 따라 장면을 나눠라]\n'+t;
+   const im=GS.mat?.imgs||[];if(im.length){if(!sd.value.trim())sd.value='올린 참고 그림의 분위기·화풍·인물·색감을 닮은 장면';
+     sd.value+='\n\n[참고 그림 '+im.length+'장 첨부 — 그 화풍·인물·색감·배경·분위기를 닮게 재현하고, 영문 프롬프트에 구체적으로 적어라]';}
+   if(typeof gmNaiRef==='function')gmNaiRef();}
   if(bk$('imgCount')&&bk$('gsCount'))bk$('imgCount').value=bk$('gsCount').value;
   const [pid,mid]=v.split('|');
   const labs=[...document.querySelectorAll('#engineRoom .model-cb')];const pick=labs.find(l=>l.dataset.pid===pid&&l.dataset.mid===mid);

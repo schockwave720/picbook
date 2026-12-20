@@ -173,3 +173,37 @@ body.mode-book{background:#0b0a0b}
 #bkRefSlot .upload-box{margin-top:8px}
 .gs-webtray{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
 .gs-webtray:empty{display:none}
+
+/* ── 책상: ① 큐레이터 ② 그림 모델 ③ 무엇을 원하나 ── */
+.gs-step{border:1px solid;border-left-width:4px;border-radius:10px;padding:12px 14px 6px;margin:0 0 14px;background:rgba(255,255,255,.02)}
+.gs-step.s1{border-color:rgba(167,139,250,.45);border-left-color:#a78bfa}
+.gs-step.s2{border-color:rgba(45,212,191,.4);border-left-color:#2dd4bf}
+.gs-step.s3{border-color:rgba(232,201,138,.45);border-left-color:#e8c98a}
+.gs-stephd{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+.gs-stephd b{font-size:20px;line-height:1}
+.gs-step.s1 .gs-stephd b,.gs-step.s1 .gs-stephd span{color:#c4b5fd}
+.gs-step.s2 .gs-stephd b,.gs-step.s2 .gs-stephd span{color:#5eead4}
+.gs-step.s3 .gs-stephd b,.gs-step.s3 .gs-stephd span{color:#f0d9a8}
+.gs-stephd span{font-size:15px;font-weight:700;letter-spacing:.04em}
+.gs-stephd small{flex:1 1 100%;font-size:10.5px;color:#9a9087}
+.gs-stephd .gs-upd{margin-left:auto;font-size:11px;padding:4px 10px}
+.gs-step .gs-field{margin-bottom:8px}
+.gs-step .gs-field>label{display:none}
+#gsEngines:not(.all) .gs-chip:not(.rec):not(.on),#gsEngines:not(.all) .gs-chip-h{display:none}
+.gs-linkbtn{background:none;border:0;color:#5eead4;font-size:11px;cursor:pointer;padding:4px 0}
+.gs-more{border:1px dashed #3a333b;border-radius:10px;margin:14px 0;padding:0 12px}
+.gs-more>summary{cursor:pointer;padding:10px 0;color:#bdb4a8;font-size:13px}
+.gs-more>summary small{color:#7d746c;font-size:10px;margin-left:6px}
+.gs-morebox{padding:4px 0 12px}
+.gs-chk{display:flex;gap:6px;align-items:center;font-size:11.5px;color:#cfc6bb;margin-top:6px;cursor:pointer}
+.gs-chk small{color:#8a8178}
+.gs-matopt{margin-top:4px}
+
+/* ── 그림책 결과: 그림 크게, 옆 칸에 짧은 이야기 ── */
+#bkOut .scene-body{grid-template-columns:minmax(0,2.2fr) minmax(220px,1fr);align-items:start}
+#bkOut .scene-body>.imgs{order:-1}
+#bkOut .imgs>*{flex:1 1 100%;max-width:100%}
+#bkOut .imgs img{width:100%;height:auto;max-height:86vh;object-fit:contain}
+#bkOut .commentary{font-size:16px;line-height:1.95;padding:6px 4px;border-left:2px solid rgba(232,201,138,.35);padding-left:14px}
+body:not(.bk-prompts) #bkOut .scene-body>div:not(.imgs)>*:not(.commentary){display:none!important}
+@media(max-width:1100px){#bkOut .scene-body{grid-template-columns:1fr}}

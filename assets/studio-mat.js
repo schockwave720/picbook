@@ -5,7 +5,15 @@ GS.mat={imgs:[],texts:[]};
 const GM_MAT_MAX_IMG=8,GM_MAT_MAX_TXT=15000;
 
 function gmRefList(){return GS.mat.imgs.length?GS.mat.imgs:(typeof refImage!=='undefined'&&refImage?[refImage]:[]);}
-function gsMatN(){return GS.mat.imgs.length?Math.min(GM_MAT_MAX_IMG,GS.mat.imgs.length):GS.n;}
+function gmAsis(){return pbMode()==='mag'&&!!document.getElementById('gsMatAsis')?.checked&&GS.mat.imgs.length>0;}
+function gsMatN(){return gmAsis()?Math.min(GM_MAT_MAX_IMG,GS.mat.imgs.length):GS.n;}
+// 참고 그림 → NovelAI V5 정밀 참조(인물+화풍). 형이 엔진실에서 직접 넣은 참조는 건드리지 않는다
+function gmNaiRef(){
+  if(typeof mimic==='undefined')return;const on=document.getElementById('gsMatNai')?.checked&&GS.mat.imgs.length&&!gmAsis();
+  const mm=document.getElementById('mimicMode'),rk=document.getElementById('refKind');
+  if(on&&(!mimic.b64||mimic._auto)){const u=GS.mat.imgs[0].url;mimic.dataUrl=u;mimic.b64=u.split(',')[1];mimic._auto=true;if(mm)mm.value='char';if(rk)rk.value='charstyle';}
+  else if(!on&&mimic._auto){mimic.dataUrl=null;mimic.b64=null;mimic._auto=false;if(mm)mm.value='off';}
+}
 function gsMatHas(){return GS.mat.imgs.length>0||GS.mat.texts.length>0;}
 function gsMatText(){
   let all='';for(const t of GS.mat.texts){all+=`\n--- ${t.name} ---\n${t.text.trim()}\n`;}
@@ -16,16 +24,16 @@ function gsMatBlock(spread){
   if(!gsMatHas())return '';
   let s='=== OWNER\'S UPLOADED MATERIAL (build the pages FROM this — it outranks your own ideas; the TOPIC line, if any, tells you the angle) ===\n';
   const n=GS.mat.imgs.length;
-  if(n&&spread){
+  if(n&&spread&&gmAsis()){
     s+=`PICTURES: the owner uploaded ${n} picture${n>1?'s':''}, attached in order. Page k IS uploaded picture k — it will be printed as-is, so:
 - Look hard. Write that page's headline, quote and 논평 about what is ACTUALLY visible in that picture: garment, fabric, pose, curves, gaze, light, setting, the one detail a dirty eye locks onto. Describe it so the reader sees it twice — once in the picture, once filthier in the words.
 - Still give orientation (match the picture's real shape), prompt_tags and prompt_natural that recreate the same picture's vibe, so the owner can 🔄 reshoot it.
 - Treat everyone in the pictures as fictional adult models: never name, identify or guess who they are. If a picture shows someone who looks under 21, do not sexualize it — headline "반려", body one line saying why.\n`;
   } else if(n){
-    s+=`PICTURES: the owner uploaded ${n} reference picture${n>1?'s':''} (attached). Use them as the visual reference for the issue's look; treat anyone in them as a fictional adult model, never identify them.\n`;
+    s+=`REFERENCE PICTURES: the owner uploaded ${n} reference picture${n>1?'s':''} (attached). Recreate what they show in YOUR new pictures: the art style / rendering, the people (hair, face type, body, outfit — as fictional adults 21+, never identify anyone), the colour palette, the light, the background and mood. Describe those concretely in prompt_tags and prompt_natural of EVERY page so any painter can reproduce the look.\n`;
   }
   const t=gsMatText();
-  if(t)s+=`TEXT (document / novel / notes the owner uploaded — mine it: lift its best lines as quotes, parody its voice, turn its hottest scenes into the pictures, keep its characters and setting; characters become fictional adults 21+):\n${t}\n`;
+  if(t)s+=`TEXT (document / novel / notes the owner uploaded — follow ITS world, ITS characters and ITS order of events; pages go in story order; mine it: lift its best lines as quotes, parody its voice, turn its hottest scenes into the pictures, keep its characters and setting; characters become fictional adults 21+):\n${t}\n`;
   return s+'=== END MATERIAL ===\n';
 }
 
@@ -90,9 +98,10 @@ function gsMatRender(){
     c.innerHTML=`<b>📄</b><span></span><small>${t.text.length.toLocaleString()}자</small><button title="빼기">✕</button>`;c.querySelector('span').textContent=t.name;
     c.querySelector('button').onclick=()=>{GS.mat.texts.splice(i,1);gsMatRender();};L.appendChild(c);});
   const n=GS.mat.imgs.length,tl=GS.mat.texts.reduce((a,t)=>a+t.text.length,0);
-  const h=gs$('gsMatHint');if(h)h.textContent=n?`그림 ${n}장 → 화보 ${Math.min(n,GM_MAT_MAX_IMG)}쪽, 그림은 올린 그대로 싣고 논평만 붙인다`+(tl?' · 글은 재료로':''):tl?`글 ${tl.toLocaleString()}자 — 이걸로 판을 짠다`+(tl>GM_MAT_MAX_TXT?` (앞 ${GM_MAT_MAX_TXT.toLocaleString()}자만)`:''):'';
+  const h=gs$('gsMatHint');if(h)h.textContent=n?(gmAsis()?`그림 ${n}장 → 지면 ${Math.min(n,GM_MAT_MAX_IMG)}쪽에 그대로 싣고 논평만`:`그림 ${n}장 → 화풍·인물·색감·배경을 닮게 새로 그린다`)+(tl?` · 글 ${tl.toLocaleString()}자 → 세계관·인물·순서대로`:''):tl?`글 ${tl.toLocaleString()}자 → 그 세계관·인물·이야기 순서대로 장면을 짠다`:'';
 }
 function gsMatInit(){
+  document.getElementById('gsMatAsis')?.addEventListener('change',gsMatRender);
   const inp=gs$('gsMatIn'),box=gs$('gsMat');if(!inp||!box)return;
   inp.onchange=()=>{gsMatAdd([...inp.files]);inp.value='';};
   ['dragenter','dragover'].forEach(ev=>box.addEventListener(ev,e=>{e.preventDefault();box.classList.add('over');}));
