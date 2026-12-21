@@ -141,16 +141,16 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="assets/studio.css?v=20261219n">
-<link rel="stylesheet" href="assets/textfit.css?v=20261219n">
+<link rel="stylesheet" href="assets/studio.css?v=20261220a">
+<link rel="stylesheet" href="assets/textfit.css?v=20261220a">
 </head>
 <body>
-<nav class="pb-modes" id="pbModes"><button data-m="book" class="on">📖 그림책</button><button data-m="mag">📰 잡지책 (걸림)</button></nav>
+<nav class="pb-modes" id="pbModes"><button data-m="book" class="on">📖 그림책 보기</button><button data-m="mag">📰 잡지 보기</button></nav>
 <header class="gs-bar">
-  <a class="gs-logo" href="../gitclaudeMag/" data-tbook="📖 그림책<small>제조기</small>" data-hbook="./?mode=book">GEOLLIM<small>편집국</small></a>
+  <a class="gs-logo" href="../gitclaudeMag/" data-tbook="📖 그림책" data-hbook="./?mode=book">📰 걸림<small>잡지</small></a>
   <span class="gs-sp"></span>
   <span class="gs-vault" id="gsVault"></span>
-  <a class="gs-btn" href="../gitclaudeMag/" target="_blank" data-only="mag" id="gsView" title="방금 찍은 지면이 있으면 그걸로, 없으면 발행된 호로">📖 잡지 보기</a>
+  <a class="gs-btn" href="../gitclaudeMag/" target="_blank" data-only="mag" id="gsView" title="방금 찍은 지면이 있으면 그걸로, 없으면 발행된 호로">📚 잡지로 펼쳐 보기</a>
   <button class="gs-btn" id="gsEngine" title="API 키 · 모델 붙여넣기 · NAI 세부 설정 · 화풍 사전 (picbook 엔진실)">⚙️ 엔진실</button>
 </header>
 
@@ -159,12 +159,12 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
     <div class="gs-field">
       <label for="seed2" data-tbook="🌱 씨앗 <small>— 단어 하나, 시 한 줄, 장면 묘사 아무거나</small>">주제 · 명령</label>
       <textarea id="seed2" class="gs-seed" data-pbook="주제, 단어, 시 한 줄, 장면 묘사… 아무거나.&#10;예) 비 오는 날 척추 수술실 / 할머니 부엌의 된장 냄새 / 새벽 4시 주식 차트" placeholder="한 줄이면 된다. 여기 적은 건 그림과 논평 양쪽에 끝까지 박힌다.&#10;예) 장마철 퇴근길, 젖은 실크 블라우스와 투명 우산 / 한복 배자 위 가터, 달밤 마루 / 크로스드레서 신사, 호텔 바 거울 앞"></textarea>
-      <div id="bkRefSlot" data-only="book"></div>
-      <div class="gs-mat" id="gsMat" data-only="mag">
-        <label class="gs-drop" for="gsMatIn">📎 재료 올리기 <small>그림 · 소설 · 문서 (jpg png webp · txt md docx pdf html) — 끌어다 놓거나 붙여넣기. 그림은 올린 그대로 싣고 논평만 붙인다, 그림 한 장 = 한 쪽</small></label>
+      <div class="gs-mat" id="gsMat">
+        <label class="gs-drop" for="gsMatIn">📎 참고 자료 올리기 <small>그림을 올리면 그 화풍·인물·색감·배경을 닮게 그리고, 글(소설·문서 txt md docx pdf html)을 올리면 그 세계관·인물·이야기 순서대로 장면을 짠다 — 끌어다 놓거나 붙여넣기</small></label>
         <input type="file" id="gsMatIn" multiple accept="image/*,.txt,.md,.markdown,.docx,.pdf,.html,.htm,.csv,.srt" hidden>
         <div class="gs-matlist" id="gsMatList"></div>
         <div class="gs-mathint" id="gsMatHint"></div>
+        <div class="gs-matopt"><label class="gs-chk"><input type="checkbox" id="gsMatNai" checked> 참고 그림을 NovelAI에도 보여 준다 <small>(V5 정밀 참조 · 인물+화풍)</small></label><label class="gs-chk" data-only="mag"><input type="checkbox" id="gsMatAsis"> 올린 그림을 지면에 그대로 싣고 논평만 <small>(끄면 참고만)</small></label></div>
       </div>
     </div>
 
@@ -941,6 +941,13 @@ const ORI={
   square:{gemini:'1:1',gpt:'1024x1024',grok:'1:1',nai:[1024,1024]},
 };
 async function genImage(eng,scene,ori,signal){
+  if(eng==='webpaint')return gsWebPaint({...scene,orientation:ori},null,signal);
+  try{return await genImage0(eng,scene,ori,signal);}
+  catch(e){if(signal?.aborted||!gmCreditErr(e))throw e;
+    showToast('💸 '+engLabel(eng)+' API 잔액·한도 부족 — 🌐 웹 화가(구독)로 넘긴다');
+    return gsWebPaint({...scene,orientation:ori,_why:engLabel(eng)+' 잔액 부족'},null,signal);}
+}
+async function genImage0(eng,scene,ori,signal){
   if(typeof gmBare==='function'&&gmBare()&&!gmAdultOk(eng))throw new Error('🔞 노골은 NovelAI·RunPod만 — 이 화가는 건너뜀');
   const o=ORI[ori]||ORI.landscape;
   switch(eng){
@@ -1602,6 +1609,7 @@ async function runAll(){
   if(!await vaultEnsure('제조하려면 키 금고를 열어라'))showToast('🔒 금고 잠김 — 평문 키만 쓴다');
   const curators=[];
   document.querySelectorAll('.model-cb input:checked').forEach(cb=>{const l=cb.closest('.model-cb'),p=PROVIDERS[l.dataset.pid],m=p?.models.find(x=>x.id===l.dataset.mid);if(m)curators.push({pid:l.dataset.pid,prov:p,model:m});});
+  if(window.BK_WEB){curators.length=0;curators.push(GM_WEB_CUR);}
   if(!curators.length){showToast('⚠️ 큐레이터를 골라라');return;}
   const engines=[...document.querySelectorAll('input[name="imgEng"]:checked')].map(c=>c.value);
   if(!engines.length){showToast('⚠️ 화가를 골라라');return;}
@@ -1618,8 +1626,9 @@ async function runAll(){
 
   await Promise.allSettled(curators.map(async({pid,prov,model})=>{
     let plan=null,err=null;
-    try{plan=await callCurator(pid,model,seed,signal);}
-    catch(e){err=e;if(!signal?.aborted){try{plan=await callCurator(pid,model,seed,signal,SFW_RETRY);err=null;}catch(e2){err=new Error(e.message+' → 순화 재시도도 실패: '+e2.message);}}}
+    try{plan=pid==='web'?await gsWebCurator(seed,gal,signal):await callCurator(pid,model,seed,signal);}
+    catch(e){err=e;if(!signal?.aborted&&pid!=='web'&&gmCreditErr(e)){showToast('💸 '+model.name+' API 잔액·한도 부족 — 🌐 웹 큐레이터(구독)로 넘긴다');try{plan=await gsWebCurator(seed,gal,signal);err=null;}catch(e3){err=e3;}}
+      else if(!signal?.aborted&&pid!=='web'){try{plan=await callCurator(pid,model,seed,signal,SFW_RETRY);err=null;}catch(e2){err=new Error(e.message+' → 순화 재시도도 실패: '+e2.message);}}}
     if(runId!==currentRunId)return;
     if(err){const c=el('div','scene');c.appendChild(sceneHdr(model.name+' — 실패',prov));c.appendChild(el('div','err-box','❌ '+err.message));gal.appendChild(c);return;}
     const ori=oriSel==='auto'?plan.orientation:oriSel;
@@ -2110,6 +2119,7 @@ async function hubCheck(force){
   btn.disabled=false;btn.textContent='지금 점검';
   if(report.fresh.length)showToast(`🆕 신모델 ${report.fresh.length}개 감지`);
   if(report.ghost.length)showToast(`☠️ 유령 ID ${report.ghost.length}개 — 레이더 패널 확인`);
+  return report;
 }
 // ── OpenRouter 전체 카탈로그 (일 1회 캐시) — 추천순 정렬: 무료·최신·preview 앞, 비싸고 뻔한 놈 뒤 ──
 function orCatalogSave(list){try{localStorage.setItem('pb_or_catalog',JSON.stringify({t:Date.now(),d:list.map(x=>({m:x.m,n:x.name,c:x.ctx,i:+x.pin.toFixed(3),o:+x.pout.toFixed(3),v:x.vision?1:0,cr:x.created||0}))}));}catch(e){}}
@@ -2206,15 +2216,16 @@ function init(){
 }
 init();
 </script>
-<script src="assets/modes.js?v=20261219n"></script>
-<script src="assets/book-ui.js?v=20261219n"></script>
-<script src="assets/textfit.js?v=20261219n"></script>
-<script src="assets/runpod-workflows.js?v=20261219n"></script>
-<script src="assets/studio-engines.js?v=20261219n"></script>
-<script src="assets/studio-mag.js?v=20261219n"></script>
-<script src="assets/studio-ui.js?v=20261219n"></script>
-<script src="assets/studio-mat.js?v=20261219n"></script>
-<script src="assets/studio-web.js?v=20261219n"></script>
-<script src="assets/studio-link.js?v=20261219n"></script>
+<script src="assets/modes.js?v=20261220a"></script>
+<script src="assets/desk.js?v=20261220a"></script>
+<script src="assets/book-ui.js?v=20261220a"></script>
+<script src="assets/textfit.js?v=20261220a"></script>
+<script src="assets/runpod-workflows.js?v=20261220a"></script>
+<script src="assets/studio-engines.js?v=20261220a"></script>
+<script src="assets/studio-mag.js?v=20261220a"></script>
+<script src="assets/studio-ui.js?v=20261220a"></script>
+<script src="assets/studio-mat.js?v=20261220a"></script>
+<script src="assets/studio-web.js?v=20261220a"></script>
+<script src="assets/studio-link.js?v=20261220a"></script>
 </body>
 </html>
