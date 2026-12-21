@@ -188,7 +188,14 @@ body.mode-book{background:#0b0a0b}
 .gs-stephd small{flex:1 1 100%;font-size:10.5px;color:#9a9087}
 .gs-stephd .gs-upd{margin-left:auto;font-size:11px;padding:4px 10px}
 .gs-step .gs-field{margin-bottom:8px}
-.gs-step .gs-field>label{display:none}
+.gs-step .gs-inline{margin:10px 0 2px}
+.gs-step .gs-inline>label{font-size:11px}
+.gs-step>select,.gs-step>textarea{width:100%}
+.pb-modes button small{font-size:10px;opacity:.7;margin-left:4px;font-weight:400}
+.gs-persona{margin-top:10px}
+.gs-persona>summary{cursor:pointer;font-size:12.5px;color:#f0d9a8}
+.gs-persona>summary small{color:#8a8178;font-size:10px}
+.gs-persona textarea{margin-top:6px;width:100%}
 #gsEngines:not(.all) .gs-chip:not(.rec):not(.on),#gsEngines:not(.all) .gs-chip-h{display:none}
 .gs-linkbtn{background:none;border:0;color:#5eead4;font-size:11px;cursor:pointer;padding:4px 0}
 .gs-more{border:1px dashed #3a333b;border-radius:10px;margin:14px 0;padding:0 12px}

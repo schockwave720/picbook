@@ -6,6 +6,15 @@ const GM_MAT_MAX_IMG=8,GM_MAT_MAX_TXT=15000;
 
 function gmRefList(){return GS.mat.imgs.length?GS.mat.imgs:(typeof refImage!=='undefined'&&refImage?[refImage]:[]);}
 function gmAsis(){return pbMode()==='mag'&&!!document.getElementById('gsMatAsis')?.checked&&GS.mat.imgs.length>0;}
+// 형의 주문(지시 + 참조 글·그림)을 텍스트 AI 지시문 맨 위에 박는다 — 그림책·잡지책 공통
+const GM_NO_DRIFT='Do NOT add subjects the owner did not ask for. In particular: no courts, judges, trials, lawsuits, prosecutors, verdicts, sentencing, police lineups, government offices or news anchors — and no mock-institutional parody (court rulings, official notices, academic papers) — unless the owner\'s words ask for it.';
+function pbRefLaw(seed){
+  const t=typeof gsMatText==='function'?gsMatText():'',n=GS.mat?.imgs?.length||0;
+  let s=`=== THE OWNER'S ORDER — this is the job. Obey it literally and completely BEFORE any style, voice or habit of yours ===\nINSTRUCTION (verbatim): ${seed||'(none — follow the references)'}\nEvery scene must visibly show what the instruction names: its people, actions, clothes, place, time, objects and mood. If the instruction gives dialogue, use it.\n`;
+  if(t)s+=`REFERENCE TEXT (owner-uploaded — the story you must draw): follow ITS world, ITS named characters (as fictional adults 21+), places, objects and the ORDER of events. Split it into beats; scene k = beat k. Keep names and key lines; do not invent a different story.\n---\n${t}\n---\n`;
+  if(n)s+=`REFERENCE PICTURES: ${n} attached. Reproduce them: the art style and rendering, each character's look (hair, face type, body, outfit — fictional adults 21+, never identify anyone), the colour palette, the light, the background and the mood. Write those concretely into EVERY prompt_tags and prompt_natural so the painter can copy the look.\n`;
+  return s+GM_NO_DRIFT+'\n=== END OF THE OWNER\'S ORDER ===\n\n';
+}
 function gsMatN(){return gmAsis()?Math.min(GM_MAT_MAX_IMG,GS.mat.imgs.length):GS.n;}
 // 참고 그림 → NovelAI V5 정밀 참조(인물+화풍). 형이 엔진실에서 직접 넣은 참조는 건드리지 않는다
 function gmNaiRef(){

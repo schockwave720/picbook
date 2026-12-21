@@ -145,9 +145,9 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 <link rel="stylesheet" href="assets/textfit.css?v=20261220a">
 </head>
 <body>
-<nav class="pb-modes" id="pbModes"><button data-m="book" class="on">📖 그림책 보기</button><button data-m="mag">📰 잡지 보기</button></nav>
+<nav class="pb-modes" id="pbModes"><button data-m="book" class="on">📖 그림책 <small>그림과 글 따로</small></button><button data-m="mag">📰 잡지책 <small>글씨가 그림 안에</small></button></nav>
 <header class="gs-bar">
-  <a class="gs-logo" href="../gitclaudeMag/" data-tbook="📖 그림책" data-hbook="./?mode=book">📰 걸림<small>잡지</small></a>
+  <a class="gs-logo" href="../gitclaudeMag/" data-tbook="📖 그림책" data-hbook="./?mode=book">📰 잡지책</a>
   <span class="gs-sp"></span>
   <span class="gs-vault" id="gsVault"></span>
   <a class="gs-btn" href="../gitclaudeMag/" target="_blank" data-only="mag" id="gsView" title="방금 찍은 지면이 있으면 그걸로, 없으면 발행된 호로">📚 잡지로 펼쳐 보기</a>
@@ -539,7 +539,7 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 
 <div>
   <div id="gallery">
-    <div class="empty">씨앗을 심고 제조 시작을 누르면<br>큐레이터가 먼저 말을 걸고, 화가가 뒤따른다.</div>
+    <div class="empty" data-only="mag">씨앗을 심고 제조 시작을 누르면<br>큐레이터가 먼저 말을 걸고, 화가가 뒤따른다.</div>
   </div>
 </div>
 </div>
@@ -843,7 +843,7 @@ async function callCurator(provKey,modelInfo,seed,signal,retryNote){
   const heat=heatMode();seed=(heat==='soft'?softenSeed(seed).text:seed)+(retryNote?(heat==='raw'?RAW_RETRY:retryNote):'');
   const prov=PROVIDERS[provKey],key=getKey(prov.keyId);
   if(!key)throw new Error(prov.name+' API 키 없음');
-  const sys=(typeof pbMode==='function'&&pbMode()==='mag')?buildMagPrompt():buildCuratorPrompt();
+  const sys=(typeof pbMode==='function'&&pbMode()==='mag')?buildMagPrompt():((typeof pbRefLaw==='function'?pbRefLaw(seed):'')+buildCuratorPrompt());
   const REFS=(typeof gmRefList==='function'?gmRefList():(refImage?[refImage]:[]));const useImg=REFS.length&&(modelInfo.vision||prov.vision);
   const userMsg=`SEED:\n${seed||'(reference image only)'}${REFS.length&&!useImg?'\n(A reference image was attached but this model cannot see images — interpret the text only.)':''}`;
   let raw='';
@@ -2062,7 +2062,8 @@ const HUB={key:'pb_hub_known',stamp:'pb_hub_stamp',custom:'pb_hub_custom',auto:'
 function hubKST(){const d=new Date(Date.now()+9*3600e3);return d.toISOString().slice(0,10);}
 function hubKnown(){try{return JSON.parse(localStorage.getItem(HUB.key)||'{}');}catch(e){return {};}}
 function hubCustom(){try{return JSON.parse(localStorage.getItem(HUB.custom)||'[]');}catch(e){return [];}}
-async function hubListProvider(pid){ // → [{m,name,ctx,pin,pout,vision}] 또는 null(키 없음/실패)
+async function hubListProvider(pid){
+  const fetchWithTimeout=async(...a)=>{const r=await window.fetchWithTimeout(...a);if(!r.ok)throw new Error('HTTP '+r.status);return r;}; // 429·401이면 목록 실패로 친다 — 모델을 유령으로 몰지 않는다 // → [{m,name,ctx,pin,pout,vision}] 또는 null(키 없음/실패)
   const p=PROVIDERS[pid],key=getKey(p.keyId);
   try{
     if(pid==='openrouter'){
@@ -2096,7 +2097,7 @@ async function hubCheck(force){
   const report={fresh:[],ghost:[],orValue:[],orFree:[],skipped:[]};
   for(const pid of Object.keys(PROVIDERS)){
     const list=await hubListProvider(pid);
-    if(!list){report.skipped.push(pid);continue;}
+    if(!list||!list.length){report.skipped.push(pid);continue;}
     const ids=new Set(list.map(x=>x.m));
     // 유령 검진: 설정된 m 이 프로바이더 목록에 없다
     PROVIDERS[pid].models.forEach(mm=>{mm.ghost=!ids.has(mm.m);if(mm.ghost)report.ghost.push({pid,m:mm.m,name:mm.name});});
