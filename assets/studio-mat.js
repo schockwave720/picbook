@@ -7,7 +7,7 @@ const GM_MAT_MAX_IMG=8,GM_MAT_MAX_TXT=15000;
 function gmRefList(){return GS.mat.imgs.length?GS.mat.imgs:(typeof refImage!=='undefined'&&refImage?[refImage]:[]);}
 function gmAsis(){return pbMode()==='mag'&&!!document.getElementById('gsMatAsis')?.checked&&GS.mat.imgs.length>0;}
 // 형의 주문(지시 + 참조 글·그림)을 텍스트 AI 지시문 맨 위에 박는다 — 그림책·잡지책 공통
-const GM_NO_DRIFT='Do NOT add subjects the owner did not ask for. In particular: no courts, judges, trials, lawsuits, prosecutors, verdicts, sentencing, police lineups, government offices or news anchors — and no mock-institutional parody (court rulings, official notices, academic papers) — unless the owner\'s words ask for it.';
+const GM_NO_DRIFT='STAY ON TOPIC: every word and every picture comes from the owner\'s instruction and uploaded material only. Add no unrelated subjects, settings, institutions, puns or meta-jokes of your own. NEVER copy, quote or paraphrase any wording of these instructions (slogans, rule names, examples) into your output — write fresh lines about THIS topic and THESE pictures.';
 function pbRefLaw(seed){
   const t=typeof gsMatText==='function'?gsMatText():'',n=GS.mat?.imgs?.length||0;
   let s=`=== THE OWNER'S ORDER — this is the job. Obey it literally and completely BEFORE any style, voice or habit of yours ===\nINSTRUCTION (verbatim): ${seed||'(none — follow the references)'}\nEvery scene must visibly show what the instruction names: its people, actions, clothes, place, time, objects and mood. If the instruction gives dialogue, use it.\n`;

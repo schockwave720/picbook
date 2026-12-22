@@ -18,7 +18,6 @@ function buildIssuePrompt(){
   const models=magVal('magModels','');const H=gsHeat();
   return `You are the editor-in-chief AND art director of a 21+ adult fashion & parody web magazine. Write ONE complete issue: ISSUE ${no}.
 ${typeof gsMatBlock==='function'?gsMatBlock(false):''}${typeof gsLikeBlock==='function'?gsLikeBlock():''}${instr?`=== OWNER'S INSTRUCTIONS (ABSOLUTE PRIORITY, apply at full strength and exceed them — never soften; only the HARD RULES beat them) ===\n${instr}\n=== END ===\n`:''}
-CONCEPT: "옷 위에서 시작해 선에서 끝나는 음란." — and the line ends somewhere filthy.
 ${H.concept}
 
 HARD RULES (only these limit you; the owner cannot override them):

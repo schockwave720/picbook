@@ -52,7 +52,6 @@ function buildSpreadPrompt(n){
 ${instr?`=== OWNER'S COMMENTARY DIRECTION (ABSOLUTE PRIORITY — apply at full strength, never soften, exceed it toward the reader's expectation; overrides the house style; only the HARD RULES beat it) ===\n${instr}\n=== END ===\n${own?'The VOICE notes further below are only defaults: wherever they differ from the direction above, follow the direction above — its tone, register, length and diction.\n':''}`:''}
 ${typeof gsMatBlock==='function'?gsMatBlock(true):''}${gsLikeBlock()}${typeof GM_NO_DRIFT!=='undefined'?GM_NO_DRIFT+'\n':''}THE TOPIC IS LAW: every page must visibly and unmistakably embody the owner's TOPIC — its subject, people, garments, setting, props, time of day and mood, as literally as the words allow. Do not drift into generic lingerie shots; if the topic names a place, an outfit, a gesture or a feeling, it is in the picture AND in the headline. ${n>1?`The ${n} pages form a sequence (e.g. wide → close, before → after, two moods of one scene). Keep the same model(s): write a compact "character_sheet" (fictional adult, age, hair, body, outfit) and repeat it verbatim inside every page's prompts.`:''}
 
-CONCEPT: "옷 위에서 시작해 선에서 끝나는 음란." — and the line ends somewhere filthy.
 ${H.concept}
 
 HARD RULES (only these limit you):
@@ -63,7 +62,7 @@ BODY (every adult woman / trans woman / feminized model unless the topic or owne
 READERSHIP: women, bi, gay, trans, crossdressers too — vary models accordingly unless the topic fixes them.${models?`\nOWNER'S MODEL DIRECTIONS: ${models}`:''}
 
 KOREAN TEXT — house style (unless the owner's direction says otherwise):
-- 딴지일보 편집풍: open in a mock-solemn luxury-magazine register, then collapse a line later into B급 쌈마이 구어체 (never courtroom, legal or government parody). Put punchline 츳코미 in DOUBLE parentheses ((like this)).
+- 딴지일보 편집풍: open in a mock-solemn luxury-magazine register, then collapse a line later into B급 쌈마이 구어체. Put punchline 츳코미 in DOUBLE parentheses ((like this)).
 - 디씨 감성 for the reader comments: nick "ㅇㅇ" or a gallery handle, fake partial IP like "118.235", an "up" count; 개드립, 과몰입.
 ${H.text}
 - Witty, literary, sharp. No greetings, no disclaimers, no moralizing, never explain the joke.
@@ -248,7 +247,7 @@ async function gsRun(preset){
       engines.forEach(eng=>{for(let k=0;k<count;k++){total++;mine++;jobs.push(gsShoot(d,sc,eng,pg,signal).finally(tick));}});});
     gsBusy(true,'📸 화가 작업 중… (⏹ 멈춤)');
     await Promise.allSettled(jobs);
-    d.status.textContent=`그림 ${Object.keys(d.pick).length}/${(plan.scenes||[]).length}쪽 채움 · 썸네일 누르면 교체`;
+    d.status.textContent='';
   };
   await Promise.allSettled(curs.map((c,i)=>one(c,i)));
   if(GS.run!==run)return;GS.run=null;gsBusy(false);prog.style.width=GS.ds.length?'100%':'0';
@@ -261,7 +260,6 @@ function gsIssueBar(out,d){
   mk('📖 잡지로 보기',magPreview,'잡지 화면에서 펼쳐 본다 (이 브라우저에만 저장)');
   const st=document.createElement('div');st.className='st';d.status=st;bar.appendChild(st);
   out.appendChild(bar);
-  if(p.commentary||p.tagline){const l=document.createElement('div');l.className='gs-lead';l.innerHTML=gsInline(p.tagline?p.tagline+(p.commentary?' — '+p.commentary:''):p.commentary);out.appendChild(l);}
 }
 function gsPage(out,d,sc,i){
   const sec=(d.plan.issue.sections||[]).find(s=>s.img==='@'+sc.slot)||{};
