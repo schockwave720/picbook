@@ -14,44 +14,101 @@ function deskMarkRec(){
 function deskInit(){
   const desk=document.querySelector('.gs-desk');if(!desk||desk.dataset.deskd)return;desk.dataset.deskd='1';
   const go=dk$('gsGo');
-  const s1=deskStep('s1','①','텍스트 AI','그림을 이해하고, 그림 AI에게 줄 프롬프트와 대사·글을 쓴다');
-  const s2=deskStep('s2','②','그림 AI','텍스트 AI가 쓴 프롬프트로 그림을 그린다');
-  const s3=deskStep('s3','③','무엇을 그릴까','적은 지시를 그대로, 최대한 반영한다 · 참조 그림·글을 올리면 그걸 따라간다');
+  const s1=deskStep('s1','①','텍스트 AI','그림을 이해하고, 그림 AI에게 줄 프롬프트와 대사·글을 쓴다 · 실제로 응답하는 모델만 뜬다');
+  const s2=deskStep('s2','②','그림 AI','텍스트 AI가 쓴 프롬프트로 그림을 그린다 · 링크나 모델명만 붙여도 된다');
+  const s3=deskStep('s3','③','무엇을 그릴까','적은 지시와 어조 그대로 · 참조 그림·글을 올리면 그걸 따라간다');
   desk.insertBefore(s3,desk.firstChild);desk.insertBefore(s2,s3);desk.insertBefore(s1,s2);
-  const up=document.createElement('button');up.type='button';up.className='gs-btn gs-upd';up.textContent='🔄 최신 모델로';up.title='OpenRouter·각 회사 목록을 읽어 최신·싸고 쓸 만한·무료 모델을 위로, 사라진 모델과 낡고 비싼 모델은 숨긴다';up.onclick=()=>deskRefresh(up);
+  const up=document.createElement('button');up.type='button';up.className='gs-btn gs-upd';up.textContent='📡 연결 확인';up.title='OpenRouter·Cerebras 목록을 새로 읽고, 모델마다 한 마디씩 말을 걸어 대답하는 놈만 남긴다 (모델당 1토큰)';up.onclick=()=>deskRefresh(up);
   s1.querySelector('.gs-stephd').appendChild(up);
   s1.appendChild(dk$('gsCurator'));
+  {const st=document.createElement('div');st.id='deskCurSt';st.className='gs-mini';s1.appendChild(st);}
   const ch=dk$('gsEngines');s2.appendChild(ch);
   const t=document.createElement('button');t.type='button';t.id='deskAllEng';t.className='gs-linkbtn';t.onclick=()=>{ch.classList.toggle('all');deskMarkRec();};s2.appendChild(t);
+  // 🔗 링크·이름 한 줄로 그림 AI 들이기
+  {const w=document.createElement('div');w.className='gs-engin';
+   w.innerHTML='<input id="deskEngIn" class="gs-in" placeholder="🔗 그림 모델 링크나 이름 — 대충 붙여도 된다 (Civitai·fal·Replicate·HF·OpenRouter·NAI…)"><button type="button" class="gs-btn" id="deskEngGo">붙이기</button><div id="deskEngSt" class="gs-mini"></div>';
+   s2.appendChild(w);const i=w.querySelector('input'),b=w.querySelector('button');
+   const go2=async()=>{const st=dk$('deskEngSt');b.disabled=true;try{st.textContent='🔎 찾는 중…';st.textContent='✅ '+await deskAddEng(i.value);i.value='';}catch(e){st.textContent='❌ '+e.message;}b.disabled=false;};
+   b.onclick=go2;i.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();go2();}});}
   s3.appendChild(dk$('seed2'));s3.appendChild(dk$('gsMat'));
-  // 장면 수 / 쪽 수: ③ 맨 아래에 작게
   [deskField('bkPages'),deskField('gsMode')].forEach(f=>{if(f){f.classList.add('gs-inline');s3.appendChild(f);}});
-  // ✍️ 내 페르소나·문체 (선택) — 한 번 적어 두면 계속
-  {const d=document.createElement('details');d.className='gs-persona';const n=dk$('cInstr2');
-   d.innerHTML='<summary>✍️ 내 페르소나·문체 <small>— 선택. 한 번 적어 두면 계속 쓴다. 비우면 기본: 독특·찰지고·약간 음란·패러디·시적</small></summary>';
-   if(n){n.placeholder='예) 위스키 바 옆자리 평론가처럼 반말로, 욕 한 번, 마지막 줄은 질문으로';d.appendChild(n);if(n.value.trim())d.open=true;}
-   s3.appendChild(d);}
-  // 나머지는 전부 ⚙️ 세부 설정 안으로
-  const det=document.createElement('details');det.className='gs-more';det.innerHTML='<summary>⚙️ 세부 설정 <small>판형 · 수위 · 화풍 · 만화 · 장수 · 두 번째 텍스트 AI · RunPod · Civitai · API 키</small></summary>';
+  // ✍️ 어조 — 형이 적은 그대로. 예시·프리셋 없음
+  {const f=document.createElement('div');f.className='gs-field gs-persona';const n=dk$('cInstr2');
+   f.innerHTML='<label>✍️ 어조·페르소나 <small>— 논평은 이 말투 그대로. 한 번 적으면 계속 쓴다. 비우면 기본 문체</small></label>';
+   if(n){n.placeholder='논평을 어떤 어조로 쓸지 적어라';n.rows=3;f.appendChild(n);}s3.appendChild(f);}
+  // 🎨 화풍 — 입력란 하나 + 내가 이름 붙여 저장한 화풍
+  {const f=document.createElement('div');f.className='gs-field gs-stylef';const n=dk$('styleText2');
+   f.innerHTML='<label>🎨 화풍 <small>— 적으면 그게 이긴다. 비우면 AI가 고른다</small></label>';
+   if(n){n.placeholder='화풍을 적어라 (NAI 작가 태그도 된다)';n.rows=2;f.appendChild(n);}
+   const pr=document.createElement('div');pr.id='deskStyles';pr.className='gs-presets';f.appendChild(pr);s3.appendChild(f);
+   const old=deskField('styleText2');if(old&&old!==f&&!old.querySelector('textarea,input'))old.remove();
+   deskStyles();}
+  // ⚙️ 세부 설정 — 꼭 필요한 것만
+  const det=document.createElement('details');det.className='gs-more';det.innerHTML='<summary>⚙️ 세부 설정 <small>수위 · 만화 · 다른 회사 AI · API 키</small></summary>';
   const box=document.createElement('div');box.className='gs-morebox';det.appendChild(box);
   const row=(label,...els)=>{const f=document.createElement('div');f.className='gs-field';f.innerHTML=`<label>${label}</label>`;els.filter(Boolean).forEach(e=>f.appendChild(e));box.appendChild(f);return f;};
-  ['gsOri','bkHeat','gsHeat','gsBody','styleText2','gsComic'].forEach(id=>{const f=deskField(id);if(f)box.appendChild(f);});
-  const cntRow=dk$('gsCount')?.closest('.gs-row');row('그림 AI마다 몇 장',cntRow);
-  row('두 번째 텍스트 AI <small>— 고르면 둘이 따로 판을 짠다</small>',dk$('gsCurator2'));
-  const fe=deskField('gsEngines')||document.querySelector('.gs-rp')?.closest('.gs-field');
-  row('그림 AI 추가 설정 <small>— RunPod 세부 · Civitai 링크로 모델·LoRA 들이기</small>',document.querySelector('.gs-rp'),document.querySelector('.gs-civ'));
-  const mo=document.querySelector('.gs-matopt');if(mo)row('참조 그림 쓰는 법',mo);
-  {const c=document.createElement('label');c.className='gs-chk';c.innerHTML='<input type="checkbox" id="deskShowPrompts"> 그림책 결과에 영문 프롬프트·도구도 보이기';
+  ['bkHeat','gsHeat','gsComic'].forEach(id=>{const f=deskField(id);if(f)box.appendChild(f);});
+  {const mo=document.querySelector('.gs-matopt');if(mo)row('참조 그림 쓰는 법',mo);}
+  {const c=document.createElement('label');c.className='gs-chk';c.innerHTML='<input type="checkbox" id="deskAllProv"> OpenRouter·Cerebras 말고 다른 회사 텍스트 AI도 목록에 보이기 <small>(API 비용 주의)</small>';
+    const cb=c.querySelector('input');cb.checked=localStorage.getItem('pb_cur_allprov')==='1';
+    cb.onchange=()=>{localStorage.setItem('pb_cur_allprov',cb.checked?'1':'0');if(typeof gsCurators==='function')gsCurators();};row('텍스트 AI 목록',c);}
+  {const c=document.createElement('label');c.className='gs-chk';c.innerHTML='<input type="checkbox" id="deskShowPrompts"> 결과에 영문 프롬프트·도구도 보이기';
     const cb=c.querySelector('input');cb.checked=localStorage.getItem('pb_show_prompts')==='1';document.body.classList.toggle('bk-prompts',cb.checked);
     cb.onchange=()=>{localStorage.setItem('pb_show_prompts',cb.checked?'1':'0');document.body.classList.toggle('bk-prompts',cb.checked);};row('보기',c);}
   {const b=document.createElement('button');b.type='button';b.className='gs-btn';b.textContent='🔑 API 키 · 엔진실 열기';b.onclick=()=>dk$('gsEngine')?.click();box.appendChild(b);}
-  // 빈 껍데기 필드·옛 말투 칸 정리
+  // 화면에서 뺀 것 — 판형(AI가 그림마다 고른다), 체형, 장수, 두 번째 텍스트 AI, RunPod·Civitai 세부, 참조 그림 싣기
+  const stash=document.createElement('div');stash.id='deskStash';stash.hidden=true;document.body.appendChild(stash);
+  [deskField('gsOri'),deskField('gsBody'),dk$('gsCount')?.closest('.gs-row'),deskField('gsCurator2')||dk$('gsCurator2'),document.querySelector('.gs-rp'),document.querySelector('.gs-civ')].forEach(e=>{if(e&&!s1.contains(e))stash.appendChild(e);});
+  dk$('gsOri')?.querySelector('[data-ori="auto"]')?.click();
+  if(dk$('gsCount'))dk$('gsCount').value='1';
+  const c2=dk$('gsCurator2');if(c2){c2.value='';try{localStorage.setItem('gm_st_curator2','""');}catch(e){}}
+  const ss=dk$('styleSel');if(ss&&ss.querySelector('option[value="auto"]'))ss.value='auto';
   ['bkTone','bkLen'].forEach(id=>{const f=deskField(id);if(f)f.remove();});
   desk.querySelectorAll(':scope > .gs-field').forEach(f=>{if(!f.querySelector('input,select,textarea,button,.gs-chips'))f.remove();});
   const like=dk$('gsLikeCnt');desk.insertBefore(det,(like||go).nextSibling);
+  // 책상 접기 — 그림을 화면 가득
+  {const b=document.createElement('button');b.type='button';b.id='deskFold';b.className='gs-fold';b.title='책상 접기/펴기';b.textContent='◀';
+   b.onclick=()=>{const on=document.body.classList.toggle('desk-folded');b.textContent=on?'▶':'◀';};document.body.appendChild(b);}
   if(typeof gsEngines==='function'&&!gsEngines._dk){const g=gsEngines;window.gsEngines=gsEngines=function(){g.apply(this,arguments);deskMarkRec();};gsEngines._dk=1;}
   deskMarkRec();
   deskDefaults();
+  if(typeof gsCurators==='function')gsCurators();
+  deskCurStatus();
+  setTimeout(()=>deskAutoPing(),2500);
+}
+// 🎨 내 화풍 저장함 — 이름과 내용 모두 형이 적는다
+function deskStyleList(){try{return JSON.parse(localStorage.getItem('pb_my_styles')||'[]');}catch(e){return [];}}
+function deskStyles(){
+  const w=dk$('deskStyles');if(!w)return;w.replaceChildren();const ta=dk$('styleText2');
+  deskStyleList().forEach((x,i)=>{const c=document.createElement('span');c.className='gs-chip gs-pchip';c.textContent=x.n;c.title=x.t;
+    c.onclick=()=>{ta.value=x.t;ta.dispatchEvent(new Event('input',{bubbles:true}));showToast('🎨 '+x.n);};
+    const d=document.createElement('b');d.textContent='✕';d.title='두 번 누르면 지운다';
+    d.onclick=e=>{e.stopPropagation();if(!d.dataset.arm){d.dataset.arm='1';d.textContent='지울까?';setTimeout(()=>{d.dataset.arm='';d.textContent='✕';},2500);return;}
+      const a=deskStyleList();a.splice(i,1);localStorage.setItem('pb_my_styles',JSON.stringify(a));deskStyles();};
+    c.appendChild(d);w.appendChild(c);});
+  const nm=document.createElement('input');nm.className='gs-in gs-pname';nm.placeholder='화풍 이름';
+  const sv=document.createElement('button');sv.type='button';sv.className='gs-btn';sv.textContent='💾 지금 화풍 저장';
+  sv.onclick=()=>{const t=ta.value.trim(),n=nm.value.trim();if(!t){showToast('화풍 칸이 비었다');return;}if(!n){nm.focus();showToast('이름부터 적어라');return;}
+    const a=deskStyleList().filter(x=>x.n!==n);a.push({n,t});localStorage.setItem('pb_my_styles',JSON.stringify(a));deskStyles();showToast('💾 '+n+' 저장');};
+  const row=document.createElement('div');row.className='gs-psave';row.append(nm,sv);w.appendChild(row);
+}
+// 🔗 링크나 이름 → 그림 AI
+function deskNorm(s){return String(s||'').toLowerCase().replace(/[^a-z0-9가-힣.]+/g,'');}
+async function deskAddEng(raw){
+  const v=String(raw||'').trim();if(!v)throw new Error('링크나 모델 이름을 붙여라');
+  const on=id=>{const want=new Set(GSLS.get('engines',['nai']));want.add(id);GSLS.set('engines',[...want]);const cb=document.querySelector(`#engineRoom input[name="imgEng"][value="${id}"]`);if(cb){cb.checked=true;cb.closest('.opt')?.classList.add('sel');}if(typeof gsEngines==='function')gsEngines();if(typeof gsSaveEng==='function')gsSaveEng();};
+  // 1) 이미 있는 그림 AI 이름이면 그걸 켠다
+  if(!/^https?:|\//.test(v)){const q=deskNorm(v);let best=null;
+    document.querySelectorAll('#engineRoom input[name="imgEng"]').forEach(inp=>{const lab=deskNorm(inp.parentElement.textContent)+deskNorm(inp.value);if(q.length>=3&&lab.includes(q)&&(!best||lab.length<best.l))best={id:inp.value,l:lab.length,t:inp.parentElement.textContent.trim()};});
+    if(best){on(best.id);return best.t.replace(/✕$/,'').slice(0,60)+' 켰다';}}
+  // 2) Civitai 링크·AIR
+  if(/civitai\.com|urn:air:/i.test(v)&&typeof gmAddCivLink==='function'){if(typeof vaultEnsure==='function')await vaultEnsure('Civitai 키를 꺼내려면 금고를 열어라');const x=await gmAddCivLink(v,0.8);on(x.id);return x.label+' 붙여서 켰다'+(x.trigger?' · 트리거 '+x.trigger:'');}
+  // 3) 나머지 — 회사·모델을 알아내서 화가로
+  if(typeof modelParse!=='function')throw new Error('모델 해석기가 없다');
+  const p=modelParse(v);if(!p||!p.model)throw new Error(p?.need||'어느 회사 모델인지 모르겠다 — 링크째 붙여라');
+  p.role='img';const id='x_'+xHash(p.kind+'|'+(p.base||'')+'|'+p.model);
+  if(xEngs().some(x=>x.id===id)){on(id);return p.label+' — 이미 있어서 켰다';}
+  const msg=xAdopt(p,'');on(id);return msg.replace(/^🖌️ 화가로 장착: /,'')+' — 켰다';
 }
 // 기본값 (한 번만): 큐레이터 = OpenRouter 싼 모델, 그림 = NovelAI, 그림책 = 2장면 · 짧은 이야기
 function deskDefaults(){
@@ -65,6 +122,37 @@ function deskDefaults(){
 }
 // 🔄 최신 모델로
 function deskHidden(){try{return new Set(JSON.parse(localStorage.getItem('pb_cur_hidden')||'[]'));}catch(e){return new Set();}}
+// 📡 실제로 말이 오가는 텍스트 AI만 — OpenRouter·Cerebras(기본) 모델마다 1토큰짜리 인사
+const DESK_PROV=['openrouter','cerebras'];
+function deskAlive(){try{return JSON.parse(localStorage.getItem('pb_cur_alive')||'null')||{ts:0,bad:[],ok:[]};}catch(e){return {ts:0,bad:[],ok:[]};}}
+function deskBad(){return new Set(deskAlive().bad||[]);}
+function deskCurStatus(){const st=dk$('deskCurSt');if(!st)return;const a=deskAlive();
+  st.textContent=a.ts?`📶 ${new Date(a.ts).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} 확인 · 응답 ${a.ok.length} · 먹통 숨김 ${a.bad.length}`:'📶 아직 연결 확인 전 — 📡를 눌러라';}
+function deskPing(quiet){if(deskPing._run)return deskPing._run;deskPing._run=deskPing0(quiet).finally(()=>{deskPing._run=null;});return deskPing._run;}
+async function deskPing0(quiet){
+  const allProv=localStorage.getItem('pb_cur_allprov')==='1';const jobs=[];
+  for(const pid of Object.keys(PROVIDERS)){const P=PROVIDERS[pid];if(!(allProv||DESK_PROV.includes(pid)))continue;if(P.apiType!=='openai'||!P.baseUrl)continue;
+    const key=getKey(P.keyId||pid);if(!key)continue;P.models.forEach(mm=>jobs.push({pid,m:mm.m,key,url:P.baseUrl}));}
+  if(!jobs.length){if(!quiet)showToast('🔑 OpenRouter·Cerebras 키가 없거나 금고가 잠겼다');return null;}
+  const res=[];let i=0;
+  const one=async j=>{try{const r=await fetchWithTimeout(j.url+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+j.key},body:JSON.stringify({model:j.m,messages:[{role:'user',content:'hi'}],max_tokens:1})},25000,undefined,0);
+      res.push({...j,st:r.status});}catch(e){res.push({...j,st:0});}};
+  await Promise.all(Array.from({length:5},async()=>{while(i<jobs.length){await one(jobs[i++]);}}));
+  const auth=r=>[401,402,403].includes(r.st);
+  // 한 회사가 전부 키·잔액 문제면 모델 탓이 아니다 — 숨기지 않고 알려만 준다
+  const keyBad=new Set();Object.keys(PROVIDERS).forEach(pid=>{const rs=res.filter(r=>r.pid===pid);if(rs.length&&rs.every(auth))keyBad.add(pid);});
+  const ok=res.filter(r=>r.st>=200&&r.st<300).map(r=>r.pid+'|'+r.m);
+  const bad=res.filter(r=>!(r.st>=200&&r.st<300)&&!keyBad.has(r.pid)).map(r=>r.pid+'|'+r.m);
+  localStorage.setItem('pb_cur_alive',JSON.stringify({ts:Date.now(),ok,bad}));
+  if(typeof gsCurators==='function')gsCurators();deskCurStatus();
+  if(!quiet||keyBad.size)showToast(`📡 응답 ${ok.length} · 먹통 숨김 ${bad.length}`+(keyBad.size?` · ⚠️ ${[...keyBad].map(p=>PROVIDERS[p].name).join(', ')} 키·잔액 문제`:''));
+  return {ok,bad,keyBad:[...keyBad]};
+}
+async function deskAutoPing(){ // 하루 한 번 저절로
+  if(Date.now()-deskAlive().ts<20*3600e3)return;
+  if(typeof vaultExists==='function'&&vaultExists()&&typeof vaultOpen==='function'&&!vaultOpen())return;
+  try{await deskPing(true);}catch(e){}
+}
 async function deskRefresh(btn){
   btn.disabled=true;const t0=btn.textContent;btn.textContent='⏳ 목록 읽는 중…';
   try{
@@ -83,8 +171,8 @@ async function deskRefresh(btn){
     PROVIDERS.openrouter.models.forEach(mm=>{const x=byM.get(mm.m);if(x&&x.i>5&&x.cr&&(now-x.cr)/86400>365)hide.add('openrouter|'+mm.m);});
     localStorage.setItem('pb_cur_hidden',JSON.stringify([...hide]));
     if(typeof renderModels==='function')renderModels();if(typeof gsCurators==='function')gsCurators();
-    showToast(`🔄 추천 ${rec.length}개 위로 · 숨김 ${hide.size}개`+(rep.skipped?.length?` · 키 없어 못 읽은 곳 ${rep.skipped.length}`:''));
-  }catch(e){showToast('❌ 최신화 실패: '+e.message);}
+    btn.textContent='📡 말 거는 중…';await deskPing(false);
+  }catch(e){showToast('❌ 연결 확인 실패: '+e.message);}
   btn.disabled=false;btn.textContent=t0;
 }
 document.readyState==='loading'?document.addEventListener('DOMContentLoaded',()=>setTimeout(deskInit,40)):setTimeout(deskInit,40);

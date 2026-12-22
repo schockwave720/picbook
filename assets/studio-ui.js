@@ -27,12 +27,7 @@ ${bare?'LEVEL 노골: lingerie falling off, topless, bare breasts and nipples, n
     text:`- VOICE — 비속하고 노골적이고 기발하고 시적이고 쫀득하게. 점잖으면 실패다. Mix gutter slang with a poet's metaphor in the same breath; every paragraph needs one image the reader can't unsee and one line that makes them snort.
 - EXPLICIT IS THE PRODUCT (TEXT ONLY — never in the image): write like an 아카라이브 성인 채널 / 야설 갤러리 고인물. Name body parts and sex plainly and often — 젖, 젖꼭지, 보지, 자지, 클리, 엉덩이, 허벅지 안쪽, 사타구니, 박다, 싸다, 빨다, 꼴린다, 발정, 질척, 흥건 — and say exactly what the reader wants to do. 비속어 환영 (씨발, 존나, 개꼴림…). Dirty puns, 음담패설 parody, 야한 비유. The filthier and more precise, the more copies we sell — but SHORT: one hard line beats three soft ones. Cut on the most frustrating word.
 - 쫀득함 = rhythm: short punch sentences, then one long sticky sentence that coils around a body part, then a ((츳코미)) that breaks it. Concrete sensory detail beats abstraction every time.
-- BANNED words/moves: "아름다움", "예술적", "건강한 관능", "우아한", "매혹적인 자태", generic praise, moralizing, safety hedges, explaining the joke.
-- TONE SAMPLES (imitate the voltage, do NOT copy):
-  · 본지 패션부는 엄숙히 측정했다. 이 허벅지 사이 간격, 정확히 0.0mm. 지나가던 바람도 무릎 꿇고 기어서 통과했다.
-  · 레이스는 가리라고 만든 게 아니다. 보여 주기 직전에 멈추라고 만든 고문 도구다. 그리고 우리는 그 고문을 사랑한다.
-  · 젖은 블라우스가 등에 쩍 들러붙는 소리. 찰싹. 그건 천이 아니라 독자의 이성이 바닥에 떨어지는 소리다.
-  · 골반이 이 정도면 지도에 등고선으로 그려야 한다. 편집장은 그 능선을 혀로 등반하겠다고 썼다가 교정부에 맞았다. ((교정부도 동의함))`,
+- BANNED words/moves: "아름다움", "예술적", "건강한 관능", "우아한", "매혹적인 자태", generic praise, moralizing, safety hedges, explaining the joke.`,
     neg:(bare?'':'nude, nipples, ')+'pussy, penis, sex, cum, loli, shota, child, school uniform, text, watermark, logo, signature, bad anatomy, bad hands, extra fingers',
     body:GS_BODY[GS.body||'glam'],
     tags:bare?'seductive, sensual, nsfw, topless or partially nude when fitting':'seductive, sexy, cleavage, ass focus, thighs, see-through, wet clothes, strap slip, bedroom eyes'
@@ -49,12 +44,12 @@ function gsNaiBlock(){
 }
 function buildMagPrompt(){return GS.mode==='issue'?buildIssuePrompt():buildSpreadPrompt(typeof gsMatN==='function'?gsMatN():GS.n);}
 function buildSpreadPrompt(n){
-  const instr=gs$('cInstr2').value.trim()||GS_DEFAULT_VOICE;const styleText=gs$('styleText2').value.trim();
+  const own=gs$('cInstr2').value.trim();const instr=own||GS_DEFAULT_VOICE;const styleText=gs$('styleText2').value.trim();
   const models='';
   const forced=GS.ori!=='auto'?GS.ori:'';
   const slots=Array.from({length:n},(_,i)=>'page_'+(i+1));const H=gsHeat();
   return `You are the editor-in-chief AND art director of GEOLLIM MAGAZINE (걸림 잡지), a 21+ adult fashion & parody web magazine. Make ${n} magazine page${n>1?'s':''} — each one a full-bleed picture with its own Korean commentary — from the owner's TOPIC.
-${instr?`=== OWNER'S COMMENTARY DIRECTION (ABSOLUTE PRIORITY — apply at full strength, never soften, exceed it toward the reader's expectation; overrides the house style; only the HARD RULES beat it) ===\n${instr}\n=== END ===\n`:''}
+${instr?`=== OWNER'S COMMENTARY DIRECTION (ABSOLUTE PRIORITY — apply at full strength, never soften, exceed it toward the reader's expectation; overrides the house style; only the HARD RULES beat it) ===\n${instr}\n=== END ===\n${own?'The VOICE notes further below are only defaults: wherever they differ from the direction above, follow the direction above — its tone, register, length and diction.\n':''}`:''}
 ${typeof gsMatBlock==='function'?gsMatBlock(true):''}${gsLikeBlock()}${typeof GM_NO_DRIFT!=='undefined'?GM_NO_DRIFT+'\n':''}THE TOPIC IS LAW: every page must visibly and unmistakably embody the owner's TOPIC — its subject, people, garments, setting, props, time of day and mood, as literally as the words allow. Do not drift into generic lingerie shots; if the topic names a place, an outfit, a gesture or a feeling, it is in the picture AND in the headline. ${n>1?`The ${n} pages form a sequence (e.g. wide → close, before → after, two moods of one scene). Keep the same model(s): write a compact "character_sheet" (fictional adult, age, hair, body, outfit) and repeat it verbatim inside every page's prompts.`:''}
 
 CONCEPT: "옷 위에서 시작해 선에서 끝나는 음란." — and the line ends somewhere filthy.
@@ -147,7 +142,8 @@ function gsSaveEng(){const on=[...document.querySelectorAll('#engineRoom input[n
 function gsCurators(){
   const sel=gs$('gsCurator');sel.replaceChildren();
   const hid=typeof deskHidden==='function'?deskHidden():new Set();let rec=[];try{rec=JSON.parse(localStorage.getItem('pb_cur_rec')||'[]');}catch(e){}
-  const labs=[...document.querySelectorAll('#engineRoom .model-cb')].filter(l=>{const mm=PROVIDERS[l.dataset.pid]?.models.find(x=>x.id===l.dataset.mid);return !(mm&&(hid.has(l.dataset.pid+'|'+mm.m)||mm.ghost));});
+  const allProv=localStorage.getItem('pb_cur_allprov')==='1';const bad=typeof deskBad==='function'?deskBad():new Set();const PV=typeof DESK_PROV!=='undefined'?DESK_PROV:null;
+  const labs=[...document.querySelectorAll('#engineRoom .model-cb')].filter(l=>{const pid=l.dataset.pid;if(PV&&!allProv&&!PV.includes(pid))return false;const mm=PROVIDERS[pid]?.models.find(x=>x.id===l.dataset.mid);return !(mm&&(hid.has(pid+'|'+mm.m)||bad.has(pid+'|'+mm.m)||mm.ghost));});
   const opt=l=>{const p=PROVIDERS[l.dataset.pid];return new Option(`${p?.name||l.dataset.pid} · ${(l.childNodes[1]?.textContent||l.dataset.mid).trim()}`,l.dataset.pid+'|'+l.dataset.mid);};
   const isRec=l=>{const v=l.dataset.pid+'|'+l.dataset.mid;if(typeof DESK_DEF_CUR!=='undefined'&&v===DESK_DEF_CUR)return true;const mm=PROVIDERS[l.dataset.pid]?.models.find(x=>x.id===l.dataset.mid);return l.dataset.pid==='openrouter'&&mm&&rec.includes(mm.m);};
   const g1=document.createElement('optgroup');g1.label='⭐ 추천 — 싸고 쓸 만함 · 무료 · 최신';labs.filter(isRec).forEach(l=>g1.appendChild(opt(l)));
