@@ -16,7 +16,7 @@ function buildIssuePrompt(){
   if(typeof DOSSIER!=='undefined'&&DOSSIER)instr=(instr?instr+'\n\n':'')+`=== EDITOR-IN-CHIEF VOICE DOSSIER ("${DOSSIER.name}") ===\n${DOSSIER.text}\n=== END ===\nThe editor's letter, the column and the interview questions are written in THIS character's voice.`;
   const manus=magVal('magManus','');
   const models=magVal('magModels','');const H=gsHeat();
-  return `You are the editor-in-chief AND art director of GEOLLIM MAGAZINE (걸림 잡지), a 21+ adult fashion & parody web magazine. Write ONE complete issue: ISSUE ${no}.
+  return `You are the editor-in-chief AND art director of a 21+ adult fashion & parody web magazine. Write ONE complete issue: ISSUE ${no}.
 ${typeof gsMatBlock==='function'?gsMatBlock(false):''}${typeof gsLikeBlock==='function'?gsLikeBlock():''}${instr?`=== OWNER'S INSTRUCTIONS (ABSOLUTE PRIORITY, apply at full strength and exceed them — never soften; only the HARD RULES beat them) ===\n${instr}\n=== END ===\n`:''}
 CONCEPT: "옷 위에서 시작해 선에서 끝나는 음란." — and the line ends somewhere filthy.
 ${H.concept}
@@ -47,16 +47,16 @@ ISSUE STRUCTURE — the "issue" object (reader schema, keep keys exactly):
 ${slots.filter(s=>/^pictorial_/.test(s)).map(s=>`  {"type":"photo","kicker":"PICTORIAL","img":"@${s}","headline":"짧은 헤드라인","quote":"“모델의 한마디”","comment":"찰진 한두 문장"},`).join('\n')}
   {"type":"column","kicker":"EDITOR'S LECTURE","title":"편집장 직강 — ...","byline":"글 · 가명","body":"markdown 400-600 chars: 딴지식 쌈마이 패션·꼴림 철학 사설, ## 소제목 3개","comments":[3 × {"nick":"ㅇㅇ","ip":"118.235","text":"...","up":n}]},
   {"type":"story","kicker":"SERIAL · EP.01","title":"연재 제목 — 제N화 「...」","byline":"글 · 새벽 두 시의 사서","body":"markdown 400-600 chars, sensual but clothed, ends on a hook","next":"다음 화 예고"},
-  {"type":"critique","kicker":"CRITIQUE","title":"걸림 비평 — ...","lead":"...","items":[2-3 × {"work":"작품 (감독, 연도)","kind":"영화|MV|음악","score":"♥♥♥♥","axes":["구도: ...","조명: ...","사운드: ..."],"body":"..."}],"rookie":{"name":"신인 발굴 — ...(가상)","body":"..."}},
-  {"type":"parody","kicker":"PARODY AWARDS","title":"제N회 걸림 패러디 경시대회 시상식","lead":"...","threshold":30,"categories":[
+  {"type":"critique","kicker":"CRITIQUE","title":"비평 — ...","lead":"...","items":[2-3 × {"work":"작품 (감독, 연도)","kind":"영화|MV|음악","score":"♥♥♥♥","axes":["구도: ...","조명: ...","사운드: ..."],"body":"..."}],"rookie":{"name":"신인 발굴 — ...(가상)","body":"..."}},
+  {"type":"parody","kicker":"PARODY AWARDS","title":"제N회 패러디 경시대회 시상식","lead":"...","threshold":30,"categories":[
     {"name":"한시 패러디 부문","lead":"심사총평 한 줄","entries":[{"rank":"大賞","title":"...","author":"응모자 · 가명","text":"한시 원문 패러디(4행, \\n 줄바꿈)","gloss":"번역 + — 원작: 시인 「제목」","judges":[4 × {"judge":"마담 루즈|벨벳 공작|닥터 칼|새벽 두 시의 사서","say":"..."}],"likes":20-35,"comments":[2 × comment]}]},
     {"name":"하이쿠 음란 경시대회","lead":"...","entries":[3 × {"rank":"大賞|金賞 · 2등|銀賞 · 3등", ... same fields, 5·7·5 in Korean}]},
     {"name":"장르 패러디 부문","entries":[1-2 × entry]}]},
   {"type":"reader","kicker":"READERS' CORNER","title":"...","lead":"...","poll":{"q":"ISSUE ${String((+no)+1).padStart(3,'0')} 표지 모델 투표","candidates":[3 × {"id":"a|b|c","name":"가상 이름 (가상 · 나이 · 정체성)","desc":"...","img":"${slots.includes('cand_1')?'@cand_1|@cand_2|@cand_3':''}","votes":80-130}]},"contest":{"title":"다음 경시대회 주제","body":"..."},"board":[3 × comment],"ads":[2 × {"brand":"가상 브랜드","copy":"...","sub":"가상 브랜드 · 판매하지 않음"${slots.includes('ad_1')?',"img":"@ad_1 (first ad only)"':''}}]},
-  {"type":"masthead","kicker":"MASTHEAD & COLOPHON","title":"...","staff":[{"role":"발행인","name":"익명 가명"},...5-6],"advisors":[4 × {"name":"마담 루즈|벨벳 공작|닥터 칼|새벽 두 시의 사서","bio":"..."}],"colophon":"GEOLLIM MAGAZINE (걸림 잡지) ISSUE ${no} · 21+ · 비매품. 100% 가상 · 전원 21세 이상 성인 설정 · 정가와 광고는 연출 ..."}
+  {"type":"masthead","kicker":"MASTHEAD & COLOPHON","title":"...","staff":[{"role":"발행인","name":"익명 가명"},...5-6],"advisors":[4 × {"name":"마담 루즈|벨벳 공작|닥터 칼|새벽 두 시의 사서","bio":"..."}],"colophon":"ISSUE ${no} · 21+ · 비매품. 100% 가상 · 전원 21세 이상 성인 설정 · 정가와 광고는 연출 ..."}
  ]}
 Every section also gets "desc": a one-line CONTENTS blurb.
-INTERIOR RULE: the magazine name (GEOLLIM / 걸림 잡지) appears ONLY on covers and the colophon — never in interior headlines, captions or kickers.
+NAME RULE: never print any magazine name anywhere (no GEOLLIM, no 걸림) — not in headlines, captions, kickers, covers or images.
 
 IMAGES — "scenes": exactly one entry per slot, in this order: ${slots.join(', ')}.
 Each: {"n":i,"slot":"<slot>","orientation":"portrait|landscape|square","scene_ko":"한 줄","prompt_natural":"...","prompt_tags":"...","negative":"..."}
