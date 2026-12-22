@@ -182,7 +182,7 @@ function gsInit(){
   GS.ori=GSLS.get('ori','auto');gs$('gsOri').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.ori===GS.ori));
   gsSeg('gsOri',d=>{GS.ori=d.ori;GSLS.set('ori',GS.ori);const o=gs$('orientation');if(o)o.value=GS.ori;});
   gs$('gsCount').value=String(GSLS.get('count',1));gs$('gsCount').onchange=e=>GSLS.set('count',+e.target.value);
-  gs$('gsEngine').onclick=()=>{const r=gs$('engineRoom');r.hidden=!r.hidden;if(!r.hidden)r.scrollIntoView({behavior:'smooth'});else{gsEngines();gsCurators();}};
+  if(gs$('gsEngine'))gs$('gsEngine').onclick=()=>{const r=gs$('engineRoom');r.hidden=!r.hidden;if(!r.hidden)r.scrollIntoView({behavior:'smooth'});else{gsEngines();gsCurators();}};
   gs$('gsGo').onclick=()=>pbMode()==='book'?bkGo():(GS.run?gsStop():gsRun());
   gs$('gsView').onclick=e=>{if(GS.d&&Object.keys(GS.d.pick).length){e.preventDefault();magPreview(GS.d).catch(er=>showToast('❌ '+er.message));}};
   {const e=gs$('gsLikeCnt');if(e)e.onclick=()=>{if(GSLS.get('likes',[]).length&&confirm('❤️ 취향 기록을 비운다?')){GSLS.set('likes',[]);gsLikeCnt();}};gsLikeCnt();}
