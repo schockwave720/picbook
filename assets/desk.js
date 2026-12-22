@@ -44,21 +44,18 @@ function deskInit(){
    const old=deskField('styleText2');if(old&&old!==f&&!old.querySelector('textarea,input'))old.remove();
    deskStyles();}
   // ⚙️ 세부 설정 — 꼭 필요한 것만
-  const det=document.createElement('details');det.className='gs-more';det.innerHTML='<summary>⚙️ 세부 설정 <small>수위 · 만화 · 다른 회사 AI · API 키</small></summary>';
+  const det=document.createElement('details');det.className='gs-more';det.innerHTML='<summary>⚙️ 세부 설정 <small>수위 · 다른 회사 AI · API 키</small></summary>';
   const box=document.createElement('div');box.className='gs-morebox';det.appendChild(box);
   const row=(label,...els)=>{const f=document.createElement('div');f.className='gs-field';f.innerHTML=`<label>${label}</label>`;els.filter(Boolean).forEach(e=>f.appendChild(e));box.appendChild(f);return f;};
-  ['bkHeat','gsHeat','gsComic'].forEach(id=>{const f=deskField(id);if(f)box.appendChild(f);});
-  {const mo=document.querySelector('.gs-matopt');if(mo)row('참조 그림 쓰는 법',mo);}
+  ['bkHeat','gsHeat'].forEach(id=>{const f=deskField(id);if(f)box.appendChild(f);});
   {const c=document.createElement('label');c.className='gs-chk';c.innerHTML='<input type="checkbox" id="deskAllProv"> OpenRouter·Cerebras 말고 다른 회사 텍스트 AI도 목록에 보이기 <small>(API 비용 주의)</small>';
     const cb=c.querySelector('input');cb.checked=localStorage.getItem('pb_cur_allprov')==='1';
     cb.onchange=()=>{localStorage.setItem('pb_cur_allprov',cb.checked?'1':'0');if(typeof gsCurators==='function')gsCurators();};row('텍스트 AI 목록',c);}
-  {const c=document.createElement('label');c.className='gs-chk';c.innerHTML='<input type="checkbox" id="deskShowPrompts"> 결과에 영문 프롬프트·도구도 보이기';
-    const cb=c.querySelector('input');cb.checked=localStorage.getItem('pb_show_prompts')==='1';document.body.classList.toggle('bk-prompts',cb.checked);
-    cb.onchange=()=>{localStorage.setItem('pb_show_prompts',cb.checked?'1':'0');document.body.classList.toggle('bk-prompts',cb.checked);};row('보기',c);}
+  document.body.classList.remove('bk-prompts');
   {const b=document.createElement('button');b.type='button';b.className='gs-btn';b.textContent='🔑 API 키 · 엔진실 열기';b.onclick=()=>dk$('gsEngine')?.click();box.appendChild(b);}
   // 화면에서 뺀 것 — 판형(AI가 그림마다 고른다), 체형, 장수, 두 번째 텍스트 AI, RunPod·Civitai 세부, 참조 그림 싣기
   const stash=document.createElement('div');stash.id='deskStash';stash.hidden=true;document.body.appendChild(stash);
-  [deskField('gsOri'),deskField('gsBody'),dk$('gsCount')?.closest('.gs-row'),deskField('gsCurator2')||dk$('gsCurator2'),document.querySelector('.gs-rp'),document.querySelector('.gs-civ')].forEach(e=>{if(e&&!s1.contains(e))stash.appendChild(e);});
+  [deskField('gsOri'),deskField('gsBody'),dk$('gsCount')?.closest('.gs-row'),deskField('gsCurator2')||dk$('gsCurator2'),document.querySelector('.gs-rp'),document.querySelector('.gs-civ'),deskField('gsComic'),document.querySelector('.gs-matopt')].forEach(e=>{if(e&&!s1.contains(e))stash.appendChild(e);});
   dk$('gsOri')?.querySelector('[data-ori="auto"]')?.click();
   if(dk$('gsCount'))dk$('gsCount').value='1';
   const c2=dk$('gsCurator2');if(c2){c2.value='';try{localStorage.setItem('gm_st_curator2','""');}catch(e){}}

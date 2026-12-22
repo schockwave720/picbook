@@ -141,8 +141,8 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="assets/studio.css?v=20261220a">
-<link rel="stylesheet" href="assets/textfit.css?v=20261220a">
+<link rel="stylesheet" href="assets/studio.css?v=20261222b">
+<link rel="stylesheet" href="assets/textfit.css?v=20261222b">
 </head>
 <body>
 <nav class="pb-modes" id="pbModes"><button data-m="book" class="on">📖 그림책 <small>그림과 글 따로</small></button><button data-m="mag">📰 잡지책 <small>글씨가 그림 안에</small></button></nav>
@@ -205,7 +205,7 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
         <span>말풍선</span><select id="gsComicBubble" class="gs-in"><option value="ja">일본어 대사</option><option value="blank">빈 말풍선</option><option value="none">없음</option></select>
         <span>방향</span><select id="gsComicOrder" class="gs-in"><option value="rtl">오→왼</option><option value="ltr">왼→오</option></select>
       </div>
-      <div class="gs-row" data-only="mag"><button class="gs-btn" id="gsCardBtn" type="button">📥 카드 불러오기</button><small class="gs-civst">콘티 JSON · 🃏 카드 PNG · NovelAI가 만든 PNG → 편집장 건너뛰고 그 레시피 그대로 찍는다</small><input type="file" id="gsCardFile" accept=".json,.png,application/json,image/png" hidden></div>
+      <div class="gs-row" data-only="mag" hidden><button class="gs-btn" id="gsCardBtn" type="button">📥 카드 불러오기</button><small class="gs-civst">콘티 JSON · 🃏 카드 PNG · NovelAI가 만든 PNG → 편집장 건너뛰고 그 레시피 그대로 찍는다</small><input type="file" id="gsCardFile" accept=".json,.png,application/json,image/png" hidden></div>
     </div>
 
     <div class="gs-field" data-only="mag">
@@ -261,7 +261,7 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
     </div>
 
     <div class="gs-field">
-      <label for="cInstr2" data-tbook="자유 지시 <small>— 여기 쓴 글이 위 말투보다 강하다</small>">논평 지시 <small>— 문체·방향. 쓰면 기본 걸림체보다 이긴다</small></label>
+      <label for="cInstr2" data-tbook="자유 지시 <small>— 여기 쓴 글이 위 말투보다 강하다</small>">논평 지시 <small>— 문체·방향. 쓰면 기본 문체보다 이긴다</small></label>
       <textarea id="cInstr2" class="gs-note" data-pbook="예) 반말, 욕 한 번 섞어라 / 의사 동료한테 설명하듯 / 마지막 문장은 질문으로" placeholder="비워 두면 기본 목소리: 비속·노골·기발·시적·쫀득, 필요하면 성적 묘사 대놓고. 여기 쓰면 그게 이긴다. 예) 편집장이 독자한테 반말로 / 의학 소견서 흉내 내다 무너지게"></textarea>
     </div>
 
@@ -279,12 +279,12 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
   </section>
 
   <section class="gs-out" id="bkOut" data-only="book">
-    <div class="gs-empty"><div class="gs-empty-m">PICBOOK</div><p>씨앗을 심고 <b>그린다</b>를 누르면<br>큐레이터가 먼저 말을 걸고, 화가가 뒤따른다.</p><p class="gs-dim">세부 설정(키·NAI·화풍 사전·연작 캐릭터)은 ⚙️ 엔진실</p></div>
+    <div class="gs-empty"><div class="gs-empty-m">그림책</div><p>씨앗을 심고 <b>그린다</b>를 누르면<br>큐레이터가 먼저 말을 걸고, 화가가 뒤따른다.</p><p class="gs-dim">세부 설정(키·NAI·화풍 사전·연작 캐릭터)은 ⚙️ 엔진실</p></div>
   </section>
   <section class="gs-out" id="gsOut" data-only="mag">
     <div class="gs-empty">
-      <div class="gs-empty-m">GEOLLIM</div>
-      <p>주제를 던지고 <b>찍는다</b>를 누르면<br>편집장이 걸림체로 쓰고, 화가가 찍고, 여기 잡지 지면이 깔린다.</p>
+      <div class="gs-empty-m">잡지책</div>
+      <p>주제를 던지고 <b>찍는다</b>를 누르면<br>텍스트 AI가 쓰고, 그림 AI가 그리고, 여기 잡지 지면이 깔린다.</p>
       <p class="gs-dim">그림 누르면 크게 · 크게 연 그림을 한 번 더 누르면 원본 크기</p>
     </div>
   </section>
@@ -644,7 +644,7 @@ const API_KEYS_CONFIG=[
   {id:'arcee',label:'🧪 Arcee (큐레이터 · 레이더가 모델 채움)',placeholder:'키'},
   {id:'krea',label:'🖍️ Krea (화가 · Krea 3) — account_id:secret',placeholder:'id:secret'},
   {id:'elevenlabs',label:'🔊 ElevenLabs (논평 읽어주기)',placeholder:'sk_...'},
-  {id:'github',label:'🐙 GitHub (걸림 편집국 🚀 직행 · contents:write 토큰)',placeholder:'github_pat_...'},
+  {id:'github',label:'🐙 GitHub (잡지책 🚀 발행 · contents:write 토큰)',placeholder:'github_pat_...'},
   {id:'venice',label:'🎭 Venice.ai (무검열 화가 · Lustify·Flux Uncensored)',placeholder:'키'},
   {id:'runpod',label:'🏃 RunPod (서버리스 Z-Image · 성인 가능)',placeholder:'rpa_...'},
   {id:'poe',label:'🅿️ Poe (화가 · FLUX 2·Seedream·Ideogram 등)',placeholder:'키'},
@@ -1190,7 +1190,7 @@ const COMIC_HDR={
 };
 const COMIC_UC='white border, thick border, outer margin, page margin, framing, letterboxed, wide gutters, furigana, ruby text, overlapping speech bubbles';
 const r2=v=>Math.round(v*100)/100,clampC=v=>r2(Math.max(0.05,Math.min(0.95,+v||0.5)));
-function comicOn(){const c=naiCfg().comic;return c==='color'||c==='mono';}
+function comicOn(){return false;} // 만화 기능은 내렸다 (형 지시 2026-12-22)
 function comicBlock(){
   const c=naiCfg();if(!comicOn())return '';
   const tpl=COMIC_TPL[c.layout];
@@ -2223,16 +2223,16 @@ function init(){
 }
 init();
 </script>
-<script src="assets/modes.js?v=20261220a"></script>
-<script src="assets/desk.js?v=20261220a"></script>
-<script src="assets/book-ui.js?v=20261220a"></script>
-<script src="assets/textfit.js?v=20261220a"></script>
-<script src="assets/runpod-workflows.js?v=20261220a"></script>
-<script src="assets/studio-engines.js?v=20261220a"></script>
-<script src="assets/studio-mag.js?v=20261220a"></script>
-<script src="assets/studio-ui.js?v=20261220a"></script>
-<script src="assets/studio-mat.js?v=20261220a"></script>
-<script src="assets/studio-web.js?v=20261220a"></script>
-<script src="assets/studio-link.js?v=20261220a"></script>
+<script src="assets/modes.js?v=20261222b"></script>
+<script src="assets/desk.js?v=20261222b"></script>
+<script src="assets/book-ui.js?v=20261222b"></script>
+<script src="assets/textfit.js?v=20261222b"></script>
+<script src="assets/runpod-workflows.js?v=20261222b"></script>
+<script src="assets/studio-engines.js?v=20261222b"></script>
+<script src="assets/studio-mag.js?v=20261222b"></script>
+<script src="assets/studio-ui.js?v=20261222b"></script>
+<script src="assets/studio-mat.js?v=20261222b"></script>
+<script src="assets/studio-web.js?v=20261222b"></script>
+<script src="assets/studio-link.js?v=20261222b"></script>
 </body>
 </html>

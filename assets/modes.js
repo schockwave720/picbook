@@ -31,7 +31,7 @@ function pbSetMode(m,first){
   document.body.classList.toggle('mode-mag',m==='mag');document.body.classList.toggle('mode-book',m==='book');
   const er=document.getElementById('engineRoom');if(er)er.hidden=true;
   if(m==='mag')pbEnterMag();else if(first&&PB_SAVED.eng)pbSetEngs(PB_SAVED.eng);
-  document.title=m==='mag'?'📰 걸림 잡지':'📖 그림책';
+  document.title=m==='mag'?'📰 잡지책':'📖 그림책';
   document.querySelectorAll('#pbModes button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
   localStorage.setItem(PB_MODE_KEY,m);
   const u=new URL(location.href);if(u.searchParams.get('mode')!==m){u.searchParams.set('mode',m);history.replaceState(null,'',u);}
