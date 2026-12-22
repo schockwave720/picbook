@@ -214,3 +214,28 @@ body.mode-book{background:#0b0a0b}
 #bkOut .commentary{font-size:16px;line-height:1.95;padding:6px 4px;border-left:2px solid rgba(232,201,138,.35);padding-left:14px}
 body:not(.bk-prompts) #bkOut .scene-body>div:not(.imgs)>*:not(.commentary){display:none!important}
 @media(max-width:1100px){#bkOut .scene-body{grid-template-columns:1fr}}
+
+/* ── 더 단순하게: 링크 한 줄 · 내 화풍 · 책상 접기 · 큰 그림 ── */
+.gs-mini{font-size:10.5px;color:#8f877e;margin:4px 0 6px;line-height:1.5}
+.gs-engin{display:grid;grid-template-columns:1fr auto;gap:6px;margin:8px 0 4px}
+.gs-engin .gs-mini{grid-column:1/-1;margin:0}
+.gs-engin input{min-width:0;font-size:12px}
+.gs-step .gs-persona,.gs-step .gs-stylef{margin-top:10px}
+.gs-step .gs-persona>label,.gs-step .gs-stylef>label{font-size:12.5px;color:#f0d9a8;display:block;margin-bottom:4px}
+.gs-step .gs-persona>label small,.gs-step .gs-stylef>label small{color:#8a8178;font-size:10px;font-weight:400}
+.gs-presets{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px;align-items:center}
+.gs-pchip{display:inline-flex;gap:6px;align-items:center}
+.gs-pchip b{font-weight:400;opacity:.55;font-size:10px;cursor:pointer}
+.gs-pchip b:hover{opacity:1;color:#f87171}
+.gs-psave{display:flex;gap:5px;width:100%;margin-top:2px}
+.gs-psave .gs-pname{flex:1;min-width:0;font-size:11.5px;padding:4px 8px}
+.gs-psave .gs-btn{font-size:11px;padding:4px 10px;white-space:nowrap}
+.gs-main{grid-template-columns:340px minmax(0,1fr);max-width:none}
+.gs-fold{position:fixed;left:0;top:50%;z-index:70;transform:translateY(-50%);background:rgba(20,18,20,.85);border:1px solid rgba(232,201,138,.35);border-left:0;color:#e8c98a;font-size:12px;padding:14px 5px;border-radius:0 8px 8px 0;cursor:pointer}
+body.desk-folded .gs-main{grid-template-columns:minmax(0,1fr)}
+body.desk-folded .gs-desk{display:none}
+.gs-spread{grid-template-columns:minmax(0,3.4fr) minmax(230px,1fr)}
+.gs-pic .frame img.main,.gs-pic img.main{max-height:calc(100vh - 70px)}
+#bkOut .scene-body{grid-template-columns:minmax(0,3.2fr) minmax(220px,1fr)}
+#bkOut .imgs img{max-height:calc(100vh - 70px)}
+@media(max-width:1100px){.gs-fold{display:none}}

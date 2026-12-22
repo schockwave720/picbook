@@ -158,7 +158,7 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
   <section class="gs-desk">
     <div class="gs-field">
       <label for="seed2" data-tbook="🌱 씨앗 <small>— 단어 하나, 시 한 줄, 장면 묘사 아무거나</small>">주제 · 명령</label>
-      <textarea id="seed2" class="gs-seed" data-pbook="주제, 단어, 시 한 줄, 장면 묘사… 아무거나.&#10;예) 비 오는 날 척추 수술실 / 할머니 부엌의 된장 냄새 / 새벽 4시 주식 차트" placeholder="한 줄이면 된다. 여기 적은 건 그림과 논평 양쪽에 끝까지 박힌다.&#10;예) 장마철 퇴근길, 젖은 실크 블라우스와 투명 우산 / 한복 배자 위 가터, 달밤 마루 / 크로스드레서 신사, 호텔 바 거울 앞"></textarea>
+      <textarea id="seed2" class="gs-seed" data-pbook="무엇을, 어떻게 그릴지 적어라. 적은 그대로 따른다." placeholder="무엇을, 어떻게 그릴지 적어라. 적은 그대로 따른다."></textarea>
       <div class="gs-mat" id="gsMat">
         <label class="gs-drop" for="gsMatIn">📎 참고 자료 올리기 <small>그림을 올리면 그 화풍·인물·색감·배경을 닮게 그리고, 글(소설·문서 txt md docx pdf html)을 올리면 그 세계관·인물·이야기 순서대로 장면을 짠다 — 끌어다 놓거나 붙여넣기</small></label>
         <input type="file" id="gsMatIn" multiple accept="image/*,.txt,.md,.markdown,.docx,.pdf,.html,.htm,.csv,.srt" hidden>
@@ -363,7 +363,7 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
     <div style="display:flex;gap:4px;flex-wrap:wrap;align-items:center;margin-top:5px">
       <select class="inp" id="xKind" style="font-size:10px" title="알아서 고르지만 틀리면 바꿔라"></select>
       <select class="inp" id="xRole" style="font-size:10px"><option value="img">🖌️ 화가</option><option value="cur">🎩 큐레이터</option></select>
-      <input type="password" class="inp" id="xKey" placeholder="이 회사 키 (처음 한 번)" style="font-size:10px;width:130px;display:none">
+      <input type="text" autocomplete="off" data-lpignore="true" class="inp" id="xKey" placeholder="이 회사 키 (처음 한 번)" style="font-size:10px;width:130px;display:none;-webkit-text-security:disc">
       <button class="btn-sm" id="xAdd">장착</button>
       <button class="btn-sm" id="xOrImg" title="OpenRouter가 가진 그림 모델을 다 불러와 누르면 바로 화가로 장착">🛣️ OR 그림 모델 목록</button>
     </div>
@@ -738,7 +738,7 @@ function buildCuratorPrompt(){
   const heat=heatMode();
   const style=STYLES[document.getElementById('styleSel').value]||STYLES.auto;
   const styleText=document.getElementById('styleText').value.trim();
-  const styleDir=styleText?`OWNER'S STYLE DIRECTION (verbatim, HIGHEST priority — overrides the preset on any conflict; the preset below only fills what the owner left unsaid):\n${styleText}\nPreset fallback: ${style.hint}`:style.hint;
+  const styleDir=styleText?`OWNER'S STYLE DIRECTION (verbatim, HIGHEST priority — render exactly this style):\n${styleText}`:style.hint;
   const len=document.querySelector('input[name="cLen"]:checked')?.value||'normal';
   const tone=document.querySelector('input[name="cTone"]:checked')?.value||'none';
   let instr=document.getElementById('cInstr').value.trim();
@@ -1873,7 +1873,13 @@ function vaultPrompt(why,mode){ // mode: 'unlock'(기본) | 'new' → Promise<bo
     const box=el('div','card');box.style.cssText='max-width:330px;width:92%;padding:18px;text-align:center';
     box.appendChild(el('div','card-title',mode==='new'?'🔐 금고 PIN 정하기':'🔒 금고 열기'));
     const sub=el('div','',why||'');sub.style.cssText='font-size:11px;color:var(--dim);margin:6px 0 10px;line-height:1.6';box.appendChild(sub);
-    const mk=ph=>{const i=document.createElement('input');i.type='password';i.inputMode='numeric';i.autocomplete='off';i.className='inp';i.placeholder=ph;i.style.cssText='width:100%;font-size:16px;text-align:center;letter-spacing:4px;margin-bottom:6px';box.appendChild(i);return i;};
+    const mk=ph=>{ // 비밀번호 칸이 아니라 점으로 가린 글자 칸 — 크롬이 저장된 비번을 미리 채워 넣지 못한다
+      const i=document.createElement('input');i.type='text';i.inputMode='numeric';i.autocomplete='off';i.name='pb_pin_'+Math.random().toString(36).slice(2);i.setAttribute('data-lpignore','true');i.setAttribute('data-1p-ignore','');i.spellcheck=false;
+      i.className='inp';i.placeholder=ph;i.style.cssText='width:100%;font-size:16px;text-align:center;letter-spacing:4px;margin-bottom:6px;-webkit-text-security:disc;text-security:disc';i.value='';
+      let typed=false;i.addEventListener('keydown',()=>{typed=true;});i.addEventListener('paste',()=>{typed=true;});
+      i.addEventListener('input',()=>{if(!typed)i.value='';}); // 사람 손이 아닌 자동 채움은 지운다
+      [0,150,600].forEach(t=>setTimeout(()=>{if(!typed)i.value='';},t));
+      box.appendChild(i);return i;};
     const p1=mk(mode==='new'?'새 PIN (6자리 이상 권장)':'PIN'),p2=mode==='new'?mk('한 번 더'):null;
     const msg=el('div','','');msg.style.cssText='font-size:10px;color:#f08a8a;min-height:14px';box.appendChild(msg);
     const row=el('div');row.style.cssText='display:flex;gap:6px;justify-content:center;margin-top:6px';
