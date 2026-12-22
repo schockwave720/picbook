@@ -52,7 +52,10 @@ function deskInit(){
     const cb=c.querySelector('input');cb.checked=localStorage.getItem('pb_cur_allprov')==='1';
     cb.onchange=()=>{localStorage.setItem('pb_cur_allprov',cb.checked?'1':'0');if(typeof gsCurators==='function')gsCurators();};row('텍스트 AI 목록',c);}
   document.body.classList.remove('bk-prompts');
-  {const b=document.createElement('button');b.type='button';b.className='gs-btn';b.textContent='🔑 API 키 · 엔진실 열기';b.onclick=()=>dk$('gsEngine')?.click();box.appendChild(b);}
+  {const b=document.createElement('button');b.type='button';b.className='gs-btn';b.textContent='🔑 API 키';b.onclick=deskKeys;box.appendChild(b);}
+  // 옛 엔진실은 어떤 길로도 안 열린다 — 키만 따로 창으로
+  {const e=dk$('gsEngine');if(e){const k=document.createElement('button');k.className='gs-btn';k.id='deskKeyBtn';k.type='button';k.textContent='🔑 API 키';k.onclick=deskKeys;e.replaceWith(k);}
+   const r=dk$('engineRoom');if(r)r.hidden=true;}
   // 화면에서 뺀 것 — 판형(AI가 그림마다 고른다), 체형, 장수, 두 번째 텍스트 AI, RunPod·Civitai 세부, 참조 그림 싣기
   const stash=document.createElement('div');stash.id='deskStash';stash.hidden=true;document.body.appendChild(stash);
   [deskField('gsOri'),deskField('gsBody'),dk$('gsCount')?.closest('.gs-row'),deskField('gsCurator2')||dk$('gsCurator2'),document.querySelector('.gs-rp'),document.querySelector('.gs-civ'),deskField('gsComic'),document.querySelector('.gs-matopt')].forEach(e=>{if(e&&!s1.contains(e))stash.appendChild(e);});
@@ -72,6 +75,15 @@ function deskInit(){
   if(typeof gsCurators==='function')gsCurators();
   deskCurStatus();
   setTimeout(()=>deskAutoPing(),2500);
+}
+// 🔑 API 키 창 — 엔진실에서 키 카드만 떼어 온다
+function deskKeys(){
+  let m=dk$('deskKeyModal');
+  if(!m){m=document.createElement('div');m.id='deskKeyModal';m.className='dk-modal';m.hidden=true;
+    m.innerHTML='<div class="dk-box"><div class="dk-hd"><b>🔑 API 키</b><small>키는 이 브라우저 금고(PIN 암호화)에만 산다</small><button type="button" class="gs-btn" data-x="1">닫기</button></div></div>';
+    document.body.appendChild(m);const card=dk$('vaultBar')?.closest('details');if(card){card.open=true;card.classList.add('dk-keys');m.querySelector('.dk-box').appendChild(card);}
+    m.addEventListener('click',e=>{if(e.target===m||e.target.dataset.x){m.hidden=true;if(typeof gsEngines==='function')gsEngines();if(typeof gsCurators==='function')gsCurators();}});}
+  m.hidden=false;
 }
 // 🎨 내 화풍 저장함 — 이름과 내용 모두 형이 적는다
 function deskStyleList(){try{return JSON.parse(localStorage.getItem('pb_my_styles')||'[]');}catch(e){return [];}}

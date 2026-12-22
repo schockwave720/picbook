@@ -240,3 +240,9 @@ body.desk-folded .gs-desk{display:none}
 #bkOut .imgs img{max-height:calc(100vh - 70px)}
 @media(max-width:1100px){.gs-fold{display:none}}
 .gs-morebox .gs-chk,.gs-morebox .gs-chk *{letter-spacing:normal;font-weight:400;font-size:11.5px;text-transform:none}
+.dk-modal{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.72);display:flex;align-items:flex-start;justify-content:center;padding:40px 14px;overflow-y:auto}
+.dk-modal[hidden]{display:none}
+.dk-box{width:min(720px,100%);background:#141215;border:1px solid rgba(232,201,138,.35);border-radius:12px;padding:14px 16px}
+.dk-hd{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}
+.dk-hd b{color:#f0d9a8;font-size:16px}.dk-hd small{color:#8a8178;font-size:10.5px;flex:1}
+.dk-keys>summary{display:none}
