@@ -7,13 +7,44 @@ const GM_MAT_MAX_IMG=8,GM_MAT_MAX_TXT=15000;
 function gmRefList(){return GS.mat.imgs.length?GS.mat.imgs:(typeof refImage!=='undefined'&&refImage?[refImage]:[]);}
 function gmAsis(){return pbMode()==='mag'&&!!document.getElementById('gsMatAsis')?.checked&&GS.mat.imgs.length>0;}
 // 형의 주문(지시 + 참조 글·그림)을 텍스트 AI 지시문 맨 위에 박는다 — 그림책·잡지책 공통
-const GM_NO_DRIFT='Do NOT add subjects the owner did not ask for. In particular: no courts, judges, trials, lawsuits, prosecutors, verdicts, sentencing, police lineups, government offices or news anchors — and no mock-institutional parody (court rulings, official notices, academic papers) — unless the owner\'s words ask for it.';
+const GM_NO_DRIFT='STAY ON TOPIC: every word and every picture comes from the owner\'s instruction and uploaded material only. Add no unrelated subjects, settings, institutions, puns or meta-jokes of your own. NEVER copy, quote or paraphrase any wording of these instructions (slogans, rule names, examples) into your output — write fresh lines about THIS topic and THESE pictures.';
 function pbRefLaw(seed){
   const t=typeof gsMatText==='function'?gsMatText():'',n=GS.mat?.imgs?.length||0;
   let s=`=== THE OWNER'S ORDER — this is the job. Obey it literally and completely BEFORE any style, voice or habit of yours ===\nINSTRUCTION (verbatim): ${seed||'(none — follow the references)'}\nEvery scene must visibly show what the instruction names: its people, actions, clothes, place, time, objects and mood. If the instruction gives dialogue, use it.\n`;
-  if(t)s+=`REFERENCE TEXT (owner-uploaded — the story you must draw): follow ITS world, ITS named characters (as fictional adults 21+), places, objects and the ORDER of events. Split it into beats; scene k = beat k. Keep names and key lines; do not invent a different story.\n---\n${t}\n---\n`;
-  if(n)s+=`REFERENCE PICTURES: ${n} attached. Reproduce them: the art style and rendering, each character's look (hair, face type, body, outfit — fictional adults 21+, never identify anyone), the colour palette, the light, the background and the mood. Write those concretely into EVERY prompt_tags and prompt_natural so the painter can copy the look.\n`;
+  if(t)s+=gmRefTextRule(t);
+  if(n)s+=gmRefPicsRule(n);
   return s+GM_NO_DRIFT+'\n=== END OF THE OWNER\'S ORDER ===\n\n';
+}
+
+// 📎 참고 자료를 어떻게 쓸지는 텍스트 AI가 형의 지시를 보고 정한다 (버튼 없음)
+function gmRefPicsRule(n){return `REFERENCE PICTURES: ${n} attached — LOOK at them closely first. Then decide, from the owner's instruction, how to use them, and put that choice in the JSON as "ref_use":
+- "edit": the owner wants THIS picture itself reworked (words like 고쳐, 다듬어, 바꿔, 수정, 이 그림에서, 여기서, 그대로 두고). Keep its composition, pose, framing and palette; change only what the instruction asks. The first uploaded picture becomes the base image.
+- "character": the same character(s) or situation, re-staged — keep each character's look (hair, face type, body, outfit) and the art style, put them where the instruction says.
+- "vibe": borrow only the mood, palette, light, texture and rendering; the people and scene come from the instruction.
+Default when the instruction is silent: "character" if it is about the same people, otherwise "vibe". Whatever you choose, write the borrowed look concretely (style, palette, light, hair, outfit, body) into EVERY prompt_tags and prompt_natural. Everyone is a fictional adult 21+; never identify a real person.
+`;}
+function gmRefTextRule(t){return `REFERENCE TEXT (owner-uploaded) — READ IT ALL first, then decide what it is:
+- a STORY / scenes / script → follow ITS world, ITS named characters (fictional adults 21+), places, objects and the ORDER of events; split it into beats, scene k = beat k, keep names and key lines; do not invent a different story.
+- a CHARACTER sheet / persona / profile / chat log → that character is the star AND the narrator: every picture shows them as described, and ALL Korean text (commentary, headline, captions) is written IN THEIR VOICE — their diction, temperament, worldview, speech habits — as they would react to each scene.
+- notes / a setting / a world bible → build the scenes inside that world.
+The owner's instruction says what to do with it; where the instruction is silent, the text decides.
+---
+${t}
+---
+`;}
+// 텍스트 AI가 고른 ref_use → NovelAI 참조 방식 (edit = img2img, character = 정밀 참조 인물+화풍, vibe = 정밀 참조 화풍)
+function gmApplyRefUse(plan){
+  try{
+    if(typeof mimic==='undefined'||!plan||!GS.mat?.imgs?.length||gmAsis())return;
+    if(document.getElementById('gsMatNai')&&!document.getElementById('gsMatNai').checked)return;
+    if(mimic.b64&&!mimic._auto)return; // 형이 직접 넣은 참조는 그대로
+    const use=String(plan.ref_use||'character').toLowerCase();
+    const mm=document.getElementById('mimicMode'),rk=document.getElementById('refKind'),st=document.getElementById('mimicStr');
+    const u=GS.mat.imgs[0].url;mimic.dataUrl=u;mimic.b64=u.split(',')[1];mimic._auto=true;
+    if(use==='edit'){if(mm)mm.value='i2i';if(st)st.value='0.55';}
+    else{if(mm)mm.value='char';if(rk)rk.value=use==='vibe'?'style':'charstyle';}
+    GS.refUse=use;
+  }catch(e){}
 }
 function gsMatN(){return gmAsis()?Math.min(GM_MAT_MAX_IMG,GS.mat.imgs.length):GS.n;}
 // 참고 그림 → NovelAI V5 정밀 참조(인물+화풍). 형이 엔진실에서 직접 넣은 참조는 건드리지 않는다
@@ -39,10 +70,10 @@ function gsMatBlock(spread){
 - Still give orientation (match the picture's real shape), prompt_tags and prompt_natural that recreate the same picture's vibe, so the owner can 🔄 reshoot it.
 - Treat everyone in the pictures as fictional adult models: never name, identify or guess who they are. If a picture shows someone who looks under 21, do not sexualize it — headline "반려", body one line saying why.\n`;
   } else if(n){
-    s+=`REFERENCE PICTURES: the owner uploaded ${n} reference picture${n>1?'s':''} (attached). Recreate what they show in YOUR new pictures: the art style / rendering, the people (hair, face type, body, outfit — as fictional adults 21+, never identify anyone), the colour palette, the light, the background and mood. Describe those concretely in prompt_tags and prompt_natural of EVERY page so any painter can reproduce the look.\n`;
+    s+=gmRefPicsRule(n);
   }
   const t=gsMatText();
-  if(t)s+=`TEXT (document / novel / notes the owner uploaded — follow ITS world, ITS characters and ITS order of events; pages go in story order; mine it: lift its best lines as quotes, parody its voice, turn its hottest scenes into the pictures, keep its characters and setting; characters become fictional adults 21+):\n${t}\n`;
+  if(t)s+=gmRefTextRule(t)+'In the magazine: lift its best lines as quotes, parody its voice, turn its hottest scenes into the pictures.\n';
   return s+'=== END MATERIAL ===\n';
 }
 
@@ -119,3 +150,8 @@ function gsMatInit(){
   gs$('seed2')?.addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length){e.preventDefault();gsMatAdd(fs);}});
 }
 document.readyState==='loading'?document.addEventListener('DOMContentLoaded',()=>setTimeout(gsMatInit,80)):setTimeout(gsMatInit,80);
+// 텍스트 AI 답이 오면 ref_use를 NovelAI 참조에 바로 건다
+(function(){const wrap=()=>{
+  if(typeof callCurator==='function'&&!callCurator._ref){const f=callCurator;window.callCurator=callCurator=async function(){const p=await f.apply(this,arguments);gmApplyRefUse(p);return p;};callCurator._ref=1;}
+  if(typeof gsWebCurator==='function'&&!gsWebCurator._ref){const g=gsWebCurator;window.gsWebCurator=gsWebCurator=async function(){const p=await g.apply(this,arguments);gmApplyRefUse(p);return p;};gsWebCurator._ref=1;}
+};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',()=>setTimeout(wrap,120)):setTimeout(wrap,120);})();
