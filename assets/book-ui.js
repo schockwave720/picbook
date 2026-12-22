@@ -1,6 +1,7 @@
 /* 📖 그림책 모드 — 잡지책과 같은 책상 화면.
    왼쪽 책상의 값을 엔진실(그림책 본체) 컨트롤에 옮겨 담고 runAll()을 부른다.
    결과(#gallery)는 오른쪽 #bkOut으로 옮겨 와서 보여 준다. */
+const BK_VOICE='독특하고 독창적인 한국어. 찰지고, 약간 음란하고, 패러디가 살짝 묻고, 시적인 비유 한두 개. 장면마다 2~4문장으로 짧게, 그 그림에 실제로 보이는 것을 말한다.';
 const BK={gal:null,galHome:null,galNext:null};
 const bk$=id=>document.getElementById(id);
 function bkRadio(name,v){const r=document.querySelector(`#engineRoom input[name="${name}"][value="${v}"]`);if(!r)return;r.checked=true;
@@ -37,12 +38,12 @@ async function bkGo(){
   const v=bk$('gsCurator')?.value||'';
   window.BK_WEB=v==='web|web';
   [['seed2','seed'],['cInstr2','cInstr'],['styleText2','styleText']].forEach(([a,b])=>{const A=bk$(a),B=bk$(b);if(A&&B)B.value=A.value;});
-  // 📎 참고 자료: 글은 씨앗 뒤에 붙이고(세계관·인물·순서), 그림은 큐레이터에게 + NAI 정밀 참조
-  {const t=typeof gsMatText==='function'?gsMatText():'';const sd=bk$('seed');
-   if(t)sd.value=(sd.value?sd.value+'\n\n':'')+'[참고 글 — 이 글의 세계관·등장인물(모두 21세 이상 가상 성인)·사건 순서를 그대로 따라 장면을 나눠라]\n'+t;
-   const im=GS.mat?.imgs||[];if(im.length){if(!sd.value.trim())sd.value='올린 참고 그림의 분위기·화풍·인물·색감을 닮은 장면';
-     sd.value+='\n\n[참고 그림 '+im.length+'장 첨부 — 그 화풍·인물·색감·배경·분위기를 닮게 재현하고, 영문 프롬프트에 구체적으로 적어라]';}
-   if(typeof gmNaiRef==='function')gmNaiRef();}
+  // 글: 페르소나를 적었으면 그것, 비우면 기본 목소리 — 말투 고르는 칸은 없앴다
+  {const ci=bk$('cInstr');if(ci&&!ci.value.trim())ci.value=BK_VOICE;bkRadio('cTone','custom');bkRadio('cLen','short');}
+  // 📎 참조 그림·글은 텍스트 AI 지시문 맨 위(pbRefLaw)로 들어간다. 그림은 NovelAI 정밀 참조로도
+  if(typeof gmNaiRef==='function')gmNaiRef();
+  if(GS.mat?.imgs?.length){const cur=gsCurOf(v);if(cur&&cur.pid!=='web'&&!(cur.model.vision||cur.prov.vision))showToast('⚠️ 이 텍스트 AI는 그림을 못 본다 — 참조 그림을 따르려면 Gemini·GPT·Claude 계열로');}
+  if(!bk$('seed').value.trim()&&typeof gsMatHas==='function'&&gsMatHas())bk$('seed').value='(참조 자료를 따라서)';
   if(bk$('imgCount')&&bk$('gsCount'))bk$('imgCount').value=bk$('gsCount').value;
   const [pid,mid]=v.split('|');
   const labs=[...document.querySelectorAll('#engineRoom .model-cb')];const pick=labs.find(l=>l.dataset.pid===pid&&l.dataset.mid===mid);

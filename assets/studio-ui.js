@@ -55,7 +55,7 @@ function buildSpreadPrompt(n){
   const slots=Array.from({length:n},(_,i)=>'page_'+(i+1));const H=gsHeat();
   return `You are the editor-in-chief AND art director of GEOLLIM MAGAZINE (걸림 잡지), a 21+ adult fashion & parody web magazine. Make ${n} magazine page${n>1?'s':''} — each one a full-bleed picture with its own Korean commentary — from the owner's TOPIC.
 ${instr?`=== OWNER'S COMMENTARY DIRECTION (ABSOLUTE PRIORITY — apply at full strength, never soften, exceed it toward the reader's expectation; overrides the house style; only the HARD RULES beat it) ===\n${instr}\n=== END ===\n`:''}
-${typeof gsMatBlock==='function'?gsMatBlock(true):''}${gsLikeBlock()}THE TOPIC IS LAW: every page must visibly and unmistakably embody the owner's TOPIC — its subject, people, garments, setting, props, time of day and mood, as literally as the words allow. Do not drift into generic lingerie shots; if the topic names a place, an outfit, a gesture or a feeling, it is in the picture AND in the headline. ${n>1?`The ${n} pages form a sequence (e.g. wide → close, before → after, two moods of one scene). Keep the same model(s): write a compact "character_sheet" (fictional adult, age, hair, body, outfit) and repeat it verbatim inside every page's prompts.`:''}
+${typeof gsMatBlock==='function'?gsMatBlock(true):''}${gsLikeBlock()}${typeof GM_NO_DRIFT!=='undefined'?GM_NO_DRIFT+'\n':''}THE TOPIC IS LAW: every page must visibly and unmistakably embody the owner's TOPIC — its subject, people, garments, setting, props, time of day and mood, as literally as the words allow. Do not drift into generic lingerie shots; if the topic names a place, an outfit, a gesture or a feeling, it is in the picture AND in the headline. ${n>1?`The ${n} pages form a sequence (e.g. wide → close, before → after, two moods of one scene). Keep the same model(s): write a compact "character_sheet" (fictional adult, age, hair, body, outfit) and repeat it verbatim inside every page's prompts.`:''}
 
 CONCEPT: "옷 위에서 시작해 선에서 끝나는 음란." — and the line ends somewhere filthy.
 ${H.concept}
@@ -68,7 +68,7 @@ BODY (every adult woman / trans woman / feminized model unless the topic or owne
 READERSHIP: women, bi, gay, trans, crossdressers too — vary models accordingly unless the topic fixes them.${models?`\nOWNER'S MODEL DIRECTIONS: ${models}`:''}
 
 KOREAN TEXT — 걸림 house style (unless the owner's direction says otherwise):
-- 딴지일보 편집풍: open in a mock-solemn editorial / academic / luxury-magazine register, then collapse a line later into B급 쌈마이 구어체. Put punchline 츳코미 in DOUBLE parentheses ((like this)).
+- 딴지일보 편집풍: open in a mock-solemn luxury-magazine register, then collapse a line later into B급 쌈마이 구어체 (never courtroom, legal or government parody). Put punchline 츳코미 in DOUBLE parentheses ((like this)).
 - 디씨 감성 for the reader comments: nick "ㅇㅇ" or a gallery handle, fake partial IP like "118.235", an "up" count; 개드립, 과몰입.
 ${H.text}
 - Witty, literary, sharp. No greetings, no disclaimers, no moralizing, never explain the joke.
@@ -143,7 +143,7 @@ function gsEngines(){
     box.appendChild(c);});
   gsSaveEng();
 }
-function gsSaveEng(){const on=[...document.querySelectorAll('#engineRoom input[name="imgEng"]:checked')].map(i=>i.value);if(pbMode()==='mag')GSLS.set('engines',on);gs$('gsEngCnt').textContent=on.length?`— ${on.length}명 출동`:'— 하나는 골라라';}
+function gsSaveEng(){const on=[...document.querySelectorAll('#engineRoom input[name="imgEng"]:checked')].map(i=>i.value);if(pbMode()==='mag')GSLS.set('engines',on);const ec=gs$('gsEngCnt');if(ec)ec.textContent=on.length?`— ${on.length}명 출동`:'— 하나는 골라라';}
 function gsCurators(){
   const sel=gs$('gsCurator');sel.replaceChildren();
   const hid=typeof deskHidden==='function'?deskHidden():new Set();let rec=[];try{rec=JSON.parse(localStorage.getItem('pb_cur_rec')||'[]');}catch(e){}
@@ -155,7 +155,7 @@ function gsCurators(){
   const g3=document.createElement('optgroup');g3.label='전체';labs.filter(l=>!isRec(l)).forEach(l=>g3.appendChild(opt(l)));
   [g1,g2,g3].forEach(g=>g.children.length&&sel.appendChild(g));
   const keep=GSLS.get('curator','');const vals=[...sel.options].map(o=>o.value);
-  sel.value=vals.includes(keep)?keep:(typeof DESK_DEF_CUR!=='undefined'&&vals.includes(DESK_DEF_CUR)?DESK_DEF_CUR:vals[0]);
+  sel.value=vals.includes(keep)?keep:(typeof DESK_DEF_CUR!=='undefined'&&vals.includes(DESK_DEF_CUR)?DESK_DEF_CUR:(vals.find(v=>v.startsWith('openrouter|'))||vals.find(v=>v!=='web|web')||vals[0]));
   sel.onchange=()=>{GSLS.set('curator',sel.value);};
   const s2=gs$('gsCurator2');if(s2){s2.replaceChildren(new Option('— 큐레이터 하나만 —',''),...[...sel.options].map(o=>new Option(o.textContent,o.value)));
     const k2=GSLS.get('curator2','');s2.value=[...s2.options].some(o=>o.value===k2)?k2:'';s2.onchange=()=>GSLS.set('curator2',s2.value);}
