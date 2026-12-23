@@ -27,7 +27,7 @@ async function gmCivLookup(p){
   if(p.vid){try{ver=await(await fetch(`https://civitai.com/api/v1/model-versions/${p.vid}`,H)).json();}catch(e){ver=null;}if(ver?.error)ver=null;p.mid=p.mid||String(ver?.modelId||'');}
   if(p.mid){try{md=await(await fetch(`https://civitai.com/api/v1/models/${p.mid}?nsfw=true`,H)).json();}catch(e){md={};}}
   if(!ver?.id){const vs=md?.modelVersions||[];ver=vs.find(v=>String(v.id)===String(p.vid))||vs[0]||null;}
-  if(!ver)throw new Error('Civitai에서 이 모델을 못 찾았다'+(md?.error?' ('+(md.error.message||md.error)+')':'')+(key?'':' — ⚙️ 엔진실에 Civitai 키부터'));
+  if(!ver)throw new Error('Civitai에서 이 모델을 못 찾았다'+(md?.error?' ('+(md.error.message||md.error)+')':'')+(key?'':' — 🔑 API 키에 Civitai 키부터'));
   const type=String(md?.type||ver.model?.type||'').toLowerCase(),name=md?.name||ver.model?.name||('Civitai '+p.mid);
   return {mid:String(p.mid),vid:String(ver.id),type,name,ver,base:ver.baseModel||'',trained:(ver.trainedWords||[]).filter(Boolean),air:ver.air||''};
 }

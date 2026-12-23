@@ -271,7 +271,7 @@ function gsPage(out,d,sc,i){
   pic.innerHTML=`<div class="bg"></div><span class="no">${String(i+1).padStart(2,'0')}</span><div class="wait"><div class="sp"></div>${gsEsc(sc.scene_ko||'')}<br>찍는 중</div>`;
   const tools=document.createElement('div');tools.className='tools';
   const tb=(t,tip,fn)=>{const b=document.createElement('button');b.textContent=t;b.title=tip;b.onclick=e=>{e.stopPropagation();fn(e);};tools.appendChild(b);};
-  tb('💾 저장','이 그림 저장 (엔진실의 저장 대상: 다운로드·폴더·Drive)',()=>{const u=d.pick[sc.slot];if(!u)return showToast('아직 그림이 없다');saveImage(u,safeName(`geollim_${d.plan.title||'feature'}_${sc.slot}`));});
+  tb('💾 저장','이 그림 저장 (다운로드·폴더·Drive)',()=>{const u=d.pick[sc.slot];if(!u)return showToast('아직 그림이 없다');saveImage(u,safeName(`geollim_${d.plan.title||'feature'}_${sc.slot}`));});
   tb('🔄 다시','이 그림 재생성 — 같은 화가로 한 장 더, 바로 교체',()=>{let eng=pg.engOf[d.pick[sc.slot]];if(!eng||eng==='upload')eng=([...document.querySelectorAll('#engineRoom input[name="imgEng"]:checked')][0]||{}).value||'nai';gsShoot(d,sc,eng,pg,null,true);});
   tb('❤️ 좋아','이 그림 좋아 — 이 형태·화풍을 다음 판부터 점점 더 반영',()=>{const u=d.pick[sc.slot];if(!u)return showToast('아직 그림이 없다');gsLike(d,sc,pg.engOf[u]||'nai');});
   tb('🃏 카드','NovelAI 카드 PNG — NovelAI 웹에 끌어다 놓으면 프롬프트·인물 칸·좌표가 채워진다 (Shift+클릭: 콘티 JSON)',async e=>{
