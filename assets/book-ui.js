@@ -36,7 +36,8 @@ function bkBtn(){const b=bk$('gsGo');if(!b||pbMode()!=='book')return;b.textConte
 async function bkGo(){
   if(isRunning){if(runAbort)runAbort.abort();return;}
   const v=bk$('gsCurator')?.value||'';
-  window.BK_WEB=v==='web|web';
+  window.BK_WEB=v==='web|web';window.BK_SUB=/^sub\|/.test(v)?v.slice(4):null;
+  if(window.BK_SUB==='setup'){gmSubSetup();return;}
   [['seed2','seed'],['cInstr2','cInstr'],['styleText2','styleText']].forEach(([a,b])=>{const A=bk$(a),B=bk$(b);if(A&&B)B.value=A.value;});
   // 글: 페르소나를 적었으면 그것, 비우면 기본 목소리 — 말투 고르는 칸은 없앴다
   {const ci=bk$('cInstr');if(ci&&!ci.value.trim())ci.value=BK_VOICE;bkRadio('cTone','custom');bkRadio('cLen','short');}
@@ -47,7 +48,7 @@ async function bkGo(){
   if(bk$('imgCount')&&bk$('gsCount'))bk$('imgCount').value=bk$('gsCount').value;
   const [pid,mid]=v.split('|');
   const labs=[...document.querySelectorAll('#engineRoom .model-cb')];const pick=labs.find(l=>l.dataset.pid===pid&&l.dataset.mid===mid);
-  if(pick&&!window.BK_WEB){labs.forEach(l=>{const i=l.querySelector('input');i.checked=l===pick;l.classList.toggle('sel',l===pick);});}
+  if(pick&&!window.BK_WEB&&!window.BK_SUB){labs.forEach(l=>{const i=l.querySelector('input');i.checked=l===pick;l.classList.toggle('sel',l===pick);});}
   if(!bk$('engineRoom').querySelector('input[name="imgEng"]:checked')){showToast('⚠️ 화가를 하나는 골라라');return;}
   bk$('bkOut').querySelector('.gs-empty')?.remove();
   const t=setInterval(()=>{bkBtn();if(!isRunning){clearInterval(t);bkBtn();}},400);
