@@ -3,7 +3,7 @@
    복사·붙여넣기 없음. API 키·요금 없음 — 각 구독의 사용 한도만 쓴다. */
 const PB_RELAY='http://127.0.0.1:8787';
 window.GM_SUB=window.GM_SUB||{ok:false,clis:{}};
-const GM_SUB_ORDER=['codex','claude','grok','gemini'];
+const GM_SUB_ORDER=['codex','grok','gemini'];
 const GM_SUB_NAMES={codex:'ChatGPT',claude:'Claude',grok:'Grok',gemini:'Gemini'};
 function gmSubCur(cli){const c=GM_SUB.clis[cli]||{};return {pid:'sub',cli,prov:{name:'💻 내 구독',vision:!!c.vision},model:{name:(GM_SUB_NAMES[cli]||cli)+' (구독)',vision:!!c.vision}};}
 async function gmSubStatus(){
@@ -18,7 +18,7 @@ function gmSubFirst(){return GM_SUB_ORDER.find(k=>GM_SUB.clis[k]?.ok)||null;}
 function gmSubOptions(){
   const g=document.createElement('optgroup');g.label='💻 내 구독 — 자동 (API 0원)';
   if(gmSubAny())GM_SUB_ORDER.filter(k=>GM_SUB.clis[k]?.ok).forEach(k=>g.appendChild(new Option(`💻 ${GM_SUB_NAMES[k]} — 내 구독으로`,'sub|'+k)));
-  else g.appendChild(new Option('💻 내 구독 (ChatGPT·Claude·Grok) — 처음 한 번 설치','sub|setup'));
+  else g.appendChild(new Option('💻 ChatGPT 구독으로 (API 0원) — 처음 한 번 연결','sub|setup'));
   return g;
 }
 // 지시문 → 중계 → 구독 AI → JSON
@@ -49,27 +49,43 @@ async function gmSubFallback(seed,box,signal,why){
   if(!k)throw new Error(why+' — API 잔액·한도 부족. 💻 내 구독 중계를 켜 두면 자동으로 넘어간다');
   showToast(`💸 API 잔액·한도 부족 — 💻 ${GM_SUB_NAMES[k]}(내 구독)으로 넘긴다`);return gmSubCurator(k,seed,box,signal);
 }
+// 🆓 무료 Gemini 키 — 설치 0, 결제 0 (Google AI Studio 무료 등급, 결제 안 붙인 프로젝트의 키)
+const GM_FREE_CUR='gemini|gem4h';
+function gmFreeOptions(){const g=document.createElement('optgroup');g.label='🆓 무료 — 설치 0 · 결제 0';
+  g.appendChild(new Option((getKey('gemini')?'🆓 ':'🆓 (키 넣기) ')+'Gemini 4 Hydrogen — 무료 키',GM_FREE_CUR));return g;}
+function gmFreeSetup(){
+  let m=document.getElementById('gmFreeModal');
+  if(!m){m=document.createElement('div');m.id='gmFreeModal';m.className='dk-modal';document.body.appendChild(m);
+    m.addEventListener('click',e=>{if(e.target===m||e.target.dataset.x)m.hidden=true;});}
+  m.innerHTML=`<div class="dk-box gm-sub"><div class="dk-hd"><b>🆓 무료 Gemini 키 넣기</b><small>${getKey('gemini')?'✅ 키 있음':'❌ 키 없음'}</small><button type="button" class="gs-btn" data-x="1">닫기</button></div>
+   <ol class="gm-steps">
+    <li><a class="gs-btn gs-go-big" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">🔑 Google AI Studio 열기</a> — 구글 계정으로 로그인.</li>
+    <li><b>Create API key</b>(API 키 만들기)를 누르고, 나온 키를 복사한다. <b>결제(카드)는 등록하지 마라</b> — 등록하면 무료가 아니다.</li>
+    <li>여기 붙여넣고 저장: <input id="gmFreeKey" class="inp" autocomplete="off" spellcheck="false" placeholder="AIza…" style="-webkit-text-security:disc;width:260px"> <button type="button" class="gs-btn" data-a="save">💾 저장</button></li>
+   </ol>
+   <p class="gs-mini">키는 이 브라우저 금고에만 산다. 무료 등급은 하루 사용 한도가 있고, 구글이 무료 사용 내용을 제품 개선에 쓸 수 있다. 예전에 결제를 붙인 프로젝트의 키라면 무료가 아니니 새 프로젝트에서 새 키를 만들어라.</p></div>`;
+  m.querySelector('[data-a=save]').onclick=async()=>{const v=m.querySelector('#gmFreeKey').value.trim();if(v.length<20)return showToast('키가 너무 짧다');
+    try{await keySet('gemini',v);}catch(e){return showToast('❌ '+e.message);}
+    m.hidden=true;if(typeof gsCurators==='function')gsCurators();const s=gs$('gsCurator');if(s){s.value=GM_FREE_CUR;GSLS.set('curator',GM_FREE_CUR);s.dispatchEvent(new Event('change'));}
+    if(typeof keyTest==='function')keyTest('gemini');};
+  m.hidden=false;setTimeout(()=>m.querySelector('#gmFreeKey')?.focus(),50);
+}
 // 처음 한 번 설치 안내
 function gmSubSetup(){
   let m=document.getElementById('gmSubModal');const mac=/Mac/i.test(navigator.platform||navigator.userAgent);
   if(!m){m=document.createElement('div');m.id='gmSubModal';m.className='dk-modal';document.body.appendChild(m);
     m.addEventListener('click',e=>{if(e.target===m||e.target.dataset.x)m.hidden=true;});}
-  const cmd=(t)=>`<code>${t}</code><button type="button" class="gs-btn gs-cp" data-c="${t.replace(/"/g,'&quot;')}">복사</button>`;
-  const tools=mac?[
-    ['ChatGPT','npm i -g @openai/codex','codex'],['Claude','curl -fsSL https://claude.ai/install.sh | bash','claude'],['Grok','curl -fsSL https://x.ai/cli/unified/install.sh | bash','grok']]:[
-    ['ChatGPT','npm i -g @openai/codex','codex'],['Claude','irm https://claude.ai/install.ps1 | iex','claude'],['Grok','irm https://x.ai/cli/unified/install.ps1 | iex','grok']];
-  const st=GM_SUB.ok?GM_SUB_ORDER.map(k=>`${GM_SUB.clis[k]?.ok?'✅':'—'} ${GM_SUB_NAMES[k]}`).join(' · '):'❌ 중계 꺼짐';
-  m.innerHTML=`<div class="dk-box gm-sub"><div class="dk-hd"><b>💻 내 구독으로 자동 발송</b><small>지금: ${st}</small><button type="button" class="gs-btn" data-x="1">닫기</button></div>
-   <p>형이 지시를 쓰고 <b>그린다</b>를 누르면, 형 PC의 작은 중계 프로그램이 ChatGPT·Claude·Grok <b>구독</b>에 보내고 답을 받아 바로 그린다. 처음 한 번만 아래를 하면 된다.</p>
-   <ol>
-    <li><b>Node.js</b>가 없으면 <a href="https://nodejs.org/" target="_blank" rel="noopener">nodejs.org</a>에서 LTS 설치.</li>
-    <li>쓰고 싶은 구독 도구를 깔고, 한 번 실행해서 <b>구독 계정으로 로그인</b>한다 (${mac?'터미널':'PowerShell'}에 붙여넣기):
-     <div class="gm-cmds">${tools.map(([n,i,r])=>`<div><b>${n}</b> ${cmd(i)} → ${cmd(r)} <small>로그인 후 창 닫기</small></div>`).join('')}</div></li>
-    <li><a class="gs-btn" href="relay/${mac?'picbook-relay-mac.command':'picbook-relay-windows.bat'}" download>⬇ 중계 프로그램 받기</a> → 더블클릭해서 켜 두기. 검은 창이 떠 있는 동안 작동한다.</li>
-    <li>여기서 <button type="button" class="gs-btn" data-a="re">🔄 다시 확인</button> → 텍스트 AI 목록에 <b>💻 ChatGPT — 내 구독으로</b> 같은 줄이 생긴다. 브라우저가 "로컬 네트워크 접근"을 물으면 <b>허용</b>.</li>
+  const on=gmSubAny();
+  m.innerHTML=`<div class="dk-box gm-sub"><div class="dk-hd"><b>💻 ChatGPT 구독으로 그리기</b><small>${on?'✅ 연결됨':'❌ 아직 연결 안 됨'}</small><button type="button" class="gs-btn" data-x="1">닫기</button></div>
+   <p>API 돈 안 쓰고 형의 <b>ChatGPT 구독</b>으로 글과 그림 지시를 만든다. 처음 한 번만 이렇게 하면 된다.</p>
+   <ol class="gm-steps">
+    <li><a class="gs-btn gs-go-big" href="relay/${mac?'picbook-relay-mac.command':'picbook-relay-windows.bat'}" download>⬇ 연결 파일 받기</a></li>
+    <li>받은 파일을 <b>더블클릭</b>한다.${mac?' (처음엔 <b>우클릭 → 열기</b>)':' "Windows의 PC 보호" 창이 뜨면 <b>추가 정보 → 실행</b>.'} 필요한 건 알아서 깐다.</li>
+    <li>브라우저에 ChatGPT 로그인 화면이 뜨면 <b>평소 계정으로 로그인</b>한다.</li>
+    <li>검은 창은 <b>켜 둔 채로</b> 이 페이지로 돌아온다. 끝.</li>
    </ol>
-   <p class="gs-mini">중계는 형 PC(127.0.0.1)에서만 듣고, 이 그림책 페이지에서 온 요청만 받는다. 키를 쓰지 않고 각 구독의 사용 한도만 쓴다. Meta AI는 공식 명령줄 도구가 없어 못 붙인다. 구독 AI는 아주 노골적인 글은 거절할 수 있다.</p></div>`;
-  m.querySelectorAll('.gs-cp').forEach(b=>b.onclick=()=>{navigator.clipboard.writeText(b.dataset.c).then(()=>showToast('📋 복사 — 붙여넣고 엔터'));});
+   <p>다음부터는 그림 그리기 전에 그 파일만 더블클릭하면 된다. <button type="button" class="gs-btn" data-a="re">🔄 연결 확인</button></p>
+   <p class="gs-mini">브라우저가 "로컬 네트워크 접근"을 물으면 허용. 연결 파일은 형 PC 안에서만 돌고, 이 그림책 페이지의 요청만 받는다. 구독 AI는 아주 노골적인 글은 거절할 수 있다. Grok 구독도 그 도구를 깔아 두면 목록에 저절로 뜬다.</p></div>`;
   m.querySelector('[data-a=re]').onclick=async()=>{await gmSubStatus();if(typeof gsCurators==='function')gsCurators();gmSubSetup();showToast(gmSubAny()?'✅ 구독 연결됨':'❌ 아직 안 보인다 — 중계 창이 켜져 있는지 봐라');};
   m.hidden=false;
 }

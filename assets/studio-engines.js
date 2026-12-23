@@ -3,7 +3,7 @@
 'use strict';
 // RunPod 서버리스 Z-Image Turbo (ComfyUI) — /run 넣고 /status 4초마다. 성인 가능
 async function genRunpodZImage(scene,ori,signal){
-  const key=getKey('runpod');if(!key)throw new Error('RunPod 키 필요 — ⚙️ 엔진실 🔑 칸');
+  const key=getKey('runpod');if(!key)throw new Error('RunPod 키 필요 — 🔑 API 키 칸');
   const EP='yz8615vlq4z14c',H={'Content-Type':'application/json',Authorization:'Bearer '+key};
   const [w,h]=ori==='portrait'?[832,1216]:ori==='square'?[1024,1024]:[1216,832];
   const prompt=(scene.prompt_natural||scene.prompt_tags||'')+' Clean image: no watermark, no signature, no logo, no text in any corner.';
@@ -46,7 +46,7 @@ const RP_VOL_DEF={rpsemireal:{steps:28,cfg:5.5},rpprimelust:{steps:25,cfg:3.5},r
 const RP_NEG_MIN='child, loli, teen, underage, lowres, bad anatomy, bad hands, worst quality, jpeg artifacts, watermark, text, signature';
 function rpVolCfg(){try{return JSON.parse(localStorage.getItem('gm_rp_cfg')||'{}')||{};}catch(e){return {};}}
 async function genRunpodVol(modelId,scene,ori,signal){
-  const key=getKey('runpod');if(!key)throw new Error('RunPod 키 필요 — ⚙️ 엔진실 🔑 칸');
+  const key=getKey('runpod');if(!key)throw new Error('RunPod 키 필요 — 🔑 API 키 칸');
   if(typeof RP_VOL_WF==='undefined'||!RP_VOL_WF[modelId])throw new Error('RunPod 볼륨: 워크플로 없음 ('+modelId+')');
   const wf=JSON.parse(JSON.stringify(RP_VOL_WF[modelId])),def=RP_VOL_DEF[modelId]||{},c=rpVolCfg();
   const [w,h]=ori==='portrait'?[832,1216]:ori==='square'?[1024,1024]:[1216,832];
@@ -63,7 +63,7 @@ async function genRunpodVol(modelId,scene,ori,signal){
 
 // Poe — 채팅 응답 속 그림 주소를 뽑는다. SFW 전용
 async function genPoe(scene,model,signal){
-  const key=getKey('poe');if(!key)throw new Error('Poe 키 필요 — ⚙️ 엔진실 🔑 칸');
+  const key=getKey('poe');if(!key)throw new Error('Poe 키 필요 — 🔑 API 키 칸');
   const d=await xJSON(await xFetch('https://api.poe.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({model,messages:[{role:'user',content:(scene.prompt_natural||scene.prompt_tags||'').slice(0,4000)}],stream:false})},'Poe',signal),'Poe');
   const c=d?.choices?.[0]?.message?.content;const txt=Array.isArray(c)?c.map(p=>p.text||p.image_url?.url||'').join(' '):String(c||'');
   const m=/(https?:\/\/[^\s)"'\]]+\.(?:png|jpe?g|webp)[^\s)"'\]]*)|(https?:\/\/[^\s)"'\]]+)|(data:image\/[^\s)"']+)/i.exec(txt);

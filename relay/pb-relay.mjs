@@ -21,8 +21,7 @@ const CLIS={
   codex:{name:'ChatGPT (Codex CLI)',bin:'codex',vision:true,
     // codex exec: 프롬프트 생략 시 stdin, -o 로 마지막 답만 파일로, 기본 읽기 전용 샌드박스
     run:({dir,imgs})=>({args:['exec','--skip-git-repo-check','--color','never','-o',path.join(dir,'out.txt'),...imgs.flatMap(f=>['-i',f]),'-'],stdin:true,outFile:path.join(dir,'out.txt')})},
-  claude:{name:'Claude (Claude Code)',bin:'claude',vision:false,
-    run:()=>({args:['-p','--output-format','text'],stdin:true})},
+  // Claude는 뺐다: Anthropic 문서가 제3자 앱이 구독 자격으로 요청을 중계하는 걸 허용하지 않는다 (code.claude.com/docs/en/legal-and-compliance)
   grok:{name:'Grok (Grok Build)',bin:'grok',vision:false,
     // grok -p 는 프롬프트를 인자로만 받는다 → 긴 지시문은 파일로 두고 읽게 한다
     run:({dir,prompt})=>{const f=path.join(dir,'prompt.txt');fs.writeFileSync(f,prompt);
