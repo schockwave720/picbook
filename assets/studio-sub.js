@@ -3,7 +3,7 @@
    복사·붙여넣기 없음. API 키·요금 없음 — 각 구독의 사용 한도만 쓴다. */
 const PB_RELAY='http://127.0.0.1:8787';
 window.GM_SUB=window.GM_SUB||{ok:false,clis:{}};
-const GM_SUB_ORDER=['codex','claude','grok','gemini'];
+const GM_SUB_ORDER=['codex','grok','gemini'];
 const GM_SUB_NAMES={codex:'ChatGPT',claude:'Claude',grok:'Grok',gemini:'Gemini'};
 function gmSubCur(cli){const c=GM_SUB.clis[cli]||{};return {pid:'sub',cli,prov:{name:'💻 내 구독',vision:!!c.vision},model:{name:(GM_SUB_NAMES[cli]||cli)+' (구독)',vision:!!c.vision}};}
 async function gmSubStatus(){
@@ -49,6 +49,27 @@ async function gmSubFallback(seed,box,signal,why){
   if(!k)throw new Error(why+' — API 잔액·한도 부족. 💻 내 구독 중계를 켜 두면 자동으로 넘어간다');
   showToast(`💸 API 잔액·한도 부족 — 💻 ${GM_SUB_NAMES[k]}(내 구독)으로 넘긴다`);return gmSubCurator(k,seed,box,signal);
 }
+// 🆓 무료 Gemini 키 — 설치 0, 결제 0 (Google AI Studio 무료 등급, 결제 안 붙인 프로젝트의 키)
+const GM_FREE_CUR='gemini|gem4h';
+function gmFreeOptions(){const g=document.createElement('optgroup');g.label='🆓 무료 — 설치 0 · 결제 0';
+  g.appendChild(new Option((getKey('gemini')?'🆓 ':'🆓 (키 넣기) ')+'Gemini 4 Hydrogen — 무료 키',GM_FREE_CUR));return g;}
+function gmFreeSetup(){
+  let m=document.getElementById('gmFreeModal');
+  if(!m){m=document.createElement('div');m.id='gmFreeModal';m.className='dk-modal';document.body.appendChild(m);
+    m.addEventListener('click',e=>{if(e.target===m||e.target.dataset.x)m.hidden=true;});}
+  m.innerHTML=`<div class="dk-box gm-sub"><div class="dk-hd"><b>🆓 무료 Gemini 키 넣기</b><small>${getKey('gemini')?'✅ 키 있음':'❌ 키 없음'}</small><button type="button" class="gs-btn" data-x="1">닫기</button></div>
+   <ol class="gm-steps">
+    <li><a class="gs-btn gs-go-big" href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">🔑 Google AI Studio 열기</a> — 구글 계정으로 로그인.</li>
+    <li><b>Create API key</b>(API 키 만들기)를 누르고, 나온 키를 복사한다. <b>결제(카드)는 등록하지 마라</b> — 등록하면 무료가 아니다.</li>
+    <li>여기 붙여넣고 저장: <input id="gmFreeKey" class="inp" autocomplete="off" spellcheck="false" placeholder="AIza…" style="-webkit-text-security:disc;width:260px"> <button type="button" class="gs-btn" data-a="save">💾 저장</button></li>
+   </ol>
+   <p class="gs-mini">키는 이 브라우저 금고에만 산다. 무료 등급은 하루 사용 한도가 있고, 구글이 무료 사용 내용을 제품 개선에 쓸 수 있다. 예전에 결제를 붙인 프로젝트의 키라면 무료가 아니니 새 프로젝트에서 새 키를 만들어라.</p></div>`;
+  m.querySelector('[data-a=save]').onclick=async()=>{const v=m.querySelector('#gmFreeKey').value.trim();if(v.length<20)return showToast('키가 너무 짧다');
+    try{await keySet('gemini',v);}catch(e){return showToast('❌ '+e.message);}
+    m.hidden=true;if(typeof gsCurators==='function')gsCurators();const s=gs$('gsCurator');if(s){s.value=GM_FREE_CUR;GSLS.set('curator',GM_FREE_CUR);s.dispatchEvent(new Event('change'));}
+    if(typeof keyTest==='function')keyTest('gemini');};
+  m.hidden=false;setTimeout(()=>m.querySelector('#gmFreeKey')?.focus(),50);
+}
 // 처음 한 번 설치 안내
 function gmSubSetup(){
   let m=document.getElementById('gmSubModal');const mac=/Mac/i.test(navigator.platform||navigator.userAgent);
@@ -64,7 +85,7 @@ function gmSubSetup(){
     <li>검은 창은 <b>켜 둔 채로</b> 이 페이지로 돌아온다. 끝.</li>
    </ol>
    <p>다음부터는 그림 그리기 전에 그 파일만 더블클릭하면 된다. <button type="button" class="gs-btn" data-a="re">🔄 연결 확인</button></p>
-   <p class="gs-mini">브라우저가 "로컬 네트워크 접근"을 물으면 허용. 연결 파일은 형 PC 안에서만 돌고, 이 그림책 페이지의 요청만 받는다. 구독 AI는 아주 노골적인 글은 거절할 수 있다. Claude·Grok 구독도 그 도구를 깔아 두면 목록에 저절로 뜬다.</p></div>`;
+   <p class="gs-mini">브라우저가 "로컬 네트워크 접근"을 물으면 허용. 연결 파일은 형 PC 안에서만 돌고, 이 그림책 페이지의 요청만 받는다. 구독 AI는 아주 노골적인 글은 거절할 수 있다. Grok 구독도 그 도구를 깔아 두면 목록에 저절로 뜬다.</p></div>`;
   m.querySelector('[data-a=re]').onclick=async()=>{await gmSubStatus();if(typeof gsCurators==='function')gsCurators();gmSubSetup();showToast(gmSubAny()?'✅ 구독 연결됨':'❌ 아직 안 보인다 — 중계 창이 켜져 있는지 봐라');};
   m.hidden=false;
 }

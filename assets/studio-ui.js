@@ -143,16 +143,18 @@ function gsCurators(){
   const sel=gs$('gsCurator');sel.replaceChildren();
   const hid=typeof deskHidden==='function'?deskHidden():new Set();let rec=[];try{rec=JSON.parse(localStorage.getItem('pb_cur_rec')||'[]');}catch(e){}
   const allProv=localStorage.getItem('pb_cur_allprov')==='1';const bad=typeof deskBad==='function'?deskBad():new Set();const PV=typeof DESK_PROV!=='undefined'?DESK_PROV:null;
-  const labs=[...document.querySelectorAll('#engineRoom .model-cb')].filter(l=>{const pid=l.dataset.pid;if(PV&&!allProv&&!PV.includes(pid))return false;const mm=PROVIDERS[pid]?.models.find(x=>x.id===l.dataset.mid);return !(mm&&(hid.has(pid+'|'+mm.m)||bad.has(pid+'|'+mm.m)||mm.ghost));});
+  const labs=[...document.querySelectorAll('#engineRoom .model-cb')].filter(l=>{const pid=l.dataset.pid;if(PV&&!allProv&&!PV.includes(pid))return false;if(typeof GM_FREE_CUR!=='undefined'&&pid+'|'+l.dataset.mid===GM_FREE_CUR)return false;const mm=PROVIDERS[pid]?.models.find(x=>x.id===l.dataset.mid);return !(mm&&(hid.has(pid+'|'+mm.m)||bad.has(pid+'|'+mm.m)||mm.ghost));});
   const opt=l=>{const p=PROVIDERS[l.dataset.pid];return new Option(`${p?.name||l.dataset.pid} · ${(l.childNodes[1]?.textContent||l.dataset.mid).trim()}`,l.dataset.pid+'|'+l.dataset.mid);};
   const isRec=l=>{const v=l.dataset.pid+'|'+l.dataset.mid;if(typeof DESK_DEF_CUR!=='undefined'&&v===DESK_DEF_CUR)return true;const mm=PROVIDERS[l.dataset.pid]?.models.find(x=>x.id===l.dataset.mid);return l.dataset.pid==='openrouter'&&mm&&rec.includes(mm.m);};
   const g1=document.createElement('optgroup');g1.label='⭐ 추천 — 싸고 쓸 만함 · 무료 · 최신';labs.filter(isRec).forEach(l=>g1.appendChild(opt(l)));
   const g2=typeof gmSubOptions==='function'?gmSubOptions():document.createElement('optgroup');
   const g3=document.createElement('optgroup');g3.label='전체';labs.filter(l=>!isRec(l)).forEach(l=>g3.appendChild(opt(l)));
-  [g1,g2,g3].forEach(g=>g.children.length&&sel.appendChild(g));
+  const g0=typeof gmFreeOptions==='function'?gmFreeOptions():document.createElement('optgroup');
+  [g0,g1,g2,g3].forEach(g=>g.children.length&&sel.appendChild(g));
+  const fk='pb_freedef_'+(typeof pbMode==='function'?pbMode():'');if(!localStorage.getItem(fk)&&typeof GM_FREE_CUR!=='undefined'){localStorage.setItem(fk,'1');GSLS.set('curator',GM_FREE_CUR);}
   const keep=GSLS.get('curator','');const vals=[...sel.options].map(o=>o.value);
   sel.value=vals.includes(keep)&&keep!=='sub|setup'?keep:(typeof DESK_DEF_CUR!=='undefined'&&vals.includes(DESK_DEF_CUR)?DESK_DEF_CUR:(vals.find(v=>v.startsWith('openrouter|'))||vals.find(v=>v!=='web|web')||vals[0]));
-  sel.onchange=()=>{if(sel.value==='sub|setup'){gmSubSetup();return;}GSLS.set('curator',sel.value);};
+  sel.onchange=()=>{if(sel.value==='sub|setup'){gmSubSetup();return;}GSLS.set('curator',sel.value);if(typeof GM_FREE_CUR!=='undefined'&&sel.value===GM_FREE_CUR&&!getKey('gemini'))gmFreeSetup();};
   const s2=gs$('gsCurator2');if(s2){s2.replaceChildren(new Option('— 큐레이터 하나만 —',''),...[...sel.options].map(o=>new Option(o.textContent,o.value)));
     const k2=GSLS.get('curator2','');s2.value=[...s2.options].some(o=>o.value===k2)?k2:'';s2.onchange=()=>GSLS.set('curator2',s2.value);}
 }
@@ -202,6 +204,7 @@ async function gsRun(preset){
   let seed=gs$('seed2').value.trim();if(!seed&&!hasMat&&!preset){showToast('⚠️ 주제부터 던지거나 📎 재료를 올려라');gs$('seed2').focus();return;}
   if(!seed)seed='(주제 없음 — 올린 재료가 곧 주제다. 재료에서 가장 꼴리는 각도를 네가 잡아라.)';
   const upImgs=GS.mode!=='issue'&&hasMat&&gmAsis()?GS.mat.imgs.slice():[];if(typeof gmNaiRef==='function')gmNaiRef();
+  if(!preset&&typeof GM_FREE_CUR!=='undefined'&&gs$('gsCurator').value===GM_FREE_CUR&&!getKey('gemini')){gmFreeSetup();return;}
   const curs=preset?[{pid:'card',prov:{name:'📥 카드'},model:{name:'불러온 레시피'}}]:gsCuratorList();if(!curs.length){showToast('⚠️ 텍스트 AI(글 AI)을 골라라 — ⚙️ 엔진실에서 키부터');return;}
   const engines=[...document.querySelectorAll('#engineRoom input[name="imgEng"]:checked')].map(c=>c.value);
   if(!engines.length&&!(hasMat&&gmAsis())){showToast('⚠️ 화가를 하나는 골라라');return;}
