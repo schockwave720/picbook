@@ -126,6 +126,7 @@ function gsEngKey(v){if(v==='webpaint')return '';if(/^rp/.test(v))return 'runpod
 function gsEngines(){
   const box=gs$('gsEngines');box.replaceChildren();const MAG=pbMode()==='mag';const want=new Set(GSLS.get('engines',['nai']));let last='';
   document.querySelectorAll('#engineRoom input[name="imgEng"]').forEach(inp=>{
+    if(inp.value==='webpaint'){inp.checked=false;return;}
     const grid=inp.closest('.optgrid');const hd=(grid?.previousElementSibling?.textContent||'').replace(/\s+/g,' ').trim();
     if(hd&&hd!==last){last=hd;const h=document.createElement('div');h.className='gs-chip-h';h.textContent=hd.split('—')[0].replace(/[⚓]/g,'').trim();box.appendChild(h);}
     if(MAG)inp.checked=want.has(inp.value);inp.closest('.opt')?.classList.toggle('sel',inp.checked);
@@ -146,18 +147,18 @@ function gsCurators(){
   const opt=l=>{const p=PROVIDERS[l.dataset.pid];return new Option(`${p?.name||l.dataset.pid} · ${(l.childNodes[1]?.textContent||l.dataset.mid).trim()}`,l.dataset.pid+'|'+l.dataset.mid);};
   const isRec=l=>{const v=l.dataset.pid+'|'+l.dataset.mid;if(typeof DESK_DEF_CUR!=='undefined'&&v===DESK_DEF_CUR)return true;const mm=PROVIDERS[l.dataset.pid]?.models.find(x=>x.id===l.dataset.mid);return l.dataset.pid==='openrouter'&&mm&&rec.includes(mm.m);};
   const g1=document.createElement('optgroup');g1.label='⭐ 추천 — 싸고 쓸 만함 · 무료 · 최신';labs.filter(isRec).forEach(l=>g1.appendChild(opt(l)));
-  const g2=document.createElement('optgroup');g2.label='🌐 구독 웹 (API 0원 · 복사·붙여넣기)';if(typeof GM_WEB_CUR!=='undefined')g2.appendChild(new Option('🌐 웹 큐레이터 — ChatGPT·Gemini·Claude·Meta·Grok','web|web'));
+  const g2=typeof gmSubOptions==='function'?gmSubOptions():document.createElement('optgroup');
   const g3=document.createElement('optgroup');g3.label='전체';labs.filter(l=>!isRec(l)).forEach(l=>g3.appendChild(opt(l)));
   [g1,g2,g3].forEach(g=>g.children.length&&sel.appendChild(g));
   const keep=GSLS.get('curator','');const vals=[...sel.options].map(o=>o.value);
-  sel.value=vals.includes(keep)?keep:(typeof DESK_DEF_CUR!=='undefined'&&vals.includes(DESK_DEF_CUR)?DESK_DEF_CUR:(vals.find(v=>v.startsWith('openrouter|'))||vals.find(v=>v!=='web|web')||vals[0]));
-  sel.onchange=()=>{GSLS.set('curator',sel.value);};
+  sel.value=vals.includes(keep)&&keep!=='sub|setup'?keep:(typeof DESK_DEF_CUR!=='undefined'&&vals.includes(DESK_DEF_CUR)?DESK_DEF_CUR:(vals.find(v=>v.startsWith('openrouter|'))||vals.find(v=>v!=='web|web')||vals[0]));
+  sel.onchange=()=>{if(sel.value==='sub|setup'){gmSubSetup();return;}GSLS.set('curator',sel.value);};
   const s2=gs$('gsCurator2');if(s2){s2.replaceChildren(new Option('— 큐레이터 하나만 —',''),...[...sel.options].map(o=>new Option(o.textContent,o.value)));
     const k2=GSLS.get('curator2','');s2.value=[...s2.options].some(o=>o.value===k2)?k2:'';s2.onchange=()=>GSLS.set('curator2',s2.value);}
 }
 // 잔액·한도 부족이면 그 지면 자리에서 바로 🌐 웹 화가로
-async function gsGenOrWeb(pg,eng,sc,ori,signal){try{return await genImage0(eng,sc,ori,signal);}catch(e){if(signal?.aborted||!gmCreditErr(e))throw e;showToast('💸 '+engLabel(eng)+' API 잔액·한도 부족 — 🌐 웹 화가(구독)로 넘긴다');return gsWebPaint({...sc,orientation:ori,_why:engLabel(eng)+' 잔액 부족'},pg,signal);}}
-function gsCurOf(v){if(v==='web|web'&&typeof GM_WEB_CUR!=='undefined')return GM_WEB_CUR;const [pid,mid]=(v||'').split('|');const prov=PROVIDERS[pid];const model=prov?.models.find(m=>m.id===mid);return model?{pid,prov,model}:null;}
+async function gsGenOrWeb(pg,eng,sc,ori,signal){try{return await genImage0(eng,sc,ori,signal);}catch(e){if(signal?.aborted||!gmCreditErr(e))throw e;throw new Error(engLabel(eng)+' API 잔액·한도 부족 — 충전하거나 다른 그림 AI(NovelAI 구독 등)로');}}
+function gsCurOf(v){if(/^sub\|/.test(v||'')&&typeof gmSubCur==='function')return v==='sub|setup'?{pid:'sub',cli:'setup',prov:{name:'💻 내 구독'},model:{name:'설치 필요'}}:gmSubCur(v.slice(4));if(v==='web|web'&&typeof GM_WEB_CUR!=='undefined')return GM_WEB_CUR;const [pid,mid]=(v||'').split('|');const prov=PROVIDERS[pid];const model=prov?.models.find(m=>m.id===mid);return model?{pid,prov,model}:null;}
 function gsCuratorList(){const a=gsCurOf(gs$('gsCurator').value),v2=gs$('gsCurator2')?.value,b=v2&&v2!==gs$('gsCurator').value?gsCurOf(v2):null;return [a,b].filter(Boolean);}
 function gsCurator(){const [pid,mid]=gs$('gsCurator').value.split('|');const prov=PROVIDERS[pid];const model=prov?.models.find(m=>m.id===mid);return model?{pid,prov,model}:null;}
 function gsSeg(id,fn){const w=gs$(id);w.querySelectorAll('button').forEach(b=>b.onclick=()=>{w.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset);});}
@@ -220,12 +221,13 @@ async function gsRun(preset){
     let plan;
     try{
       if(preset)plan=JSON.parse(JSON.stringify(preset));
+      else if(cur.pid==='sub'){wait.remove();if(cur.cli==='setup'){gmSubSetup();throw new Error('💻 내 구독 — 처음 한 번 설치가 필요하다');}plan=await gmSubCurator(cur.cli,seed,box,signal);box.appendChild(wait);}
       else if(cur.pid==='web'){wait.textContent='🌐 웹 텍스트 AI의 답을 기다린다…';plan=await gsWebCurator(seed,box,signal);}
       else{try{plan=await callCurator(cur.pid,cur.model,seed,signal);}
       catch(e){if(signal.aborted)throw e;
-        if(gmCreditErr(e)){showToast('💸 '+cur.model.name+' API 잔액·한도 부족 — 🌐 웹 텍스트 AI(구독)으로 넘긴다');wait.textContent='🌐 웹 텍스트 AI의 답을 기다린다…';plan=await gsWebCurator(seed,box,signal);}
+        if(gmCreditErr(e)){wait.remove();plan=await gmSubFallback(seed,box,signal,cur.model.name);box.appendChild(wait);}
         else plan=await callCurator(cur.pid,cur.model,seed,signal,RAW_RETRY);}}
-    }catch(e){wait.outerHTML=`<div class="gs-err">❌ 텍스트 AI ${gsEsc(cur.model.name)}: ${gsEsc(e.message)}<br><small>다른 텍스트 AI을 고르거나 ⚙️ 엔진실에서 키를 확인해라.</small></div>`;return;}
+    }catch(e){wait.outerHTML=`<div class="gs-err">❌ 텍스트 AI ${gsEsc(cur.model.name)}: ${gsEsc(e.message)}<br><small>다른 텍스트 AI를 고르거나 🔑 API 키를 확인해라.</small></div>`;return;}
     wait.remove();
     if(GS.run!==run)return;
     (plan.scenes||[]).forEach(sc=>{ // 🎞️ 콘티: 칸 좌표 정리 (picbook과 같은 규칙)
