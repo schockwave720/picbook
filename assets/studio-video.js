@@ -1,5 +1,5 @@
 /* 🎬 그림 → 영상 — 그림책의 그림마다 단추 하나. 누르면 그 그림이 첫 장면이 되어 소리까지 붙은 mp4로 움직인다.
-   엔진 둘: 🌊 WaveSpeed MiniMax H3 (쉬움) · 🏃 RunPod 서버리스 H3 PRISM (쌈, 자기 엔드포인트)
+   엔진 셋: 💻 Grok 구독 (API 0원, PC 중계 필요 — relay/pb-relay.mjs의 /video) · 🌊 WaveSpeed MiniMax H3 (쉬움) · 🏃 RunPod 서버리스 H3 PRISM (쌈, 자기 엔드포인트)
    키는 다른 화가와 똑같이 이 브라우저의 금고에서만 꺼낸다. */
 'use strict';
 const PV_WS='https://api.wavespeed.ai/api/v3/';
@@ -9,12 +9,15 @@ const PV_LS='pb_vid_cfg',PV_PEND='pb_vid_pending';
 const PV_MAX_WAIT=20*60*1000;
 const PV_SRC=window.PV_SRC=new Set(); // 저장할 때 mp4로 알아보게
 const PV_ENG={
+  gk:{name:'💻 Grok 구독',ttl:12*3600e3,cost:()=>'구독 한도로'}, // 키 없음. Grok 도구는 6초·10초만 된다
   ws:{key:'wavespeed',name:'🌊 WaveSpeed',ttl:24*3600e3,cost:s=>'$'+(s*PV_WS_PER_SEC).toFixed(2)},
   rp:{key:'runpod',name:'🏃 RunPod',ttl:25*60e3,cost:s=>'약 $'+(s*0.014).toFixed(2)}, // 실측 평균 4~6.6초 $0.05~0.07
 };
 function pvCfg(){try{return JSON.parse(localStorage.getItem(PV_LS)||'{}')||{};}catch(e){return {};}}
 function pvCfgSet(o){localStorage.setItem(PV_LS,JSON.stringify({...pvCfg(),...o}));}
-function pvEngine(){const e=pvCfg().eng;if(PV_ENG[e])return e;return !getKey('wavespeed')&&getKey('runpod')?'rp':'ws';}
+function pvGrokOn(){return !!(window.GM_SUB?.ok&&GM_SUB.clis?.grok?.ok);}
+function pvSec(eng,sec){return eng==='gk'&&sec<10?6:sec;}
+function pvEngine(){const e=pvCfg().eng;if(PV_ENG[e])return e;if(pvGrokOn())return 'gk';return !getKey('wavespeed')&&getKey('runpod')?'rp':'ws';}
 
 // ── 이미 돈 낸 작업 장부: 새로고침하거나 새 그림책을 시작해도 결과를 잃지 않게
 function pvPend(){try{return JSON.parse(localStorage.getItem(PV_PEND)||'[]').filter(p=>PV_ENG[p.eng]&&Date.now()-p.ts<PV_ENG[p.eng].ttl);}catch(e){return [];}}
@@ -34,6 +37,7 @@ function pvPrompt(c,motion){
 function pvPlan(c,motion){ // 엔진·모델 결정 → {eng, model} 또는 오류
   const adult=c.vidHeat==='raw';
   if(adult&&PV_MINOR.test(pvSceneText(c,motion)))throw new Error('🔞 노골 수위는 성인 인물만 — 미성년으로 읽히는 말이 있어 영상으로 안 만든다');
+  if(pvEngine()==='gk')return {eng:'gk',model:'grok'}; // Grok은 자체 검열이 있으니 올린 그림도 된다
   if(c.vidRef){if(!getKey('wavespeed'))throw new Error('올린 그림이 바탕이면 WaveSpeed 표준 모델로만 만든다 — WaveSpeed 키를 넣어라');return {eng:'ws',model:PV_WS_STD};}
   const eng=pvEngine();
   return {eng,model:eng==='ws'?(adult?PV_WS_ADULT:PV_WS_STD):'prism'};
@@ -82,6 +86,29 @@ async function pvStartRP(img,prompt,sec,key,ep){
   const d=await pvPost('https://api.runpod.ai/v2/'+ep+'/run',key,{input:{workflow:pvWorkflow(prompt,w,h,pvFrames(sec)),images:[{name:'src.png',image:b64}]}},'RunPod');
   if(!d?.id)throw new Error('RunPod: 작업 번호가 안 왔다');return d.id;
 }
+async function pvStartGK(img,prompt,sec){
+  const st=await gmSubStatus();
+  if(!st.ok||!st.clis.grok?.ok){pvGrokSetup();throw new Error(st.ok?'Grok 도구가 아직 없다 — 열린 창대로 한 번만 연결해라':'Grok 연결이 꺼져 있다 — PC에서 연결 파일을 더블클릭해라');}
+  if(!st.video){pvGrokSetup();throw new Error('켜져 있는 연결 창이 옛 버전이다 — 닫고 Grok 연결 파일로 다시 켜라');}
+  const image=await pvB64(await srcToBlob(img.src));
+  const d=await pvRelay('/video',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image,prompt,sec})});
+  return d.id;
+}
+async function pvRelay(p,opts){let r;try{r=await fetch(PB_RELAY+p,opts);}catch(e){throw new Error('Grok 연결 창이 꺼졌다 — 켜면 이어서 받는다');}
+  const d=await r.json().catch(()=>({}));if(r.status===404)throw new PvDead(d.error||'영상 기록이 없다');if(!d.ok)throw new Error(d.error||'Grok 연결 오류');return d;}
+function pvGrokSetup(){
+  let m=document.getElementById('pvGrokModal');const mac=/Mac/i.test(navigator.platform||navigator.userAgent);
+  if(!m){m=el('div','dk-modal');m.id='pvGrokModal';document.body.appendChild(m);m.addEventListener('click',e=>{if(e.target===m||e.target.dataset.x)m.hidden=true;});}
+  m.innerHTML=`<div class="dk-box gm-sub"><div class="dk-hd"><b>💻 Grok 구독으로 영상 만들기</b><small>${pvGrokOn()?'✅ 연결됨':'❌ 아직 연결 안 됨'}</small><button type="button" class="gs-btn" data-x="1">닫기</button></div>
+   <ol class="gm-steps">
+    <li><a class="gs-btn gs-go-big" href="relay/${mac?'picbook-grok-mac.command':'picbook-grok-windows.bat'}" download>⬇ Grok 연결 파일 받기</a></li>
+    <li>받은 파일을 <b>더블클릭</b>한다.${mac?' (처음엔 <b>우클릭 → 열기</b>)':' "Windows의 PC 보호" 창이 뜨면 <b>추가 정보 → 실행</b>.'} 다른 연결 창이 켜져 있으면 먼저 닫는다.</li>
+    <li>로그인 화면이 뜨면 <b>Grok 구독이 있는 계정</b>으로 로그인한다.</li>
+    <li>검은 창은 <b>켜 둔 채로</b> 돌아와 🎬 만들기를 다시 누른다.</li>
+   </ol>
+   <p class="gs-mini">xAI 공식 도구(Grok Build)를 쓴다. 영상은 SuperGrok 이상 유료 구독에서만 되고, 구독 사용 한도를 쓴다. 노골적인 그림은 Grok이 거절한다. PC에서만 된다.</p></div>`;
+  m.hidden=false;
+}
 function pvRpOut(o){ // 핸들러마다 담는 칸이 달라서 다 뒤진다
   if(!o)return null;if(typeof o==='string')return /^https:|^data:video/.test(o)?o:o.length>1000?'data:video/mp4;base64,'+o:null;
   for(const v of [o.video,o.video_url,o.url,o.data,...[o.videos,o.images,o.gifs].flatMap(a=>Array.isArray(a)?a:[])]){const r=v&&(typeof v==='object'?pvRpOut(v):pvRpOut(String(v)));if(r)return r;}
@@ -89,6 +116,7 @@ function pvRpOut(o){ // 핸들러마다 담는 칸이 달라서 다 뒤진다
 }
 class PvDead extends Error{} // 회사가 "실패"라고 확정한 경우만 장부에서 지운다
 async function pvOnce(p,key){ // → 영상 주소 또는 null(아직)
+  if(p.eng==='gk'){const d=await pvRelay('/video/'+p.id,{cache:'no-store'});if(d.status==='failed')throw new PvDead(d.error||'실패');return d.status==='done'?PB_RELAY+'/video/'+p.id+'.mp4':null;}
   const url=p.eng==='ws'?PV_WS+'predictions/'+p.id+'/result':'https://api.runpod.ai/v2/'+p.ep+'/status/'+p.id;
   const r=await fetchWithTimeout(url,{headers:{Authorization:'Bearer '+key}},60000,undefined,0);
   if(r.status===404)throw new PvDead('작업 기록이 없다 (보관 기간이 지났다)');
@@ -139,23 +167,23 @@ function pvMount(slot,c){
   const inp=document.createElement('textarea');inp.rows=2;inp.className='gs-in';inp.placeholder='어떻게 움직일까 — 비우면 그림 보고 알아서';
   const row=el('div','pv-row');
   const len=document.createElement('select');len.className='gs-in';[[5,'5초'],[10,'10초']].forEach(([v,t])=>len.appendChild(new Option(t,v)));len.value=pvCfg().sec===10?'10':'5';
-  const eng=document.createElement('select');eng.className='gs-in';eng.appendChild(new Option('🌊 WaveSpeed — 쉬움','ws'));eng.appendChild(new Option('🏃 RunPod — 쌈, 첫 편 느림','rp'));
+  const eng=document.createElement('select');eng.className='gs-in';eng.appendChild(new Option('💻 Grok 구독 — API 0원','gk'));eng.appendChild(new Option('🌊 WaveSpeed — 쉬움','ws'));eng.appendChild(new Option('🏃 RunPod — 쌈, 첫 편 느림','rp'));
   const go=el('button','pv-go');const st=el('div','pv-st');
-  const paint=()=>{eng.value=c.vidRef?'ws':pvEngine();eng.disabled=!!c.vidRef;eng.title=c.vidRef?'올린 그림이 바탕이라 WaveSpeed 표준 모델로만 만든다':'';go.textContent='🎬 만들기 · '+PV_ENG[eng.value].cost(+len.value);};
+  const paint=()=>{const e0=pvEngine();eng.value=c.vidRef&&e0==='rp'?'ws':e0;eng.querySelector('[value=rp]').disabled=!!c.vidRef;len.options[0].text=eng.value==='gk'?'6초':'5초';go.textContent='🎬 만들기 · '+PV_ENG[eng.value].cost(+len.value);};
   len.addEventListener('change',()=>{pvCfgSet({sec:+len.value});paint();});
   eng.addEventListener('change',()=>{pvCfgSet({eng:eng.value});paint();});
   go.addEventListener('click',async()=>{
-    if(go.disabled)return;go.disabled=true;const im=slot.querySelector('img'),motion=inp.value.trim(),sec=+len.value;st.className='pv-st';
+    if(go.disabled)return;go.disabled=true;const im=slot.querySelector('img'),motion=inp.value.trim();st.className='pv-st';
     try{
-      if(!await vaultEnsure('영상을 만들려면 키 금고를 열어라'))throw new Error('금고가 잠겨 있다');
-      const plan=pvPlan(c,motion),E=PV_ENG[plan.eng],key=getKey(E.key);
-      if(!key){deskKeys();throw new Error(E.name+' 키가 없다 — 열린 창에 넣고 다시 눌러라');}
+      if(pvEngine()!=='gk'&&!await vaultEnsure('영상을 만들려면 키 금고를 열어라'))throw new Error('금고가 잠겨 있다');
+      const plan=pvPlan(c,motion),E=PV_ENG[plan.eng],key=E.key?getKey(E.key):'',sec=pvSec(plan.eng,+len.value);
+      if(E.key&&!key){deskKeys();throw new Error(E.name+' 키가 없다 — 열린 창에 넣고 다시 눌러라');}
       st.textContent='⏫ 그림 보내는 중…';
       const ep=plan.eng==='rp'?pvRpEp():undefined,prompt=pvPrompt(c,motion);
-      const id=plan.eng==='ws'?await pvStartWS(im,plan.model,prompt,sec,key):await pvStartRP(im,prompt,sec,key,ep);
+      const id=plan.eng==='gk'?await pvStartGK(im,prompt,sec):plan.eng==='ws'?await pvStartWS(im,plan.model,prompt,sec,key):await pvStartRP(im,prompt,sec,key,ep);
       const p={id,eng:plan.eng,ep,sec,title:c.title||'영상',fname:safeName(c.fname+'_'+sec+'s_'+id.slice(-4)),ts:Date.now()};pvPendAdd(p);
       await pvFinish(p,key,out,st);st.textContent='';
-    }catch(e){st.className='pv-st bad';st.textContent='❌ '+(gmCreditErr(e)?'잔액 부족 — 충전하거나 다른 엔진으로 ('+e.message.slice(0,80)+')':e.message);}
+    }catch(e){st.className='pv-st bad';st.textContent='❌ '+(pvEngine()!=='gk'&&gmCreditErr(e)?'잔액 부족 — 충전하거나 다른 엔진으로 ('+e.message.slice(0,80)+')':e.message);}
     go.disabled=false;
   });
   row.append(len,eng,go);panel.append(inp,row,st);wrap.append(open,panel,out);slot.appendChild(wrap);
@@ -169,8 +197,8 @@ function pvResume(){
   const list=pvPend();if(!list.length||pbMode()!=='book')return;
   const gal=document.getElementById('gallery');const c=el('div','scene pv-lone pv-resume');const b=el('button','pv-go',`🎬 못 받은 영상 ${list.length}편 받기`);const st=el('div','pv-st'),out=el('div','pv-out');
   b.addEventListener('click',async()=>{b.disabled=true;
-    if(!await vaultEnsure('영상을 받으려면 키 금고를 열어라')){b.disabled=false;return;}
-    const errs=[];for(const p of pvPend()){const key=getKey(PV_ENG[p.eng].key);if(!key){errs.push(PV_ENG[p.eng].name+' 키 없음');continue;}try{await pvFinish(p,key,out,st);}catch(e){errs.push(e.message);}}
+    if(pvPend().some(p=>PV_ENG[p.eng].key)&&!await vaultEnsure('영상을 받으려면 키 금고를 열어라')){b.disabled=false;return;}
+    const errs=[];for(const p of pvPend()){const K=PV_ENG[p.eng].key,key=K?getKey(K):'';if(K&&!key){errs.push(PV_ENG[p.eng].name+' 키 없음');continue;}try{await pvFinish(p,key,out,st);}catch(e){errs.push(e.message);}}
     st.className='pv-st'+(errs.length?' bad':'');st.textContent=errs.length?'❌ '+errs.join(' · '):'';if(!errs.length)b.remove();else b.disabled=false;});
   c.append(b,st,out);gal.appendChild(c);
 }
