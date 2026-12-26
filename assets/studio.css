@@ -230,7 +230,8 @@ body:not(.bk-prompts) #bkOut .scene-body>div:not(.imgs)>*:not(.commentary){displ
 .gs-psave{display:flex;gap:5px;width:100%;margin-top:2px}
 .gs-psave .gs-pname{flex:1;min-width:0;font-size:11.5px;padding:4px 8px}
 .gs-psave .gs-btn{font-size:11px;padding:4px 10px;white-space:nowrap}
-.gs-main{grid-template-columns:340px minmax(0,1fr);max-width:none}
+.gs-main{max-width:none}
+@media(min-width:1001px){.gs-main{grid-template-columns:340px minmax(0,1fr)}}
 .gs-fold{position:fixed;left:0;top:50%;z-index:70;transform:translateY(-50%);background:rgba(20,18,20,.85);border:1px solid rgba(232,201,138,.35);border-left:0;color:#e8c98a;font-size:12px;padding:14px 5px;border-radius:0 8px 8px 0;cursor:pointer}
 body.desk-folded .gs-main{grid-template-columns:minmax(0,1fr)}
 body.desk-folded .gs-desk{display:none}
@@ -248,3 +249,22 @@ body.desk-folded .gs-desk{display:none}
 .dk-keys>summary{display:none}
 .gm-steps li{margin:8px 0;line-height:1.6}
 .gs-go-big{display:inline-block;font-size:16px;padding:10px 22px;background:#e8467c;color:#fff;border-radius:8px;text-decoration:none;font-weight:700}
+
+/* ── 🎬 그림 → 영상 ── */
+.pv{padding:0 8px 8px}
+.pv-open{width:100%;padding:9px;border:1px solid rgba(94,234,212,.35);border-radius:8px;background:rgba(94,234,212,.08);color:#5eead4;font-weight:600;font-size:13px;font-family:inherit;cursor:pointer}
+.pv-panel{margin-top:8px}
+.pv-panel[hidden]{display:none}
+.pv-panel textarea{width:100%;box-sizing:border-box}
+.pv-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.pv-row select{flex:1 1 90px;width:auto;min-width:0}
+.pv-go{flex:1 1 150px;padding:9px 14px;border:0;border-radius:8px;background:#e8467c;color:#fff;font-weight:700;font-size:13px;font-family:inherit;cursor:pointer}
+.pv-go:disabled{opacity:.5;cursor:default}
+.pv-st{font-size:12px;color:#bdb4a8;margin-top:6px;overflow-wrap:anywhere}
+.pv-st.bad{color:#ff8f8f}
+.pv-done{margin-top:8px}
+.pv-done video{width:100%;max-height:calc(100vh - 70px);display:block;background:#000;border-radius:8px}
+.pv-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;font-size:11px;color:#bdb4a8}
+.pv-bar span{flex:1}
+.pv-resume{padding:12px}
+@media(max-width:1000px){#bkOut .scene-body{grid-template-columns:minmax(0,1fr)}}
