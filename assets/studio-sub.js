@@ -9,7 +9,7 @@ function gmSubCur(cli){const c=GM_SUB.clis[cli]||{};return {pid:'sub',cli,prov:{
 async function gmSubStatus(){
   try{const ac=new AbortController();const t=setTimeout(()=>ac.abort(),1500);
     const r=await fetch(PB_RELAY+'/status',{signal:ac.signal,cache:'no-store'});clearTimeout(t);const d=await r.json();
-    window.GM_SUB={ok:!!d.ok,clis:d.clis||{}};}catch(e){window.GM_SUB={ok:false,clis:{}};}
+    window.GM_SUB={ok:!!d.ok,video:!!d.video,clis:d.clis||{}};}catch(e){window.GM_SUB={ok:false,clis:{}};}
   return GM_SUB;
 }
 function gmSubAny(){return GM_SUB.ok&&GM_SUB_ORDER.some(k=>GM_SUB.clis[k]?.ok);}
