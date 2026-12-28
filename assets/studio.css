@@ -270,3 +270,6 @@ body.desk-folded .gs-desk{display:none}
 .pv-bar span{flex:1}
 .pv-resume{padding:12px}
 @media(max-width:1000px){#bkOut .scene-body{grid-template-columns:minmax(0,1fr)}}
+/* 잡지 그림: 원본이 작아도 지면에 꽉 차게 (--ar = 가로/세로, studio-ui.js가 넣는다) */
+.gs-pic .frame.has{width:min(100%,calc((100vh - 70px)*var(--ar,1)))}
+.gs-pic .frame.has img.main{width:100%;height:auto;max-height:none}
