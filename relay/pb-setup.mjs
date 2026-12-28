@@ -36,8 +36,8 @@ const rl=createInterface({input:process.stdin,output:process.stdout});
 const ask=async(t,def)=>{const a=(await rl.question(t)).trim().toLowerCase();return a?/^(y|ㅛ|예|네|응)/.test(a):def;};
 
 console.log('\n  그림책 — 내 AI 구독 연결\n');refreshPath();
-const todo=[],skipped=[];
-for(const a of AIS){if(has(a.bin)&&a.in())console.log(`  ✅ ${a.name} 연결되어 있음`);else (saved[a.k]==='skip'?skipped:todo).push(a);}
+const todo=[],skipped=[],ready=[];
+for(const a of AIS){if(has(a.bin)&&a.in()){ready.push(a.k);console.log(`  ✅ ${a.name} 연결되어 있음`);}else (saved[a.k]==='skip'?skipped:todo).push(a);}
 if(!todo.length&&skipped.length&&await ask(`\n  건너뛴 AI(${skipped.map(a=>a.name).join(', ')})를 지금 연결할까? [y / 그냥 Enter=아니오] `,false))todo.push(...skipped);
 for(const a of todo){
   console.log(`\n  ── ${a.name}`);if(a.note)console.log('  '+a.note);
@@ -49,8 +49,8 @@ for(const a of todo){
     rl.pause();const r=sh(a.login);rl.resume();
     if(a.k==='meta'&&r.status===0){saved.metaIn=true;save();}
     if(!a.in()){console.log(`  ❌ ${a.name} 로그인이 안 끝났다 — 일단 넘어간다. 다음에 다시 더블클릭해라.`);continue;}}
-  console.log(`  ✅ ${a.name} 연결됨`);
+  ready.push(a.k);console.log(`  ✅ ${a.name} 연결됨`);
 }
 rl.close();
-process.env.PB_OPEN='https://schockwave720.github.io/picbook/';
+process.env.PB_IN=ready.join(',');process.env.PB_OPEN='https://schockwave720.github.io/picbook/';
 await import('./pb-relay.mjs');
