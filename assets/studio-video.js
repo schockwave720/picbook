@@ -88,27 +88,14 @@ async function pvStartRP(img,prompt,sec,key,ep){
 }
 async function pvStartGK(img,prompt,sec){
   const st=await gmSubStatus();
-  if(!st.ok||!st.clis.grok?.ok){pvGrokSetup();throw new Error(st.ok?'Grok 도구가 아직 없다 — 열린 창대로 한 번만 연결해라':'Grok 연결이 꺼져 있다 — PC에서 연결 파일을 더블클릭해라');}
-  if(!st.video){pvGrokSetup();throw new Error('켜져 있는 연결 창이 옛 버전이다 — 닫고 Grok 연결 파일로 다시 켜라');}
+  if(!st.ok||!st.clis.grok?.ok){gmSubSetup();throw new Error(st.ok?'Grok 도구가 아직 없다 — 열린 창대로 한 번만 연결해라':'Grok 연결이 꺼져 있다 — PC에서 연결 파일을 더블클릭해라');}
+  if(!st.video){gmSubSetup();throw new Error('켜져 있는 연결 창이 옛 버전이다 — 닫고 연결 파일을 다시 더블클릭해라');}
   const image=await pvB64(await srcToBlob(img.src));
   const d=await pvRelay('/video',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({image,prompt,sec})});
   return d.id;
 }
 async function pvRelay(p,opts){let r;try{r=await fetch(PB_RELAY+p,opts);}catch(e){throw new Error('Grok 연결 창이 꺼졌다 — 켜면 이어서 받는다');}
   const d=await r.json().catch(()=>({}));if(r.status===404)throw new PvDead(d.error||'영상 기록이 없다');if(!d.ok)throw new Error(d.error||'Grok 연결 오류');return d;}
-function pvGrokSetup(){
-  let m=document.getElementById('pvGrokModal');const mac=/Mac/i.test(navigator.platform||navigator.userAgent);
-  if(!m){m=el('div','dk-modal');m.id='pvGrokModal';document.body.appendChild(m);m.addEventListener('click',e=>{if(e.target===m||e.target.dataset.x)m.hidden=true;});}
-  m.innerHTML=`<div class="dk-box gm-sub"><div class="dk-hd"><b>💻 Grok 구독으로 영상 만들기</b><small>${pvGrokOn()?'✅ 연결됨':'❌ 아직 연결 안 됨'}</small><button type="button" class="gs-btn" data-x="1">닫기</button></div>
-   <ol class="gm-steps">
-    <li><a class="gs-btn gs-go-big" href="relay/${mac?'picbook-grok-mac.command':'picbook-grok-windows.bat'}" download>⬇ Grok 연결 파일 받기</a></li>
-    <li>받은 파일을 <b>더블클릭</b>한다.${mac?' (처음엔 <b>우클릭 → 열기</b>)':' "Windows의 PC 보호" 창이 뜨면 <b>추가 정보 → 실행</b>.'} 다른 연결 창이 켜져 있으면 먼저 닫는다.</li>
-    <li>로그인 화면이 뜨면 <b>Grok 구독이 있는 계정</b>으로 로그인한다.</li>
-    <li>검은 창은 <b>켜 둔 채로</b> 돌아와 🎬 만들기를 다시 누른다.</li>
-   </ol>
-   <p class="gs-mini">xAI 공식 도구(Grok Build)를 쓴다. 영상은 SuperGrok 이상 유료 구독에서만 되고, 구독 사용 한도를 쓴다. 노골적인 그림은 Grok이 거절한다. PC에서만 된다.</p></div>`;
-  m.hidden=false;
-}
 function pvRpOut(o){ // 핸들러마다 담는 칸이 달라서 다 뒤진다
   if(!o)return null;if(typeof o==='string')return /^https:|^data:video/.test(o)?o:o.length>1000?'data:video/mp4;base64,'+o:null;
   for(const v of [o.video,o.video_url,o.url,o.data,...[o.videos,o.images,o.gifs].flatMap(a=>Array.isArray(a)?a:[])]){const r=v&&(typeof v==='object'?pvRpOut(v):pvRpOut(String(v)));if(r)return r;}
