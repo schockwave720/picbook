@@ -9,7 +9,7 @@ import {spawn,execSync,execFile} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 
-const VERSION=3; // 2: Grok 영상 (/video) · 3: AI 5개 + 구독으로 그림 (/image)
+const VERSION=4; // 2: Grok 영상 (/video) · 3: AI 5개 + 구독으로 그림 (/image) · 4: 먼저 켜진 옛 창을 밀어낸다
 const PORT=Number(process.env.PB_RELAY_PORT||8787);
 const ORIGINS=new Set(['https://schockwave720.github.io',...(process.env.PB_RELAY_DEV_ORIGIN?[process.env.PB_RELAY_DEV_ORIGIN]:[])]);
 const WIN=process.platform==='win32';
@@ -73,11 +73,11 @@ const CLIS={
 
 // 깔렸나 · 로그인됐나. 로그인 확인은 도구를 한 번씩 켜야 해서 뒤에서 돌리고 결과만 기억해 둔다 (null = 모름)
 function installed(){const o={};for(const [k,c] of Object.entries(CLIS))o[k]=has(c.bin);return o;}
-let INST=installed(),loginAt=0;const LOGIN={};
+let INST=installed(),loginAt=0;const LOGIN=Object.fromEntries((process.env.PB_IN||'').split(',').filter(Boolean).map(k=>[k,true])); // 연결 파일이 방금 확인한 것
 function loginOf(k){const c=CLIS[k];if(!c.login)return Promise.resolve(null);
   return new Promise(r=>execFile(c.bin,WIN?c.login.map(q):c.login,{shell:WIN,windowsHide:true,timeout:20000,env:subEnv()},(e,so,se)=>
     r(e?.killed?null:c.loginBad?!c.loginBad.test(so+se):!e)));}
-async function checkLogins(){loginAt=Date.now();await Promise.all(Object.keys(CLIS).map(async k=>{LOGIN[k]=INST[k]?await loginOf(k):null;}));}
+async function checkLogins(){loginAt=Date.now();await Promise.all(Object.keys(CLIS).map(async k=>{if(LOGIN[k]!==true)LOGIN[k]=INST[k]?await loginOf(k):null;}));}
 function need(cli){const c=CLIS[cli];if(!c)throw new Error('모르는 도구: '+cli);if(!INST[cli]&&!(INST=installed())[cli])throw new Error(c.name+' 가 이 PC에 안 깔렸다 — 연결 파일을 다시 더블클릭해라');return c;}
 
 // 구독 로그인만 쓴다 — PC에 API 키가 깔려 있어도 유료 API로 새지 않게 뺀다
@@ -191,7 +191,17 @@ function cors(req,res){
 }
 const json=(res,code,o)=>{res.writeHead(code,{'Content-Type':'application/json; charset=utf-8'});res.end(JSON.stringify(o));};
 
-http.createServer((req,res)=>{
+// 옛 중계 창이 켜져 있으면 페이지가 그쪽 말만 듣는다 → 우리 중계가 맞는지 확인하고 끈다
+async function replaceOld(){
+  try{const r=await fetch(`http://127.0.0.1:${PORT}/status`,{headers:{Origin:[...ORIGINS][0]},signal:AbortSignal.timeout(4000)});const d=await r.json();if(!d.ok||!d.v||!d.clis)return false;}catch{return false;}
+  const run=c=>{try{return execSync(c,{encoding:'utf8',stdio:['ignore','pipe','ignore']});}catch{return '';}};
+  const pids=WIN?run('netstat -ano -p tcp').split(/\r?\n/).map(l=>l.trim().split(/\s+/)).filter(c=>c[1]===`127.0.0.1:${PORT}`&&/^0\.0\.0\.0:0$/.test(c[2])).map(c=>c[c.length-1])
+    :run(`lsof -nP -t -iTCP:${PORT} -sTCP:LISTEN`).split(/\s+/);
+  let hit=false;for(const p of new Set(pids.map(Number)))if(p>0&&p!==process.pid){try{process.kill(p);hit=true;}catch{}}
+  return hit;
+}
+let tries=0;
+const server=http.createServer((req,res)=>{
   if(!cors(req,res))return;
   if(req.method==='OPTIONS'){res.writeHead(204);return res.end();}
   if(req.method==='GET'&&req.url.startsWith('/status')){INST=installed();if(Date.now()-loginAt>60e3)checkLogins();
@@ -222,13 +232,17 @@ http.createServer((req,res)=>{
     if(vm[2]&&j.status==='done'){res.writeHead(200,{'Content-Type':'video/mp4','Content-Length':fs.statSync(j.file).size});return fs.createReadStream(j.file).pipe(res);}
     return json(res,200,{ok:true,status:j.status,error:j.error});}
   json(res,404,{ok:false,error:'없는 길'});
-}).listen(PORT,'127.0.0.1',async()=>{
+});
+server.listen(PORT,'127.0.0.1').on('listening',async()=>{
   console.log(`\n  📖 picbook 구독 중계 v${VERSION} — http://127.0.0.1:${PORT}\n`);
   await checkLogins();
   for(const [k,c] of Object.entries(CLIS))console.log(`   ${INST[k]&&LOGIN[k]!==false?'✅':'—'} ${c.name}${!INST[k]?'  (안 깔림)':LOGIN[k]===false?'  (로그인 안 됨)':''}`);
   console.log('\n  이 창을 켜 둔 채로 그림책·잡지책에서 "💻 내 구독"을 고르면 된다. 끄려면 이 창을 닫아라.\n');
   openPage();
-}).on('error',e=>{console.log(e.code==='EADDRINUSE'?`이미 켜져 있다 (포트 ${PORT}). 새로 연결한 AI를 쓰려면 먼저 켜 둔 검은 창을 닫고 다시 더블클릭해라.`:e.message);});
+}).on('error',async e=>{
+  if(e.code!=='EADDRINUSE')return console.log(e.message);
+  if(tries||await replaceOld()){if(!tries)console.log('  전에 켜 둔 연결 창을 끄고 새로 켠다...');if(++tries<=10)return setTimeout(()=>server.listen(PORT,'127.0.0.1'),500);}
+  console.log(`\n  ❌ 전에 켜 둔 검은 창이 아직 살아 있다 (포트 ${PORT}). 검은 창을 전부 닫고 다시 더블클릭해라. 안 그러면 그림책에 새 AI가 안 뜬다.`);});
 // 준비가 끝난 뒤에 페이지를 연다 (연결 파일이 PB_OPEN을 준다)
 function openPage(){const u=process.env.PB_OPEN;if(!u)return;
   const [b,a]=WIN?['cmd',['/c','start','',u]]:[process.platform==='darwin'?'open':'xdg-open',[u]];

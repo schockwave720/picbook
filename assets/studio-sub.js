@@ -10,7 +10,7 @@ function gmSubCur(cli){const c=GM_SUB.clis[cli]||{};return {pid:'sub',cli,prov:{
 async function gmSubStatus(){
   try{const ac=new AbortController();const t=setTimeout(()=>ac.abort(),1500);
     const r=await fetch(PB_RELAY+'/status',{signal:ac.signal,cache:'no-store'});clearTimeout(t);const d=await r.json();
-    window.GM_SUB={ok:!!d.ok,video:!!d.video,clis:d.clis||{}};}catch(e){window.GM_SUB={ok:false,clis:{}};}
+    window.GM_SUB={ok:!!d.ok,v:d.v||1,video:!!d.video,clis:d.clis||{}};}catch(e){window.GM_SUB={ok:false,clis:{}};}
   return GM_SUB;
 }
 function gmSubAny(){return GM_SUB.ok&&GM_SUB_ORDER.some(k=>GM_SUB.clis[k]?.ok);}
@@ -20,7 +20,7 @@ function gmSubOptions(){
   const g=document.createElement('optgroup');g.label='💻 내 구독 — 자동 (API 0원)';
   const on=gmSubAny()?GM_SUB_ORDER.filter(k=>GM_SUB.clis[k]?.ok):[];
   on.forEach(k=>g.appendChild(new Option(`💻 ${GM_SUB_NAMES[k]} — 내 구독으로`,'sub|'+k)));
-  if(on.length<GM_SUB_ORDER.length)g.appendChild(new Option(on.length?'➕ 다른 AI 구독도 연결…':'💻 내 AI 구독 연결 (ChatGPT·Gemini·Claude·Grok·Meta)','sub|setup'));
+  if(on.length<GM_SUB_ORDER.length)g.appendChild(new Option(on.length?`➕ ${GM_SUB_ORDER.filter(k=>!on.includes(k)).map(k=>GM_SUB_NAMES[k]).join('·')} 구독도 연결…`:'💻 내 AI 구독 연결 (ChatGPT·Gemini·Claude·Grok·Meta)','sub|setup'));
   return g;
 }
 // 지시문 → 중계 → 구독 AI → JSON
@@ -97,6 +97,7 @@ function gmSubSetup(){
   const n=GM_SUB_ORDER.filter(k=>GM_SUB.ok&&GM_SUB.clis[k]?.ok).length;
   const row=k=>{const c=GM_SUB.clis[k]||{};return `<li>${GM_SUB.ok&&c.ok?'✅':'—'} <b>${GM_SUB_NAMES[k]}</b> · ${k==='claude'?'글':'글 + 그림'}${GM_SUB.ok&&c.installed&&!c.ok?' · 로그인 필요':''}${k==='meta'?' · <small>Muse Code 요금제(월 $5부터)가 따로 있어야 한다</small>':''}</li>`;};
   m.innerHTML=`<div class="dk-box gm-sub"><div class="dk-hd"><b>💻 내 AI 구독 연결</b><small>${n?`✅ ${n}개 연결됨`:'❌ 아직 연결 안 됨'}</small><button type="button" class="gs-btn" data-x="1">닫기</button></div>
+   ${GM_SUB.ok&&GM_SUB.v<4?'<p><b>⚠️ 옛 연결 창이 켜져 있다.</b> 그래서 새로 연결한 AI가 안 보인다. 검은 창을 전부 닫고 연결 파일을 다시 더블클릭해라.</p>':''}
    <ul class="gm-subs">${GM_SUB_ORDER.map(row).join('')}</ul>
    <ol class="gm-steps">
     <li><a class="gs-btn gs-go-big" href="relay/${mac?'picbook-ai-mac.command':'picbook-ai-windows.bat'}" download>⬇ 연결 파일 받기</a></li>
