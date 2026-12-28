@@ -130,8 +130,9 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 .toast{position:fixed;bottom:20px;right:20px;background:var(--accent);color:#1a1206;padding:8px 16px;border-radius:6px;font-size:11px;font-weight:700;opacity:0;transform:translateY(6px);transition:all .3s;z-index:999;pointer-events:none}
 .toast.show{opacity:1;transform:translateY(0)}
 .modal{position:fixed;inset:0;background:rgba(0,0,0,.93);z-index:1000;display:flex;align-items:center;justify-content:center;flex-direction:column;cursor:pointer}
-.modal{padding:0;overflow:auto}.modal img{max-width:100vw;max-height:calc(100vh - 54px);object-fit:contain;border-radius:0;cursor:zoom-in;transition:transform .15s}
-.modal.zoomed img{max-width:none;max-height:none;width:220vw;cursor:zoom-out}
+/* 크기는 showModal의 fit()이 정한다: 화면을 꽉 채우고, 한 번 더 누르면 그 두 배(또는 원본). margin:auto라야 넘칠 때 왼쪽·위가 안 잘린다 */
+.modal{padding:0 0 54px;overflow:auto;overscroll-behavior:contain;align-items:flex-start;justify-content:flex-start}.modal img{display:block;flex:none;margin:auto;max-width:none;max-height:none;border-radius:0;cursor:zoom-in}
+.modal.zoomed img{cursor:zoom-out}
 .modal-bar{position:fixed;bottom:0;left:0;right:0;justify-content:center;background:rgba(0,0,0,.55);padding:8px;margin:0}
 .modal-cnt{position:fixed;top:8px;left:12px;font-size:11px;color:#ccc;font-family:'JetBrains Mono',monospace}
 .modal-bar{display:flex;gap:8px;margin-top:12px}
@@ -141,8 +142,8 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="assets/studio.css?v=20261228b">
-<link rel="stylesheet" href="assets/textfit.css?v=20261228b">
+<link rel="stylesheet" href="assets/studio.css?v=20261228c">
+<link rel="stylesheet" href="assets/textfit.css?v=20261228c">
 </head>
 <body>
 <nav class="pb-modes" id="pbModes"><button data-m="book" class="on">📖 그림책 <small>그림과 글 따로</small></button><button data-m="mag">📰 잡지책 <small>글씨가 그림 안에</small></button></nav>
@@ -285,7 +286,7 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
     <div class="gs-empty">
       <div class="gs-empty-m">잡지책</div>
       <p>주제를 던지고 <b>찍는다</b>를 누르면<br>텍스트 AI가 쓰고, 그림 AI가 그리고, 여기 잡지 지면이 깔린다.</p>
-      <p class="gs-dim">그림 누르면 크게 · 크게 연 그림을 한 번 더 누르면 원본 크기</p>
+      <p class="gs-dim">그림 누르면 크게 · 크게 연 그림을 한 번 더 누르면 두 배</p>
     </div>
   </section>
 </main>
@@ -1818,8 +1819,15 @@ const LIGHT=[]; // [{src,fname}] 갤러리 등록 순
 function showModal(src,fname){
   let idx=LIGHT.findIndex(x=>x.src===src);if(idx<0){LIGHT.push({src,fname});idx=LIGHT.length-1;}
   const m=el('div','modal');const im=document.createElement('img');const cnt=el('div','modal-cnt');
-  const show=i=>{idx=(i+LIGHT.length)%LIGHT.length;src=LIGHT[idx].src;fname=LIGHT[idx].fname;im.src=src;cnt.textContent=`${idx+1} / ${LIGHT.length}`;m.classList.remove('zoomed');};
-  im.addEventListener('click',e=>{e.stopPropagation();m.classList.toggle('zoomed');if(m.classList.contains('zoomed'))im.scrollIntoView({block:'center',inline:'center'});});
+  const show=i=>{idx=(i+LIGHT.length)%LIGHT.length;src=LIGHT[idx].src;fname=LIGHT[idx].fname;m.classList.remove('zoomed');im.src=src;fit();cnt.textContent=`${idx+1} / ${LIGHT.length}`;};
+  // 작은 그림도 화면에 꽉 차게 키운다 (max-width만으로는 원본보다 커지지 않는다)
+  const fit=()=>{const w=im.naturalWidth,h=im.naturalHeight;if(!w||!h)return;
+    let k=Math.min(m.offsetWidth/w,(m.offsetHeight-54)/h);if(m.classList.contains('zoomed'))k=Math.max(1,k*2);
+    im.style.width=Math.floor(w*k)+'px';im.style.height=Math.floor(h*k)+'px';};
+  im.addEventListener('load',fit);
+  const onResize=()=>{if(m.isConnected)fit();else window.removeEventListener('resize',onResize);};window.addEventListener('resize',onResize);
+  im.addEventListener('click',e=>{e.stopPropagation();const b=im.getBoundingClientRect(),fx=(e.clientX-b.left)/b.width,fy=(e.clientY-b.top)/b.height;
+    if(m.classList.toggle('zoomed')){fit();m.scrollTo(im.offsetWidth*fx-m.clientWidth/2,im.offsetHeight*fy-m.clientHeight/2);}else fit();}); // 누른 자리가 가운데로
   let tx=0;m.addEventListener('touchstart',e=>{tx=e.touches[0].clientX;},{passive:true});
   m.addEventListener('touchend',e=>{if(m.classList.contains('zoomed'))return;const dx=e.changedTouches[0].clientX-tx;if(Math.abs(dx)>60)show(idx+(dx<0?1:-1));},{passive:true});
   const key=e=>{if(/^[0-9]$/.test(e.key)&&LIGHT[idx]?.c){const n=+e.key,cc=LIGHT[idx].c;tasteRate(cc,n);cc._paint&&cc._paint(n);cnt.textContent=`${idx+1} / ${LIGHT.length} · ⭐${n}`;return;}
@@ -2228,18 +2236,18 @@ function init(){
 }
 init();
 </script>
-<script src="assets/modes.js?v=20261228b"></script>
-<script src="assets/desk.js?v=20261228b"></script>
-<script src="assets/book-ui.js?v=20261228b"></script>
-<script src="assets/textfit.js?v=20261228b"></script>
-<script src="assets/runpod-workflows.js?v=20261228b"></script>
-<script src="assets/studio-engines.js?v=20261228b"></script>
-<script src="assets/studio-mag.js?v=20261228b"></script>
-<script src="assets/studio-ui.js?v=20261228b"></script>
-<script src="assets/studio-mat.js?v=20261228b"></script>
-<script src="assets/studio-web.js?v=20261228b"></script>
-<script src="assets/studio-sub.js?v=20261228b"></script>
-<script src="assets/studio-link.js?v=20261228b"></script>
-<script src="assets/studio-video.js?v=20261228b"></script>
+<script src="assets/modes.js?v=20261228c"></script>
+<script src="assets/desk.js?v=20261228c"></script>
+<script src="assets/book-ui.js?v=20261228c"></script>
+<script src="assets/textfit.js?v=20261228c"></script>
+<script src="assets/runpod-workflows.js?v=20261228c"></script>
+<script src="assets/studio-engines.js?v=20261228c"></script>
+<script src="assets/studio-mag.js?v=20261228c"></script>
+<script src="assets/studio-ui.js?v=20261228c"></script>
+<script src="assets/studio-mat.js?v=20261228c"></script>
+<script src="assets/studio-web.js?v=20261228c"></script>
+<script src="assets/studio-sub.js?v=20261228c"></script>
+<script src="assets/studio-link.js?v=20261228c"></script>
+<script src="assets/studio-video.js?v=20261228c"></script>
 </body>
 </html>
