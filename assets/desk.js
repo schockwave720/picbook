@@ -8,8 +8,8 @@ function deskField(id){return dk$(id)?.closest('.gs-field');}
 function deskStep(cls,num,title,sub){const s=document.createElement('div');s.className='gs-step '+cls;
   s.innerHTML=`<div class="gs-stephd"><b>${num}</b><span>${title}</span><small>${sub}</small></div>`;return s;}
 function deskMarkRec(){
-  document.querySelectorAll('#gsEngines .gs-chip').forEach(c=>c.classList.toggle('rec',DESK_REC_ENG.includes(c.dataset.v)));
-  const t=dk$('deskAllEng');if(t){const hid=[...document.querySelectorAll('#gsEngines .gs-chip:not(.rec):not(.on)')].length;t.textContent=dk$('gsEngines').classList.contains('all')?'▲ NovelAI만 보기':`▼ 다른 그림 AI (${hid}개)`;}
+  document.querySelectorAll('#gsEngines .gs-chip').forEach(c=>c.classList.toggle('rec',DESK_REC_ENG.includes(c.dataset.v)||(typeof gmSubPaintOn==='function'&&gmSubPaintOn(c.dataset.v))));
+  const t=dk$('deskAllEng');if(t){const hid=[...document.querySelectorAll('#gsEngines .gs-chip:not(.rec):not(.on)')].length;t.textContent=dk$('gsEngines').classList.contains('all')?'▲ 추천만 보기':`▼ 다른 그림 AI (${hid}개)`;}
 }
 function deskInit(){
   const desk=document.querySelector('.gs-desk');if(!desk||desk.dataset.deskd)return;desk.dataset.deskd='1';

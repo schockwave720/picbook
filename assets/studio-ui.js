@@ -159,7 +159,7 @@ function gsCurators(){
     const k2=GSLS.get('curator2','');s2.value=[...s2.options].some(o=>o.value===k2)?k2:'';s2.onchange=()=>GSLS.set('curator2',s2.value);}
 }
 // 잔액·한도 부족이면 그 지면 자리에서 바로 🌐 웹 화가로
-async function gsGenOrWeb(pg,eng,sc,ori,signal){try{return await genImage0(eng,sc,ori,signal);}catch(e){if(signal?.aborted||!gmCreditErr(e))throw e;throw new Error(engLabel(eng)+' API 잔액·한도 부족 — 충전하거나 다른 그림 AI(NovelAI 구독 등)로');}}
+async function gsGenOrWeb(pg,eng,sc,ori,signal){try{return await genImage0(eng,sc,ori,signal);}catch(e){if(signal?.aborted||GM_SUB_PAINT[eng]||!gmCreditErr(e))throw e;throw new Error(engLabel(eng)+' API 잔액·한도 부족 — 충전하거나 다른 그림 AI(NovelAI 구독 등)로');}}
 function gsCurOf(v){if(/^sub\|/.test(v||'')&&typeof gmSubCur==='function')return v==='sub|setup'?{pid:'sub',cli:'setup',prov:{name:'💻 내 구독'},model:{name:'설치 필요'}}:gmSubCur(v.slice(4));if(v==='web|web'&&typeof GM_WEB_CUR!=='undefined')return GM_WEB_CUR;const [pid,mid]=(v||'').split('|');const prov=PROVIDERS[pid];const model=prov?.models.find(m=>m.id===mid);return model?{pid,prov,model}:null;}
 function gsCuratorList(){const a=gsCurOf(gs$('gsCurator').value),v2=gs$('gsCurator2')?.value,b=v2&&v2!==gs$('gsCurator').value?gsCurOf(v2):null;return [a,b].filter(Boolean);}
 function gsCurator(){const [pid,mid]=gs$('gsCurator').value.split('|');const prov=PROVIDERS[pid];const model=prov?.models.find(m=>m.id===mid);return model?{pid,prov,model}:null;}

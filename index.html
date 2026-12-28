@@ -141,8 +141,8 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="assets/studio.css?v=20261226b">
-<link rel="stylesheet" href="assets/textfit.css?v=20261226b">
+<link rel="stylesheet" href="assets/studio.css?v=20261228a">
+<link rel="stylesheet" href="assets/textfit.css?v=20261228a">
 </head>
 <body>
 <nav class="pb-modes" id="pbModes"><button data-m="book" class="on">📖 그림책 <small>그림과 글 따로</small></button><button data-m="mag">📰 잡지책 <small>글씨가 그림 안에</small></button></nav>
@@ -439,6 +439,10 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
       <label class="opt"><input type="checkbox" name="imgEng" value="poeflux2flash"> Poe FLUX 2 Flash (빠름)</label>
       <label class="opt"><input type="checkbox" name="imgEng" value="poekontext"> Poe FLUX Kontext Pro</label>
       <label class="opt"><input type="checkbox" name="imgEng" value="poenano2"> Poe Nano Banana 2</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="subgpt"> 💻 ChatGPT 구독</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="subgemini"> 💻 Gemini 구독</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="subgrok"> 💻 Grok 구독</label>
+      <label class="opt"><input type="checkbox" name="imgEng" value="submeta"> 💻 Meta AI 구독</label>
       <label class="opt"><input type="checkbox" name="imgEng" value="webpaint"> 🌐 웹 화가 (ChatGPT·Gemini·Grok·Meta 구독 · API 0원 · 손으로 붙여넣기)</label>
     </div>
     <div id="customEngWrap"></div>
@@ -934,7 +938,7 @@ function parseCuratorJSON(raw){
 }
 
 // ===== 이미지 엔진 =====
-const IMG_LABELS={rpzimage:'RunPod Z-Image Turbo',rpsemireal:'RunPod SemiRealMM v5',rpprimelust:'RunPod PrimeLust MOSS',rpyogi:'RunPod Yogi MOSS v2',rpdirtymoss:'RunPod Dirty-Moss V2',nai45c:'NovelAI V4.5 Curated',gemflash:'Gemini 3.1 Flash Image',poeflux2:'Poe FLUX 2 Pro',poeseedream:'Poe Seedream 5.0 Pro',poeideogram:'Poe Ideogram v3',poeqwen:'Poe Qwen Image 2 Pro',poeflux2max:'Poe FLUX 2 Max',poeflux2flash:'Poe FLUX 2 Flash',poekontext:'Poe FLUX Kontext Pro',poenano2:'Poe Nano Banana 2',webpaint:'🌐 웹 화가 (구독)',muse2:'Meta Muse Image 2.0',muse:'Meta Muse Image 1.0',civzimg:'Civitai Z-Image Turbo',civanima:'Civitai Anima',krea3:'Krea 3',nai:'NovelAI V5 Full',nai5c:'NovelAI V5 Curated',nai5m:'NovelAI V5 Full 절약',nai45:'NovelAI V4.5 Full',nanobana3:'NanoBanana 3',nanobana21:'NanoBanana 2.1',nanobana2lite:'NanoBanana 2 Lite',nanobanapro:'NanoBanana Pro',gpt:'GPT Image 2.6 Flare',gptpro:'GPT Image 2.6 Sunburst',grok:'Grok Imagine 2.0',grokpro:'Grok Imagine 2.0 고화질'};
+const IMG_LABELS={subgpt:'ChatGPT (내 구독)',subgemini:'Gemini (내 구독)',subgrok:'Grok (내 구독)',submeta:'Meta AI (내 구독)',rpzimage:'RunPod Z-Image Turbo',rpsemireal:'RunPod SemiRealMM v5',rpprimelust:'RunPod PrimeLust MOSS',rpyogi:'RunPod Yogi MOSS v2',rpdirtymoss:'RunPod Dirty-Moss V2',nai45c:'NovelAI V4.5 Curated',gemflash:'Gemini 3.1 Flash Image',poeflux2:'Poe FLUX 2 Pro',poeseedream:'Poe Seedream 5.0 Pro',poeideogram:'Poe Ideogram v3',poeqwen:'Poe Qwen Image 2 Pro',poeflux2max:'Poe FLUX 2 Max',poeflux2flash:'Poe FLUX 2 Flash',poekontext:'Poe FLUX Kontext Pro',poenano2:'Poe Nano Banana 2',webpaint:'🌐 웹 화가 (구독)',muse2:'Meta Muse Image 2.0',muse:'Meta Muse Image 1.0',civzimg:'Civitai Z-Image Turbo',civanima:'Civitai Anima',krea3:'Krea 3',nai:'NovelAI V5 Full',nai5c:'NovelAI V5 Curated',nai5m:'NovelAI V5 Full 절약',nai45:'NovelAI V4.5 Full',nanobana3:'NanoBanana 3',nanobana21:'NanoBanana 2.1',nanobana2lite:'NanoBanana 2 Lite',nanobanapro:'NanoBanana Pro',gpt:'GPT Image 2.6 Flare',gptpro:'GPT Image 2.6 Sunburst',grok:'Grok Imagine 2.0',grokpro:'Grok Imagine 2.0 고화질'};
 const ORI={
   landscape:{gemini:'16:9',gpt:'1536x1024',grok:'16:9',nai:[1216,832]},
   portrait:{gemini:'2:3',gpt:'1024x1536',grok:'2:3',nai:[832,1216]},
@@ -943,13 +947,14 @@ const ORI={
 async function genImage(eng,scene,ori,signal){
   if(eng==='webpaint')return gsWebPaint({...scene,orientation:ori},null,signal);
   try{return await genImage0(eng,scene,ori,signal);}
-  catch(e){if(signal?.aborted||!gmCreditErr(e))throw e;
+  catch(e){if(signal?.aborted||GM_SUB_PAINT[eng]||!gmCreditErr(e))throw e;
     throw new Error(engLabel(eng)+' API 잔액·한도 부족 — 충전하거나 다른 그림 AI(NovelAI 구독 등)로');}
 }
 async function genImage0(eng,scene,ori,signal){
   if(typeof gmBare==='function'&&gmBare()&&!gmAdultOk(eng))throw new Error('🔞 노골은 NovelAI·RunPod만 — 이 화가는 건너뜀');
   const o=ORI[ori]||ORI.landscape;
   switch(eng){
+    case 'subgpt': case 'subgemini': case 'subgrok': case 'submeta': return gmSubPaint(eng,scene,ori,signal);
     case 'nanobana3': return genGemini(scene.prompt_natural,'gemini-nano-banana-3',o.gemini,signal);
     case 'nanobana21': return genGemini(scene.prompt_natural,'gemini-nano-banana-2.1',o.gemini,signal);
     case 'nanobana2lite': return genGemini(scene.prompt_natural,'gemini-3.1-flash-lite-image',o.gemini,signal);
@@ -2223,18 +2228,18 @@ function init(){
 }
 init();
 </script>
-<script src="assets/modes.js?v=20261226b"></script>
-<script src="assets/desk.js?v=20261226b"></script>
-<script src="assets/book-ui.js?v=20261226b"></script>
-<script src="assets/textfit.js?v=20261226b"></script>
-<script src="assets/runpod-workflows.js?v=20261226b"></script>
-<script src="assets/studio-engines.js?v=20261226b"></script>
-<script src="assets/studio-mag.js?v=20261226b"></script>
-<script src="assets/studio-ui.js?v=20261226b"></script>
-<script src="assets/studio-mat.js?v=20261226b"></script>
-<script src="assets/studio-web.js?v=20261226b"></script>
-<script src="assets/studio-sub.js?v=20261226b"></script>
-<script src="assets/studio-link.js?v=20261226b"></script>
-<script src="assets/studio-video.js?v=20261226b"></script>
+<script src="assets/modes.js?v=20261228a"></script>
+<script src="assets/desk.js?v=20261228a"></script>
+<script src="assets/book-ui.js?v=20261228a"></script>
+<script src="assets/textfit.js?v=20261228a"></script>
+<script src="assets/runpod-workflows.js?v=20261228a"></script>
+<script src="assets/studio-engines.js?v=20261228a"></script>
+<script src="assets/studio-mag.js?v=20261228a"></script>
+<script src="assets/studio-ui.js?v=20261228a"></script>
+<script src="assets/studio-mat.js?v=20261228a"></script>
+<script src="assets/studio-web.js?v=20261228a"></script>
+<script src="assets/studio-sub.js?v=20261228a"></script>
+<script src="assets/studio-link.js?v=20261228a"></script>
+<script src="assets/studio-video.js?v=20261228a"></script>
 </body>
 </html>
