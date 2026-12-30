@@ -238,7 +238,7 @@ async function gsRun(preset){
       if(sc.imported){sc.headline=sc.headline||plan.title||sc.scene_ko;sc.kicker=sc.kicker||(sc.layout?'MANGA':'NAI CARD');}});
     if(GS.mode!=='issue'||preset)plan.issue=gsFeatureIssue(plan);
     else if(!plan.issue)plan.issue={id:'issue_'+magIssueNo(),issue:'ISSUE '+magIssueNo(),title:plan.title||'',covers:[],sections:[]};
-    const d={id:run.id*10+ci,plan,model:cur.model.name,prov:cur.prov.name,pick:{},cands:{},status:null};
+    const d={id:run.id*10+ci,plan,model:plan._by||cur.model.name,prov:cur.prov.name,pick:{},cands:{},status:null};
     GS.ds.push(d);if(!GS.d)GS.d=d;
     gsIssueBar(box,d);
     let mine=0,mdone=0;const tick=()=>{mdone++;bump();d.status.textContent=`그림 ${mdone}/${mine}`;};
@@ -296,7 +296,7 @@ function gsPage(out,d,sc,i){
   const tx=document.createElement('div');tx.className='gs-under';
   tx.innerHTML=`${sc.layout?`<div class="gs-ctitle"><b>${gsEsc(sc.kicker||'MANGA')}</b> ${gsInline(head)}</div><div class="gs-cbody">${gsParas(sc.body||'')}</div>`:''}${(sc.quote||sec.quote)?`<q>${gsInline(sc.quote||sec.quote)}</q>`:''}${(sc.comments||[]).length?`<div class="cm">${sc.comments.map(c=>`<div><b>${gsEsc(c.nick||'ㅇㅇ')}</b><i>(${gsEsc(c.ip||'')})</i> ${gsInline(c.text)}<em>▲${c.up|0}</em></div>`).join('')}</div>`:''}`;
   el2.append(pic);if(tx.innerHTML)el2.append(tx);out.appendChild(el2);
-  const pg={el:el2,pic,th,engOf:{},show(u){const im=pic.querySelector('img.main')||(()=>{pic.querySelector('.wait')?.remove();pic.querySelector('.err')?.remove();const m=document.createElement('img');m.className='main';m.onclick=()=>showModal(m.src,safeName(`geollim_${sc.slot}`));fr.insertBefore(m,ov);fr.classList.add('has');return m;})();im.onload=()=>{if(typeof gmApplyZone==='function')gmApplyZone(ov,im);};im.src=u;pic.querySelector('.bg').style.backgroundImage=`url("${u}")`;
+  const pg={el:el2,pic,th,engOf:{},show(u){const im=pic.querySelector('img.main')||(()=>{pic.querySelector('.wait')?.remove();pic.querySelector('.err')?.remove();const m=document.createElement('img');m.className='main';m.onclick=()=>showModal(m.src,safeName(`geollim_${sc.slot}`));fr.insertBefore(m,ov);fr.classList.add('has');return m;})();im.onload=()=>{if(typeof gmApplyZone==='function')gmApplyZone(ov,im);};im.src=u;{const m=pic.querySelector('.gs-made')||pic.appendChild(Object.assign(document.createElement('small'),{className:'gs-made'}));m.textContent=`✍️ ${String(d.model).replace(/\s*\$[\d.].*$/,'')} · 🖼️ ${pg.engOf[u]==='upload'?'직접 올림':engLabel(pg.engOf[u]||'')}`;};pic.querySelector('.bg').style.backgroundImage=`url("${u}")`;
     th.querySelectorAll('.t').forEach(t=>t.classList.toggle('on',t._u===u));}};
   return pg;
 }

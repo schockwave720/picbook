@@ -120,7 +120,7 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 .ctx-menu button:hover{background:rgba(255,255,255,.08)}
 .ctx-menu button.danger{color:#f87171}
 .dossier-chip{display:inline-flex;align-items:center;gap:6px;font-size:10px;color:var(--green);border:1px solid rgba(125,211,168,.4);border-radius:12px;padding:2px 8px;margin-top:6px}
-.img-card .lab{padding:5px 8px;font-size:9px;color:var(--dim);display:flex;justify-content:space-between;align-items:center;gap:4px}
+.img-card .lab{padding:6px 8px;font-size:11px;flex-wrap:wrap;color:var(--dim);display:flex;justify-content:space-between;align-items:center;gap:4px}
 .img-loading{display:flex;align-items:center;justify-content:center;min-height:160px;background:var(--surface2);border-radius:6px;border:1px solid var(--border);flex:1;min-width:220px;max-width:420px}
 .img-err{padding:10px;background:rgba(239,68,68,.08);border-radius:5px;color:#f87171;font-size:10px;flex:1;min-width:220px;max-width:420px}
 .spinner{width:20px;height:20px;border:2px solid var(--border);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 8px}
@@ -1586,7 +1586,7 @@ function mountImage(slot,url,c){
   LIGHT.push({src:url,fname:c.fname,c});
   im.addEventListener('click',()=>showModal(im.src,c.fname));im.style.cursor='zoom-in';
   const seed=SEEDS.get(url);
-  const lab=el('div','lab');lab.appendChild(el('span','',c.label+(seed!==undefined?' 🌱'+seed:'')+(NAI_USED.get(url)?' · '+NAI_USED.get(url):'')));
+  const lab=el('div','lab');lab.appendChild(el('span','',(c.by?'✍️ '+c.by.replace(/\s*\$[\d.].*$/,'')+' · 🖼️ ':'')+c.label+(seed!==undefined?' 🌱'+seed:'')+(NAI_USED.get(url)?' · '+NAI_USED.get(url):'')));
   const prev=tasteAll().find(x=>x.id===c.fname);
   const rt=el('button','rate'+(prev?(prev.r>=8?' hi':prev.r<=3?' lo':''):''),prev?'⭐'+prev.r:'⭐');rt.title='0~9점 매기기 (크게 보기에선 숫자키) — 8~9점은 취향으로, 0~3점은 금지 태그로 학습';
   const paint=n=>{rt.textContent='⭐'+n;rt.className='rate'+(n>=8?' hi':n<=3?' lo':'');};c._paint=paint;
@@ -1650,7 +1650,7 @@ async function runAll(){
     window.GM_MK=pbMode()==='mag'?magBegin(plan,model,prov,gal):null;const MO=(sc,o)=>pbMode()==='mag'?magOri(sc,o):o;
     plan.scenes.forEach((scene,si)=>{
       if(comicOn()){const lay=comicLayout(scene.layout);if(lay){scene.layout=lay;const c=naiCfg();scene.comic=c.comic;scene.bubbles=c.bubble;}else delete scene.layout;}
-      mountScene(ctx,plan,scene,si,ori,prov,model.name);
+      mountScene(ctx,plan,scene,si,ori,prov,plan._by||model.name);
     });
   }));
   if(runId!==currentRunId)return;
@@ -1690,7 +1690,7 @@ function mountScene(ctx,plan,scene,si,ori,prov,who){
     const fname=safeName(`${plan.title||'untitled'}_${si+1}_${eng}_${k+1}`);
     genImage(eng,scene,(pbMode()==='mag'?magOri(scene,ori):ori),ctx.signal).then(url=>{
       if(!ctx.isLive())return;
-      mountImage(slot,url,{eng,scene,ori:(pbMode()==='mag'?magOri(scene,ori):ori),title,fname,label:engLabel(eng)+(ctx.count>1?' #'+(k+1):'')});if(window.GM_MK)magImg(window.GM_MK,scene,url,slot);
+      mountImage(slot,url,{eng,by:who,scene,ori:(pbMode()==='mag'?magOri(scene,ori):ori),title,fname,label:engLabel(eng)+(ctx.count>1?' #'+(k+1):'')});if(window.GM_MK)magImg(window.GM_MK,scene,url,slot);
     }).catch(e=>{if(!ctx.isLive())return;slot.className='img-err';slot.textContent='❌ '+engLabel(eng)+': '+e.message;}).finally(()=>{if(ctx.isLive())ctx.tick();});
   }});
 }

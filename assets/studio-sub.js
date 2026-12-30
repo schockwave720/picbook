@@ -49,7 +49,7 @@ async function gmSubCurator(cli,seed,box,signal){
 async function gmSubFallback(seed,box,signal,why){
   if(!gmSubAny())await gmSubStatus();const k=gmSubFirst();
   if(!k)throw new Error(why+' — API 잔액·한도 부족. 💻 내 구독 중계를 켜 두면 자동으로 넘어간다');
-  showToast(`💸 API 잔액·한도 부족 — 💻 ${GM_SUB_NAMES[k]}(내 구독)으로 넘긴다`);return gmSubCurator(k,seed,box,signal);
+  showToast(`💸 API 잔액·한도 부족 — 💻 ${GM_SUB_NAMES[k]}(내 구독)으로 넘긴다`);const p=await gmSubCurator(k,seed,box,signal);p._by=GM_SUB_NAMES[k]+' (구독)';return p;
 }
 // 🆓 무료 Gemini 키 — 설치 0, 결제 0 (Google AI Studio 무료 등급, 결제 안 붙인 프로젝트의 키)
 const GM_FREE_CUR='gemini|gem4h';
