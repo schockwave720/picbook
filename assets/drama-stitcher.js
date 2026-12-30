@@ -1,6 +1,6 @@
 /* 🎞️ 드라마 조립 — 장면 mp4 + 목소리 + 배경음 + 자막 → 한 편의 mp4.
    소리는 브라우저가 섞고(WebAudio), 자막은 그림으로 구워 얹고, 영상은 FFmpeg.wasm(설치 0)이나 PC의 ffmpeg(중계 창)가 잇는다. */
-import {FPS,buildPlan,fillLoud,outSize,overlap,timeline} from '../relay/stitch-plan.mjs?v=20261230e';
+import {FPS,buildPlan,fillLoud,outSize,overlap,timeline} from '../relay/stitch-plan.mjs?v=20261230f';
 
 // ── 대사 → 줄. "민수: 가자" 꼴이면 누가 말하는지도 안다
 export function speechLines(sc,chars=[]){
@@ -12,11 +12,13 @@ export function speechLines(sc,chars=[]){
   return out.map(l=>({...l,text:l.text.replace(/^["“'‘]+|["”'’]+$/g,'').trim()})).filter(l=>l.text);
 }
 // 줄마다 언제 뜨고 지나. dur(목소리 길이)를 알면 거기 맞추고, 모르면 글자 수로 나눈다 → need = 장면이 최소 이만큼은 길어야 한다
-export function layoutCues(lines,sceneSec,LEAD=.25){
+// span: 영상 속 진짜 말소리의 시작·끝(초). 있으면 자막을 거기 맞춘다
+export function layoutCues(lines,sceneSec,LEAD=.25,span=null){
   if(!lines.length)return {cues:[],need:0};
   const GAP=.15,TAIL=.4; // 마지막 말 뒤 0.4초는 반응을 볼 시간
   if(lines.some(l=>l.dur>0)){let at=LEAD;const cues=lines.map(l=>{const d=l.dur>0?l.dur:Math.max(1,l.text.length*.13);const c={...l,from:at,to:at+d};at+=d+GAP;return c;});return {cues,need:at-GAP+TAIL};}
-  const room=Math.max(1,sceneSec-LEAD-TAIL-GAP*(lines.length-1)),sum=lines.reduce((a,l)=>a+Math.max(4,l.text.length),0);let at=LEAD;
+  if(span&&!(span.to-span.from>=Math.max(.4,lines.reduce((a,l)=>a+l.text.length,0)*.07)&&span.from<sceneSec))span=null;if(span)LEAD=span.from;
+  const room=span?Math.max(.4,Math.min(sceneSec,span.to)-span.from-GAP*(lines.length-1)):Math.max(1,sceneSec-LEAD-TAIL-GAP*(lines.length-1)),sum=lines.reduce((a,l)=>a+Math.max(4,l.text.length),0);let at=LEAD;
   return {cues:lines.map(l=>{const d=room*Math.max(4,l.text.length)/sum,c={...l,from:at,to:at+d};at+=d+GAP;return c;}),need:0};
 }
 export function srtTime(s){const ms=Math.max(0,Math.round(s*1000)),p=(n,l=2)=>String(n).padStart(l,'0');return `${p(Math.floor(ms/3600000))}:${p(Math.floor(ms/60000)%60)}:${p(Math.floor(ms/1000)%60)},${p(ms%1000,3)}`;}
@@ -27,13 +29,21 @@ export function chunkText(t,max=24){t=t.replace(/\s+/g,' ').trim();if(t.length<=
   for(const w of words){if(row&&(row+' '+w).length>aim){out.push(row);row=w;}else row=row?row+' '+w:w;if(/[.!?…。]$/.test(row)&&row.length>=aim*.5){out.push(row);row='';}}
   if(row)out.push(row);return out;}
 export const TITLE_SEC=1.2,JL=10; // 제목 1.2초, J·L컷은 0.4초(10프레임)
-// 장면 길이·시작 시각·소리·자막 시각을 한 번에. scenes: [{sec, lines:[{who,text,dur?}], trans, keyword}]
+// 말소리가 어디서 시작해 어디서 끝나나: 사람 목소리 대역만 남기고 20ms마다 크기를 잰다. 말과 잡음이 안 갈리면 null
+export function voiced(chans,rate){
+  const n=chans[0].length,w=Math.round(rate*.02),hp=Math.exp(-2*Math.PI*250/rate),lp=1-Math.exp(-2*Math.PI*3400/rate),E=[];let px=0,h=0,l=0,s=0,k=0;
+  for(let i=0;i<n;i++){let x=0;for(const c of chans)x+=c[i];x/=chans.length;h=hp*(h+x-px);px=x;l+=lp*(h-l);s+=l*l;if(++k===w){E.push(Math.sqrt(s/w));s=k=0;}}
+  if(E.length<20)return null;const o=[...E].sort((a,b)=>a-b),floor=o[Math.floor(o.length*.1)],top=o[Math.floor(o.length*.92)];if(top<.004||top<floor*4)return null;
+  const th=Math.max(floor*2.5,top*.15),on=E.map(e=>e>=th),ok=i=>{let c=0;for(let j=Math.max(0,i-4);j<=i+4&&j<on.length;j++)c+=on[j];return on[i]&&c>=5;};let a=0,b=on.length-1;while(a<b&&!ok(a))a++;while(b>a&&!ok(b))b--;
+  return b-a<10?null:{from:Math.max(0,a*.02-.04),to:Math.min(n/rate,(b+1)*.02+.06)};}
+// 장면 길이·시작 시각·소리·자막 시각을 한 번에. lead: 앞에서 버릴 시간(밤 장면이 어두워지는 첫 1초)
+//  scenes: [{sec, lines:[{who,text,dur?}], trans, keyword}]
 //   trans(이 장면으로 넘어올 때): cut 딱 · dissolve 0.3초 겹침 · smash 소리까지 뚝 · j 이 장면 소리가 먼저 · l 앞 장면 소리가 남는다
 export function arrange(scenes,{title=false}={}){
-  const lay=scenes.map((s,i)=>layoutCues(s.lines||[],s.sec,title&&i===0?TITLE_SEC:.25)),n=scenes.length;
+  const lay=scenes.map((s,i)=>layoutCues(s.lines||[],s.sec,title&&i===0?TITLE_SEC:.25,s.span)),n=scenes.length;
   const full=scenes.map((s,i)=>Math.max(12,Math.round(Math.max(s.sec,lay[i].need,title&&i===0?TITLE_SEC+.8:0)*FPS)));
   const long=i=>full[i]>=JL*3,skip=scenes.map((s,i)=>i&&s.trans==='j'&&long(i)&&!s.still?JL:0),cut=scenes.map((s,i)=>i<n-1&&scenes[i+1].trans==='l'&&long(i)?JL:0);
-  const frames=full.map((f,i)=>f-skip[i]-cut[i]),xf=scenes.map((s,i)=>i&&s.trans==='dissolve'?overlap(frames[i-1],frames[i],.3):0),{starts,total}=timeline(frames,xf);
+  const lead=scenes.map(s=>Math.round((s.lead||0)*FPS)),frames=full.map((f,i)=>f-skip[i]-cut[i]),xf=scenes.map((s,i)=>i&&s.trans==='dissolve'?overlap(frames[i-1],frames[i],.3):0),{starts,total}=timeline(frames,xf);
   const audio=scenes.map((s,i)=>({at:(starts[i]-skip[i])/FPS,dur:full[i]/FPS}));
   const end=i=>frames[i]-(i<n-1?xf[i+1]:0);
   const cues=lay.flatMap((l,i)=>l.cues.map(c=>({...c,scene:i,from:audio[i].at+c.from,to:audio[i].at+c.to})));
@@ -42,7 +52,7 @@ export function arrange(scenes,{title=false}={}){
   // 컷마다 핵심 낱말 하나만 금색
   scenes.forEach((s,i)=>{const mine=subs.filter(c=>c.scene===i);if(!mine.length)return;const k=(s.keyword||'').trim(),hit=k&&mine.find(c=>c.text.includes(k));if(hit)hit.gold=k;
     else{const c=mine[mine.length-1],w=c.text.split(/\s+/).map(x=>x.replace(/[.,!?…"'“”]/g,'')).sort((a,b)=>b.length-a.length)[0];if(w?.length>1&&c.text.length>w.length+1)c.gold=w;}});
-  return {frames,xf,skip,starts,total,cues,subs,audio};
+  return {frames,xf,skip:skip.map((k,i)=>k+lead[i]),starts,total,cues,subs,audio};
 }
 // 말소리 안의 빈틈: 0.35초 넘는 침묵을 짧게 줄이고 앞뒤 빈 곳도 턴다
 export function squeeze(chans,rate,{db=-35,min=.35,keep=.12}={}){
@@ -64,10 +74,10 @@ export function wavOf(chans,rate){const n=chans[0].length,k=chans.length,b=new A
   const a=new Int16Array(b,44);for(let i=0;i<n;i++)for(let c=0;c<k;c++)a[i*k+c]=Math.max(-1,Math.min(1,chans[c][i]))*32767;return new Blob([b],{type:'audio/wav'});}
 export function pcmToWav(bytes,rate=24000){const n=bytes.length>>1,v=new DataView(bytes.buffer,bytes.byteOffset),f=new Float32Array(n);for(let i=0;i<n;i++)f[i]=v.getInt16(i*2,true)/32768;return wavOf([f],rate);}
 async function apiErr(r,who){const t=await r.text();let m=t;try{const d=JSON.parse(t);m=d.error?.message||d.detail?.message||d.detail?.status||t;}catch(e){}return new Error(`${who} ${r.status}: ${String(m).slice(0,140)}`);}
-export async function ttsGemini(text,{key,voice,signal}){
+export async function ttsGemini(text,{key,voice,style='',signal}){
   if(!key)throw new Error('Gemini 키가 없다 — 🔑 API 키 칸에 넣어라');
   const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash-tts:generateContent',{method:'POST',signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},
-    body:JSON.stringify({contents:[{role:'user',parts:[{text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{voice}}}})});
+    body:JSON.stringify({contents:[{role:'user',parts:[{text,...(style?{speech_metadata:{style}}:{})}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{voice}}}})});
   if(!r.ok)throw await apiErr(r,'Gemini 목소리');
   const p=(await r.json()).candidates?.[0]?.content?.parts?.find(x=>x.inlineData)?.inlineData;if(!p)throw new Error('Gemini 목소리: 소리가 안 왔다 (내용 때문에 거절했을 수 있다)');
   const bin=atob(p.data),u=new Uint8Array(bin.length);for(let i=0;i<u.length;i++)u[i]=bin.charCodeAt(i);
@@ -91,7 +101,7 @@ export async function ttsEleven(text,{key,voice,signal}){
 // ── 소리 섞기
 const RATE=48000;let decoder=null;
 export async function decode(blob){decoder=decoder||new OfflineAudioContext(2,RATE,RATE);return decoder.decodeAudioData(await blob.arrayBuffer());}
-// items: [{buf, at, gain, dur, fade}] · speech: [{from,to}] (이 동안 배경음과 현장음을 누른다)
+// items: [{buf, at, off(버릴 앞부분), gain, dur, fade}] · speech: [{from,to}] (이 동안 배경음과 현장음을 누른다)
 const rms=b=>{let s=0,k=0;for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i+=8)if(Math.abs(d[i])>.004){s+=d[i]*d[i];k++;}}return k?Math.sqrt(s/k):0;};
 // 배경음을 목소리보다 duckDb만큼 아래로: 두 소리의 실제 크기를 재서 정한다 (최소 15dB)
 export function duckLevel(voice,bgm,vol,duckDb){const d=Math.max(15,+duckDb||24);return voice&&bgm?Math.min(vol,voice/bgm*10**(-d/20)):vol*10**(-d/20);}
@@ -101,7 +111,7 @@ export async function mixAudio({items,total,bgm,bgmVol=.25,speech=[],duckNative=
     const runs=[];speech.slice().sort((a,b)=>a.from-b.from).forEach(s=>{const l=runs[runs.length-1];if(l&&s.from-l.to<.8)l.to=Math.max(l.to,s.to);else runs.push({...s});});
     for(const s of runs){const a=Math.max(0,end,s.from-.15);g.gain.setValueAtTime(level,a);g.gain.linearRampToValueAtTime(level*low,a+.12);g.gain.setValueAtTime(level*low,Math.max(a+.12,s.to));end=Math.max(a+.12,s.to)+.6;g.gain.linearRampToValueAtTime(level,end);}};
   const native=ctx.createGain();native.connect(master);if(duckNative?.length)duck(native,1,.35,duckNative);else native.gain.value=1;
-  for(const it of items){if(!it.buf)continue;const k=it.rate||1,s=ctx.createBufferSource(),g=ctx.createGain(),at=Math.max(0,it.at),off=(at-it.at)*k,d=Math.min((it.dur??1e9)-(at-it.at),(it.buf.duration-off)/k),f=Math.min(it.fade||0,d/2);if(d<=0)continue;s.buffer=it.buf;s.playbackRate.value=k;
+  for(const it of items){if(!it.buf)continue;const k=it.rate||1,s=ctx.createBufferSource(),g=ctx.createGain(),at=Math.max(0,it.at),off=(at-it.at)*k+(it.off||0),d=Math.min((it.dur??1e9)-(at-it.at),(it.buf.duration-off)/k),f=Math.min(it.fade||0,d/2);if(d<=0)continue;s.buffer=it.buf;s.playbackRate.value=k;
     const v=it.gain??1;if(it.hit){g.gain.setValueAtTime(v*1.25,at);g.gain.linearRampToValueAtTime(v,at+.3);}else if(f>0){g.gain.setValueAtTime(it.fadeIn?0:v,at);if(it.fadeIn)g.gain.linearRampToValueAtTime(v,at+f);g.gain.setValueAtTime(v,at+d-f);g.gain.linearRampToValueAtTime(0,at+d);}else g.gain.value=v;
     s.connect(g);g.connect(it.voice?master:native);s.start(at,off,d*k);}
   if(bgm&&bgmVol>0){const s=ctx.createBufferSource(),g=ctx.createGain(),out=ctx.createGain();s.buffer=bgm;s.loop=true;{const vo=items.filter(i=>i.voice&&i.buf),ref=vo.concat(items.filter(i=>i.talk&&i.buf)),lv=ref.map(i=>rms(i.buf)).filter(Boolean);duck(g,bgmVol,duckLevel(lv.length?lv.reduce((a,b)=>a+b)/lv.length:0,rms(bgm),bgmVol,duckDb)/bgmVol,speech);}out.gain.setValueAtTime(1,Math.max(0,total-1.5));out.gain.linearRampToValueAtTime(0,total);s.connect(g);g.connect(out);out.connect(master);s.start(0);}
@@ -182,6 +192,11 @@ export async function stitch({scenes,ori,title='',subs=true,keepNative=true,nati
   for(const s of scenes)for(const l of s.lines||[])if(l.audio){let b=await decode(l.audio);
     if(tight){const ch=squeeze(Array.from({length:b.numberOfChannels},(_,i)=>b.getChannelData(i)),b.sampleRate);if(ch[0].length<b.length){const nb=new AudioBuffer({length:ch[0].length,numberOfChannels:ch.length,sampleRate:b.sampleRate});ch.forEach((c,i)=>nb.copyToChannel(c,i));b=nb;}}
     l.buf=b;l.dur=b.duration;}
+  // 현장음: 브라우저가 못 풀면 FFmpeg에게 뽑아 달란다. 소리가 없는 영상이면 그냥 조용히
+  for(const s of scenes){if(s.slow||s.still)s.lead=0;if(s.still||!keepNative)continue;try{s.snd=await decode(s.blob);}catch(e){s.snd=await pullAudio(s.blob,s.blob.type.includes('webm')?'webm':'mp4',say).catch(()=>null);}
+    if(s.snd&&!s.slow&&s.lines?.length&&!s.lines.some(l=>l.buf)){const v=voiced(Array.from({length:s.snd.numberOfChannels},(_,i)=>s.snd.getChannelData(i)),s.snd.sampleRate);if(v){s.lead=Math.min(s.lead||0,Math.max(0,v.from-.1));s.span={from:v.from-s.lead,to:v.to-s.lead};}}}
+  // 계획보다 길게 나온 꼬리는 자른다. 말이 남아 있으면 끝날 때까지 둔다
+  for(const s of scenes)if(!s.still){s.sec-=s.lead||0;if(s.plan&&!s.slow)s.sec=Math.min(s.sec,Math.max(s.plan,(s.span?.to||0)+.5));}
   const ref=scenes.find(s=>!s.still)||scenes[0],A=arrange(scenes.map(s=>({...s,sec:s.slow&&!s.still?s.sec*2:s.sec})),{title:!!title}),[w,h]=outSize(ref.w,ref.h,ori),ext=s=>s.still?'png':s.blob.type.includes('webm')?'webm':'mp4';
   const spec={w,h,loud,clips:scenes.map((s,i)=>({file:`clip${i}.${ext(s)}`,frames:A.frames[i],xf:A.xf[i],skip:A.skip[i],still:!!s.still,slow:!!s.slow&&!s.still,grade:s.grade||null,fill:Math.abs(s.w/s.h/(w/h)-1)<.04})),subs:[],preset:'ultrafast',crf:20};
   const files=Object.fromEntries(scenes.map((s,i)=>[spec.clips[i].file,s.blob]));let nf=0;
@@ -189,10 +204,9 @@ export async function stitch({scenes,ori,title='',subs=true,keepNative=true,nati
   if(title){const T=Math.round(TITLE_SEC*FPS),z=[.75,.5,.25];lay(await titlePng(title,w,h),0,0,T-6);for(const [i,a] of z.entries())lay(await titlePng(title,w,h,a),0,T-6+i*2,T-4+i*2);}
   if(subs)for(const c of A.subs){const from=Math.round(c.from*FPS)-A.starts[c.scene],to=Math.round(c.to*FPS)-A.starts[c.scene],o={gold:c.gold};
     lay(await subtitlePng(c.text,w,h,{...o,scale:.88}),c.scene,from,Math.min(to,from+2));lay(await subtitlePng(c.text,w,h,{...o,scale:1.05}),c.scene,from+2,Math.min(to,from+4));lay(await subtitlePng(c.text,w,h,o),c.scene,from+4,to);}
-  // 현장음: 브라우저가 못 풀면 FFmpeg에게 뽑아 달란다. 소리가 없는 영상이면 그냥 조용히
   const items=[];
-  if(keepNative)for(const [i,s] of scenes.entries()){if(s.still)continue;let buf=null;try{buf=await decode(s.blob);}catch(e){buf=await pullAudio(s.blob,ext(s),say).catch(()=>null);}
-    if(buf)items.push({buf,at:A.audio[i].at,dur:Math.min(s.slow?s.sec*2:s.sec,A.audio[i].dur),rate:s.slow?.5:1,gain:nativeVol,talk:!!s.lines?.some(l=>!l.buf),hit:s.trans==='smash',fade:scenes[i+1]?.trans==='smash'?0:A.xf[i]?A.xf[i]/FPS:.04,fadeIn:i>0});}
+  if(keepNative)for(const [i,s] of scenes.entries()){const buf=s.snd;
+    if(buf)items.push({buf,at:A.audio[i].at,off:s.lead||0,dur:Math.min(s.slow?s.sec*2:s.sec,A.audio[i].dur),rate:s.slow?.5:1,gain:nativeVol,talk:!!s.lines?.some(l=>!l.buf),hit:s.trans==='smash',fade:scenes[i+1]?.trans==='smash'?0:A.xf[i]?A.xf[i]/FPS:.04,fadeIn:i>0});}
   for(const c of A.cues)if(c.buf)items.push({buf:c.buf,at:c.from,voice:true});
   const over=A.cues.filter(c=>c.buf).map(c=>({from:c.from,to:c.from+c.dur})),speech=over.concat(keepNative?A.cues.filter(c=>!c.buf&&!scenes[c.scene].still).map(c=>({from:c.from,to:c.to})):[]);
   const bg=bgm?await decode(bgm).catch(()=>{throw new Error('배경음 파일을 못 읽었다 — mp3·wav·m4a로 넣어라');}):null;

@@ -70,7 +70,7 @@ export function darkIn(t){const o=[];for(const re of DARK){const m=String(t||'')
 export function brighten(t){let s=String(t||'');for(const re of DARK)s=s.replace(re,'');return s===String(t||'')?s:tidy(s.replace(/\b(?:by|with|from) (?=[,.])/gi,''));}
 export const BRIGHT='Flat, bright, even light across the whole frame, every face fully lit and clearly visible.';
 export function nightFall(sc){const t=[sc.location,sc.still_prompt].join(' ');const src=/cave|cavern|dungeon|torch|동굴|횃불/i.test(t)?'warm torch light':/neon|city|street|alley|네온|거리|골목|도시/i.test(t)?'warm practical and neon light':'warm practical light';
-  return `In the first second night falls and the ambient light dims; ${src} illuminates the face, which stays readable to the last frame.`;}
+  return `In the first second night falls and the ambient light dims; ${src} illuminates the face, which stays readable to the last frame. Movement and speech begin after the light has settled.`;}
 
 // ── 룩
 export const LOOKS={

@@ -13,9 +13,10 @@ export function fixFrames(n){const f=Math.round(((+n||0)-5)/17)*17+5;return Math
 export function framesFor(sec){return fixFrames((+sec||5)*H3_FPS);}
 export function wanFrames(sec){return Math.round(Math.max(2,Math.min(5,+sec||5))*WAN_FPS/4)*4+1;} // Wan은 4n+1, 5초까지
 export const SIZES={
-  fast:{name:'빠른 시험',portrait:[480,704],landscape:[704,480]},
-  base:{name:'기본',portrait:[608,896],landscape:[896,608]},
-  full:{name:'화면 꽉 (9:16)',portrait:[608,1088],landscape:[1088,608]},
+  fast:{name:'빠른 시험',portrait:[416,736],landscape:[736,416]},
+  base:{name:'기본 (9:16)',portrait:[544,960],landscape:[960,544]},
+  full:{name:'크게 (9:16)',portrait:[608,1088],landscape:[1088,608]},
+  tall:{name:'예전 기본 — 위아래가 흐리게 찬다',portrait:[608,896],landscape:[896,608]},
 };
 export function sizeOf(size,ori){return (SIZES[size]||SIZES.base)[ori==='landscape'?'landscape':'portrait'];}
 // 모델이 실제로 내놓을 길이(초)
@@ -58,7 +59,7 @@ export const H3_MODELS={
   merge:{unet:'Minimax-H3-Sulphur3-10Erosmax-Merge_int8_convrot.safetensors',sampler:'lcm',scheduler:'simple',steps:6},
 };
 // CFGGuider·네거티브·ModelSamplingSD3은 일부러 없다 (H3 증류 모델은 BasicGuider만)
-export function buildH3({model='prism',prompt,w,h,frames,seed,image='src.png',sheet=null}){
+export function buildH3({model='prism',prompt,w,h,frames,seed,image='src.png',sheet=null,sheetNote='is the reference sheet'}){
   const m=H3_MODELS[model]||H3_MODELS.prism;[w,h]=fixSize(w,h);
   return {
     "1":{class_type:"UNETLoader",inputs:{unet_name:m.unet,weight_dtype:"default"}},
@@ -67,7 +68,7 @@ export function buildH3({model='prism',prompt,w,h,frames,seed,image='src.png',sh
     "4":{class_type:"VAELoader",inputs:{vae_name:"minimax_h3_audio_vae_fp32.safetensors"}},
     "5":{class_type:"LoadImage",inputs:{image}},
     ...(sheet?{"7":{class_type:"LoadImage",inputs:{image:sheet}}}:{}), // 인물 시트 = 둘째 참조 그림
-    "6":{class_type:"MiniMaxH3ReferenceToVideo",inputs:{clip:["2",0],vae:["3",0],audio_vae:["4",0],"ref_images.ref_image_0":["5",0],...(sheet?{"ref_images.ref_image_1":["7",0]}:{}),prompt:'<Picture 1> as the exact first frame and character reference. '+(sheet?'<Picture 2> is the reference sheet. ':'')+prompt,width:w,height:h,length:fixFrames(frames),ref_image_size:"match"}},
+    "6":{class_type:"MiniMaxH3ReferenceToVideo",inputs:{clip:["2",0],vae:["3",0],audio_vae:["4",0],"ref_images.ref_image_0":["5",0],...(sheet?{"ref_images.ref_image_1":["7",0]}:{}),prompt:'<Picture 1> as the exact first frame and character reference. '+(sheet?`<Picture 2> ${sheetNote}. `:'')+prompt,width:w,height:h,length:fixFrames(frames),ref_image_size:"match"}},
     "8":{class_type:"KSamplerSelect",inputs:{sampler_name:m.sampler}},
     "9":{class_type:"BasicScheduler",inputs:{model:["1",0],scheduler:m.scheduler,steps:m.steps,denoise:1}},
     "10":{class_type:"RandomNoise",inputs:{noise_seed:seed}},
@@ -99,8 +100,11 @@ export function estimate(items,{lanes=1,cold=true}={}){ // items: [{engine,sec,w
   for(const it of items){const r=RATE[it.engine];if(!r)continue;
     const k=isVideo(it.engine)?realSec(it.engine,it.sec)*(r.flat?1:Math.max(.5,(it.w||608)*(it.h||896)/AREA)):1;
     lo+=r.lo*k;hi+=r.hi*k;t+=r.t*k;if(!r.flat&&it.engine!=='nai')rp=true;}
+  if(rp&&cold&&lanes>1){lo+=.03*(lanes-1);hi+=.1*(lanes-1);} // GPU를 하나 더 깨우는 값
   return {lo,hi,sec:Math.round(t/Math.max(1,lanes)+(rp&&cold&&items.length?COLD:0))};
 }
+// 동시에 몇 개: 0(알아서)이면 4컷부터 둘
+export function lanesFor(n,set=0){return Math.max(1,Math.min(2,+set||(n>=4?2:1)));}
 export function money(e){if(!e.hi)return '$0';const f=x=>x<.1?x.toFixed(3).replace(/0$/,''):x.toFixed(2);return e.lo===e.hi?'$'+f(e.hi):`$${f(e.lo)}~${f(e.hi)}`;}
 export function clock(s){s=Math.round(s);return s<60?s+'초':s<3600?Math.round(s/60)+'분':(s/3600).toFixed(1)+'시간';}
 // 상한: 한 번 누를 때 / 이 창(세션) 전체

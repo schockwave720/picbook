@@ -1,6 +1,6 @@
 /* 🎬 한 번에 만들기 — 글에서 길이·비율을 읽고, 총 길이를 맞추고, 무엇을 다시 찍어야 하는지 가린다. 순수 모듈. */
-import * as D from './drama-prompts.js?v=20261230e';
-import {PURPOSE,LOOKS} from './drama-director.js?v=20261230e';
+import * as D from './drama-prompts.js?v=20261230f';
+import {PURPOSE,LOOKS} from './drama-director.js?v=20261230f';
 
 export const LENS_SEC={auto:'길이 알아서',5:'5초 한 컷',10:'10초 한 컷',15:'15초',20:'20초',30:'30초',45:'45초',60:'1분',90:'1분 30초',120:'2분',180:'3분',240:'4분',300:'5분'};
 export const clampSec=n=>Math.max(4,Math.min(600,Math.round(+n||30)));
@@ -15,7 +15,7 @@ const picOri=p=>{const i=p.refs?.imgs?.[0];return i?.w?i.w>i.h*1.15?'landscape':
 export function settle(p){const sec=p.len==='auto'?parseLen(p.idea)||30:clampSec(p.len);return {sec,target:sec<=10?0:sec,shotSec:sec<=10?Math.max(4,sec):5,ori:p.oriSel==='auto'?parseOri(p.idea)||picOri(p)||'portrait':p.oriSel,cuts:sec<=10?1:D.sceneCount(sec)};}
 
 // 컷 길이 합을 목표에 맞춘다: 먼저 목적별 범위 안에서, 모자라면 범위를 풀고. 말이 들어갈 시간은 지킨다
-export const talkSec=s=>Math.min(10,Math.ceil((s.dialogue_ko.replace(/^[^:：\n]{1,20}[:：]/gm,'')+s.narrator_ko).replace(/\s/g,'').length/6.5+.6));
+export const talkSec=s=>Math.min(10,Math.ceil((s.dialogue_ko.replace(/^[^:：\n]{1,20}[:：]/gm,'')+s.narrator_ko).replace(/\s/g,'').length/4.5+.9));
 export function fitTotal(scenes,target){
   if(!target||!scenes.length)return scenes;const sum=()=>scenes.reduce((a,s)=>a+s.duration_sec,0);
   for(const free of [false,true])for(let g=0;g<2000&&Math.abs(sum()-target)>1;g++){const up=sum()<target,lim=s=>{const [a,b]=free||!PURPOSE[s.purpose]?[3,10]:PURPOSE[s.purpose];return up?b:Math.max(a,talkSec(s));};
