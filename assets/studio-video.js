@@ -1,5 +1,5 @@
 /* 🎬 그림 → 영상 — 그림책의 그림마다 단추 하나. 누르면 그 그림이 첫 장면이 되어 소리까지 붙은 mp4로 움직인다.
-   엔진 셋: 💻 Grok 구독 (API 0원, PC 중계 필요 — relay/pb-relay.mjs의 /video) · 🌊 WaveSpeed MiniMax H3 (쉬움) · 🏃 RunPod 서버리스 H3 PRISM (쌈, 자기 엔드포인트)
+   엔진 셋: 🏃 RunPod 서버리스 MiniMax H3 (기본) · 💻 Grok 구독 (API 0원, PC 중계 필요 — relay/pb-relay.mjs의 /video) · 🌊 WaveSpeed MiniMax H3 (앞의 둘이 안 될 때만)
    키는 다른 화가와 똑같이 이 브라우저의 금고에서만 꺼낸다. */
 'use strict';
 const PV_WS='https://api.wavespeed.ai/api/v3/';
@@ -17,29 +17,34 @@ function pvCfg(){try{return JSON.parse(localStorage.getItem(PV_LS)||'{}')||{};}c
 function pvCfgSet(o){localStorage.setItem(PV_LS,JSON.stringify({...pvCfg(),...o}));}
 function pvGrokOn(){return !!(window.GM_SUB?.ok&&GM_SUB.clis?.grok?.ok);}
 function pvSec(eng,sec){return eng==='gk'&&sec<10?6:sec;}
-function pvEngine(){const e=pvCfg().eng;if(PV_ENG[e])return e;if(pvGrokOn())return 'gk';return !getKey('wavespeed')&&getKey('runpod')?'rp':'ws';}
+// 기본은 RunPod. WaveSpeed는 맨 끝. 예전에 저장된 WaveSpeed 선택은 한 번만 지운다
+if(!pvCfg().rpFirst)pvCfgSet({rpFirst:1,...(pvCfg().eng==='ws'?{eng:undefined}:{})});
+function pvEngine(){const e=pvCfg().eng;if(PV_ENG[e])return e;return getKey('runpod')?'rp':pvGrokOn()?'gk':getKey('wavespeed')?'ws':'rp';}
 
 // ── 이미 돈 낸 작업 장부: 새로고침하거나 새 그림책을 시작해도 결과를 잃지 않게
 function pvPend(){try{return JSON.parse(localStorage.getItem(PV_PEND)||'[]').filter(p=>PV_ENG[p.eng]&&Date.now()-p.ts<PV_ENG[p.eng].ttl);}catch(e){return [];}}
 function pvPendAdd(p){localStorage.setItem(PV_PEND,JSON.stringify([...pvPend().filter(x=>x.id!==p.id),p]));}
 function pvPendDel(id){localStorage.setItem(PV_PEND,JSON.stringify(pvPend().filter(x=>x.id!==id)));}
 
-// ── 안전선: 노골은 성인만. 올린 사진이 바탕인 그림은 (실존 인물일 수 있으니) 검열 있는 표준 모델로만
+// ── 안전선: 노골은 성인만. 올린 사진이 바탕이면 (실존 인물일 수 있으니) 야하거나 미성년으로 읽힐 때는 검열 있는 엔진으로만
+const PV_LEWD=/\b(nude|naked|topless|nipples?|lingerie|erotic\w*|sex(ual|ually|y)?|nsfw|undress\w*|explicit)\b|알몸|나체|누드|노출|벗은|벗기|벗는|섹스|섹시|야한|에로|음란|속옷|란제리/i;
 const PV_MINOR=/\b(child|children|kids?|toddler|baby|loli|shota|teen(ager|age)?s?|underage|minors?|schoolgirl|schoolboy|school uniform|little (girl|boy))\b|어린이|어린 ?아이|아동|유아|초등|중학|고등학|여고생|남고생|미성년|교복|로리|쇼타|(?<!\d)(\d|1[0-7])[- ]?(years?[- ]old|yo\b|살)/i;
 function pvSceneText(c,motion){const s=c.scene||{};return [s.prompt_natural,s.prompt_tags,s.scene_ko,...(Array.isArray(s.characters)?s.characters.map(x=>x&&x.tags):[]),motion].filter(Boolean).join('\n');}
 function pvPrompt(c,motion){
+  const kept=c.vidRef?'Everyone keeps the same clothes on, exactly as in the picture.\n':'';
   const s=c.scene||{},ctx=String(s.prompt_natural||s.scene_ko||s.prompt_tags||'').slice(0,900);
   return 'Animate this exact picture. Keep the same art style, line work, colors, faces, hair and outfits from the first frame to the last. '
     +'Natural, clearly visible motion: the characters act, hair and cloth move, the camera drifts slowly. No cuts, no text, no subtitles, no extra people or limbs.\n'
     +(motion?'Motion requested by the author (follow it first): '+motion+'\n':'')
-    +'What the picture shows: '+ctx+'\nAudio: ambient sound and effects that fit the scene.';
+    +kept+'What the picture shows: '+ctx+'\nAudio: ambient sound and effects that fit the scene.';
 }
 function pvPlan(c,motion){ // 엔진·모델 결정 → {eng, model} 또는 오류
   const adult=c.vidHeat==='raw';
   if(adult&&PV_MINOR.test(pvSceneText(c,motion)))throw new Error('🔞 노골 수위는 성인 인물만 — 미성년으로 읽히는 말이 있어 영상으로 안 만든다');
   if(pvEngine()==='gk')return {eng:'gk',model:'grok'}; // Grok은 자체 검열이 있으니 올린 그림도 된다
-  if(c.vidRef){if(!getKey('wavespeed'))throw new Error('올린 그림이 바탕이면 WaveSpeed 표준 모델로만 만든다 — WaveSpeed 키를 넣어라');return {eng:'ws',model:PV_WS_STD};}
-  const eng=pvEngine();
+  const eng=pvEngine(),t=pvSceneText(c,motion);
+  if(c.vidRef){if(eng==='rp'&&!adult&&!PV_LEWD.test(t)&&!PV_MINOR.test(t))return {eng,model:'prism'};
+    if(pvGrokOn())return {eng:'gk',model:'grok'};if(getKey('wavespeed'))return {eng:'ws',model:PV_WS_STD};throw new Error('올린 그림이 바탕인데 야하거나 미성년으로 읽히는 장면이다 — 검열 있는 엔진(Grok 구독, WaveSpeed)으로만 만든다');}
   return {eng,model:eng==='ws'?(adult?PV_WS_ADULT:PV_WS_STD):'prism'};
 }
 
@@ -154,9 +159,9 @@ function pvMount(slot,c){
   const inp=document.createElement('textarea');inp.rows=2;inp.className='gs-in';inp.placeholder='어떻게 움직일까 — 비우면 그림 보고 알아서';
   const row=el('div','pv-row');
   const len=document.createElement('select');len.className='gs-in';[[5,'5초'],[10,'10초']].forEach(([v,t])=>len.appendChild(new Option(t,v)));len.value=pvCfg().sec===10?'10':'5';
-  const eng=document.createElement('select');eng.className='gs-in';eng.appendChild(new Option('💻 Grok 구독 — API 0원','gk'));eng.appendChild(new Option('🌊 WaveSpeed — 쉬움','ws'));eng.appendChild(new Option('🏃 RunPod — 쌈, 첫 편 느림','rp'));
+  const eng=document.createElement('select');eng.className='gs-in';eng.appendChild(new Option('🏃 RunPod MiniMax — 쌈, 첫 편 느림','rp'));eng.appendChild(new Option('💻 Grok 구독 — API 0원','gk'));eng.appendChild(new Option('🌊 WaveSpeed — 비상용','ws'));
   const go=el('button','pv-go');const st=el('div','pv-st');
-  const paint=()=>{const e0=pvEngine();eng.value=c.vidRef&&e0==='rp'?'ws':e0;eng.querySelector('[value=rp]').disabled=!!c.vidRef;len.options[0].text=eng.value==='gk'?'6초':'5초';go.textContent='🎬 만들기 · '+PV_ENG[eng.value].cost(+len.value);};
+  const paint=()=>{let e0=pvEngine();try{e0=pvPlan(c,inp.value).eng;}catch(e){}eng.value=e0;len.options[0].text=eng.value==='gk'?'6초':'5초';go.textContent='🎬 만들기 · '+PV_ENG[eng.value].cost(+len.value);};
   len.addEventListener('change',()=>{pvCfgSet({sec:+len.value});paint();});
   eng.addEventListener('change',()=>{pvCfgSet({eng:eng.value});paint();});
   go.addEventListener('click',async()=>{

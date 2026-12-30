@@ -1,14 +1,14 @@
 /* 🎬 비디오·드라마 스튜디오 — 이야기 → 콘티 → 스틸 확정 → 영상 → 한 편.
    그림책 본체의 텍스트 AI(llmRaw·구독 중계), 화가(genNAI), 영상 엔진(pvStartWS·pvStartGK), 키 금고(getKey)를 그대로 빌려 쓴다.
    돈 낸 결과물은 받자마자 IndexedDB에 넣고, 작업 번호도 적어 둔다 → 새로고침해도 이어받는다. */
-import * as R from './runpod-client.js?v=20261230c';
-import * as D from './drama-prompts.js?v=20261230c';
-import * as G from './camera-grammar.js?v=20261230c';
-import * as K from './drama-director.js?v=20261230c';
-import * as L from './cine-lint.js?v=20261230c';
-import * as A from './drama-auto.js?v=20261230c';
-import {POD,PodRunner,podEstimate,NEED_PROXY} from './runpod-pod.js?v=20261230c';
-import {speechLines,arrange,stitch,ttsGemini,ttsEleven,musicGemini,musicEleven,MUSIC_USD,voiceFor,toSrt} from './drama-stitcher.js?v=20261230c';
+import * as R from './runpod-client.js?v=20261230d';
+import * as D from './drama-prompts.js?v=20261230d';
+import * as G from './camera-grammar.js?v=20261230d';
+import * as K from './drama-director.js?v=20261230d';
+import * as L from './cine-lint.js?v=20261230d';
+import * as A from './drama-auto.js?v=20261230d';
+import {POD,PodRunner,podEstimate,NEED_PROXY} from './runpod-pod.js?v=20261230d';
+import {speechLines,arrange,stitch,ttsGemini,ttsEleven,musicGemini,musicEleven,MUSIC_USD,voiceFor,toSrt} from './drama-stitcher.js?v=20261230d';
 
 const $=(s,r=document)=>r.querySelector(s),root=$('#vsRoot');
 const mk=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
@@ -17,6 +17,7 @@ const toast=t=>showToast(t);
 
 // ── 설정 (키는 여기 없다 — 금고에만)
 const CFG='pb_vs_cfg',DEF={still:'dirtymoss',video:'prism',size:'base',lanes:1,perRun:.3,perSession:2,proxy:'',ep:{},calm:true,trans:'cut',title:true,subs:true,native:true,tts:'auto',pro:false,bgmVol:.25,duck:24,tight:true,grade:true,sheetRef:false,usePc:true};
+{const o=JSON.parse(localStorage.getItem(CFG)||'{}');if(!o.rpFirst)localStorage.setItem(CFG,JSON.stringify({...o,rpFirst:1,...(o.video==='ws'?{video:DEF.video}:{})}));} // 예전 WaveSpeed 선택은 한 번만 RunPod으로
 const cfg=()=>{try{return {...DEF,...JSON.parse(localStorage.getItem(CFG)||'{}')};}catch(e){return {...DEF};}};
 const setCfg=o=>localStorage.setItem(CFG,JSON.stringify({...cfg(),...o}));
 const epOf=k=>cfg().ep?.[k]||R.DEFAULT_EP[k];
@@ -25,7 +26,7 @@ const rp=new R.RunpodClient({auth,proxy:()=>cfg().proxy,pollMs:window.VS_POLL_MS
 const pod=new PodRunner({auth,proxy:()=>cfg().proxy,relay:async()=>{try{const d=await (await fetch(PB_RELAY+'/status',{signal:AbortSignal.timeout(1500),cache:'no-store'})).json();return d.runpod?PB_RELAY:'';}catch(e){return '';}},onState:()=>podBadge(),...(window.VS_POD||{})});
 const guard=()=>new R.SpendGuard({perRun:cfg().perRun,perSession:cfg().perSession,load:()=>sessionStorage.getItem('pb_vs_spent'),save:v=>sessionStorage.setItem('pb_vs_spent',v)});
 const STILLS={dirtymoss:'🏃 Dirty-Moss V2 — 실사·영화',zimage:'🏃 Z-Image — 제일 빠르고 쌈',yogi:'🏃 Yogi MOSS — 실사',primelust:'🏃 PrimeLust MOSS — 화보',nai:'🎨 NovelAI V5 — 그림체'};
-const VIDEOS={prism:'🏃 H3 PRISM — 고화질·소리',merge:'🏃 H3 Merge — 빠름·소리',wan:'🏃 Wan 2.2 — 소리 없음·5초까지',ws:'🌊 WaveSpeed H3',xai:'🤖 Grok 영상 API',gk:'💻 내 Grok 구독 (0원)'};
+const VIDEOS={prism:'🏃 H3 PRISM — 고화질·소리',merge:'🏃 H3 Merge — 빠름·소리',wan:'🏃 Wan 2.2 — 소리 없음·5초까지',gk:'💻 내 Grok 구독 (0원)',xai:'🤖 Grok 영상 API',ws:'🌊 WaveSpeed H3 — 비상용'};
 const needKey={nai:'novelai',ws:'wavespeed',xai:'xai',gk:null};
 const isRp=e=>!(e in needKey);
 
@@ -69,17 +70,17 @@ async function ready(engine){
   if(!getKey(id)&&!(id==='runpod'&&cfg().proxy&&getKey('rpproxy'))){deskKeys();throw new Error((API_KEYS_CONFIG.find(k=>k.id===id)?.label.split('(')[0].trim()||id)+' 키가 없다 — 열린 창에 넣고 다시 눌러라');}
 }
 // 안전선을 거쳐 실제로 쓸 엔진을 정한다
-// 올린 사진·미성년 장면은 검열 있는 엔진으로만 움직인다
-const filtered=()=>typeof pvGrokOn==='function'&&pvGrokOn()?'gk':getKey('wavespeed')?'ws':getKey('xai')?'xai':null;
+// 기본은 RunPod MiniMax. 미성년 장면과 올린 사진의 야한 장면만 검열 있는 엔진으로 보내고, 그때도 WaveSpeed는 맨 끝
+const filtered=()=>typeof pvGrokOn==='function'&&pvGrokOn()?'gk':getKey('xai')?'xai':getKey('wavespeed')?'ws':null;
 function pick(kind,s,engine){
   const sf=D.safety(s,P);if(sf.block)throw new Error('🚫 '+sf.why);
   if(sf.adult&&s.characters.length&&P.refs?.imgs.some(x=>x.as==='character'&&x.real))throw new Error('🚫 올린 사진 속 사람을 닮은 인물은 노골 장면에 안 쓴다 — 사진을 "분위기만"으로 바꿔라');
   if(kind==='still')return {engine:sf.minor&&['dirtymoss','yogi','primelust'].includes(engine)?'zimage':engine,minor:sf.minor};
   const up=!!still(s)?.up;
-  if((sf.minor||up)&&isRp(engine)){const alt=filtered();
-    if(!alt)throw new Error(`${up?'직접 올린 사진':`미성년이 나오는 장면("${sf.word}")`}은 검열 있는 엔진으로만 만든다 — WaveSpeed나 xAI 키, 또는 Grok 구독이 필요하다`);
+  if((sf.minor||up&&sf.adult)&&isRp(engine)){const alt=filtered();
+    if(!alt)throw new Error(`${sf.minor?`미성년이 나오는 장면("${sf.word}")`:'올린 사진의 야한 장면'}은 검열 있는 엔진으로만 만든다 — Grok 구독이나 xAI 키가 필요하다`);
     return {engine:alt,minor:sf.minor,moved:true};}
-  return {engine,minor:sf.minor};
+  return {engine,minor:sf.minor||up}; // 올린 사진은 옷차림 그대로
 }
 const estItem=(kind,s,engine)=>{const [w,h]=R.sizeOf(cfg().size,P.ori);return {engine,sec:s.duration_sec,w,h};};
 function costOf(kind,list){return R.estimate(list.map(s=>{let e=cfg()[kind==='still'?'still':'video'];try{e=pick(kind,s,e).engine;}catch(x){}return estItem(kind,s,e);}),{lanes:cfg().lanes});}
@@ -244,11 +245,11 @@ const told=()=>!!(P.idea.trim()||P.refs.imgs.length||P.refs.texts.length); // �
 async function fork(){const n=blank();n.refs.texts=P.refs.texts.map(x=>({...x}));for(const x of P.refs.imgs){const b=await getBlob(x.k);if(b)n.refs.imgs.push({...x,k:await putBlob(b)});}for(const k of ['idea','script','scriptFor','look','lookAi','vlog','style','ori','target','len','oriSel','shotSec'])n[k]=P[k];return n;} // 지금 작품은 그대로 두고 같은 주문으로 새 작품
 const hasMedia=()=>P.scenes.some(s=>s.stills.length||s.clips.length||s.job);
 async function plan(cont,signal,say){
-  if(!cont){P.scenes=[];P.chars=[];if(P.lookAi){P.look='';P.lookAi=false;}if(P.refs.imgs.length&&!P.look&&!P.style.trim()){P.look='none';P.lookAi=true;}}const pics=await refPics(),animate=!!filtered();
+  if(!cont){P.scenes=[];P.chars=[];if(P.lookAi){P.look='';P.lookAi=false;}if(P.refs.imgs.length&&!P.look&&!P.style.trim()){P.look='none';P.lookAi=true;}}const pics=await refPics();
   const total=cont?P.planLeft.total:D.sceneCount(P.target),sys=D.storyboardSys(P);
   while(P.scenes.length<total){
     const from=P.scenes.length+1,to=Math.min(total,from+D.BATCH-1);say(total>1?`콘티 짜는 중 — ${from}~${to} / ${total}장면`:'콘티 짜는 중');
-    const q=D.storyboardAsk({refs:P.refs,animate,idea:P.idea,script:P.script,look:K.lookOf(P),style:P.style,target:P.target,shotSec:P.shotSec,from,to,total,chars:P.chars,done:{synopsis:P.synopsis,scenes:P.scenes.map((s,i)=>({...s,scene_no:i+1}))}});
+    const q=D.storyboardAsk({refs:P.refs,idea:P.idea,script:P.script,look:K.lookOf(P),style:P.style,target:P.target,shotSec:P.shotSec,from,to,total,chars:P.chars,done:{synopsis:P.synopsis,scenes:P.scenes.map((s,i)=>({...s,scene_no:i+1}))}});
     let j;try{j=parse(await ask(sys,q,signal,pics));}catch(e){if(signal.aborted||!/형식을 안/.test(e.message))throw e;j=parse(await ask(sys,q+'\n\nYour last answer was not valid JSON. Answer again, JSON only.',signal,pics));}
     if(signal.aborted)throw new Error('멈췄다');
     if(from===1){P.title=String(j.title||P.title||'무제').slice(0,60);P.synopsis=String(j.synopsis||'').slice(0,1500);P.hook=P.target?String(j.hook_title_ko||j.title||'').slice(0,40):'';P.music=String(j.music_en||'').slice(0,600);P.opt=A.readSettings(j.settings);
@@ -258,7 +259,7 @@ async function plan(cont,signal,say){
   }
   if(P.target)A.fitTotal(P.scenes,P.target);else P.scenes.forEach(s=>{s.duration_sec=P.shotSec;s.purpose='';});
   L.autofix(P,{calm:cfg().calm});
-  for(const [s,im] of A.seatPictures(P.refs,P.scenes,P.picSaid,{animate}))if(!s.stills.length){const b=await getBlob(im.k);if(b){s.stills.push({k:await putBlob(b),engine:'upload',seed:null,up:true});s.si=0;}}
+  for(const [s,im] of A.seatPictures(P.refs,P.scenes,P.picSaid))if(!s.stills.length){const b=await getBlob(im.k);if(b){s.stills.push({k:await putBlob(b),engine:'upload',seed:null,up:true});s.si=0;}}
   delete P.picSaid;await saveNow();paint();
 }
 async function storyboard(cont){
@@ -339,14 +340,14 @@ const plus=(a,b)=>({lo:a.lo+b.lo,hi:a.hi+b.hi,sec:a.sec+b.sec});
 const needMusic=()=>P.target&&P.opt?.music!==false&&(!P.bgm||P.bgm.auto&&P.bgm.p!==P.music);
 // 남은 일의 값. 콘티가 아직 없으면(fresh) 컷 수로 어림한다
 function autoCost(fresh=!P.scenes.length||!!P.planLeft){const x=A.settle(P),c=cfg(),key=musicKey()||vaultExists()&&!vaultOpen(),song=key&&(fresh?x.target:needMusic())?MUSIC_USD:0,[w,h]=R.sizeOf(c.size,x.ori),lanes=c.lanes;let st,cl;
-  if(fresh){const l=Array.from({length:x.cuts},()=>({w,h,sec:x.sec/x.cuts}));const mine=Math.min(x.cuts,P.refs.imgs.filter(i=>i.use==='animate').length),alt=filtered();st=l.slice(mine).map(i=>({...i,engine:c.still}));cl=l.map((i,n)=>({...i,engine:n<mine&&alt||c.video}));}
+  if(fresh){const l=Array.from({length:x.cuts},()=>({w,h,sec:x.sec/x.cuts}));const mine=Math.min(x.cuts,P.refs.imgs.filter(i=>i.use==='animate').length);st=l.slice(mine).map(i=>({...i,engine:c.still}));cl=l.map(i=>({...i,engine:c.video}));}
   else{const eng=(k,s)=>{try{return pick(k,s,c[k]).engine;}catch(e){return c[k];}};st=P.scenes.filter(s=>needStill(s)&&!s.job).map(s=>estItem('still',s,eng('still',s)));cl=P.scenes.filter(s=>needClip(s)&&s.job?.kind!=='video').map(s=>estItem('video',s,eng('video',s)));}
   const zero={lo:0,hi:0,sec:0},e=plus(plus(st.length?R.estimate(st,{lanes}):zero,cl.length?R.estimate(cl,{lanes}):zero),{lo:song,hi:song,sec:0});e.sec+=40+(cl.length||P.scenes.length)*5;return e;}
 const hasDirty=()=>P.scenes.some(s=>s.dirty);
 const readyAll=async()=>{await ready(cfg().still);await ready(cfg().video);};
 async function autoStart(){
   if(AUTO)return stopAuto();if(!told())return toast('무엇을 만들지 적거나 자료를 올려라');if(READING)return toast('올린 자료를 읽는 중이다');if(planning||writing||working())return toast('만드는 중이다 — 끝나고 해라');
-  try{await readyAll();if(P.refs.imgs.some(x=>x.use==='animate')&&!filtered())throw new Error('올린 그림을 직접 움직이려면 WaveSpeed나 xAI 키, 또는 Grok 구독이 필요하다 — 아니면 "알아서"로 바꿔라');}catch(e){return autoFail(e);}
+  try{await readyAll();}catch(e){return autoFail(e);}
   if(!await okSpend(autoCost(true),A.settle(P).target?'드라마 한 편':'영상 한 컷'))return;
   if(hasMedia()||P.film){await saveNow();P=await fork();}else{P.scenes=[];P.chars=[];P.planLeft=null;}
   if(P.script&&P.scriptFor!==P.idea)P.script='';setLen();P.said=null;P.auto={ok:autoCost(true).hi};await autoRun();}
@@ -593,7 +594,7 @@ async function paintMedia(s){
   if(cl?.strip?.length){const q=mk('div','vs-strip');cl.strip.forEach((f,i)=>{const b=mk('figure',f.luma<R.BLACK_LUMA?'bad':''),im=mk('img');im.src=f.src;im.alt=f.t+'초';im.onclick=()=>showModal(f.src,fname());b.append(im,mk('figcaption','',i===4?'끝':f.t+'초'));q.append(b);});q.title='얼굴이 바뀌거나 손이 뭉개졌으면 🔄 다시 — 이 컷만 새로 찍는다';c.media.append(q);}
   if(busy(s))return;c.msg.className='vs-st';c.msg.replaceChildren();
   if(s.err){c.msg.className='vs-st bad';c.msg.append('❌ '+s.err.msg);
-    const alt=s.err.kind==='still'?['zimage','dirtymoss','nai']:['prism','wan','xai','ws','gk'],now=cfg()[s.err.kind==='still'?'still':'video'],w=mk('div','vs-row');w.append(mk('small','','다른 엔진으로:'));
+    const alt=s.err.kind==='still'?['zimage','dirtymoss','nai']:['prism','merge','wan','gk','xai','ws'],now=cfg()[s.err.kind==='still'?'still':'video'],w=mk('div','vs-row');w.append(mk('small','','다른 엔진으로:'));
     alt.filter(e=>e!==now&&!(isRp(e)&&['credit','auth'].includes(s.err.why))).forEach(e=>w.append(btn('gs-btn',`${(s.err.kind==='still'?STILLS:VIDEOS)[e].split(' — ')[0]} ${est(s.err.kind,e)}`,()=>order(s.err.kind,[s],{engine:e}))));
     if(s.err.kind==='video'&&st)w.append(btn('gs-btn','🌐 Google Flow (손으로)',async()=>{dl(await getBlob(st.k),`still_${P.scenes.indexOf(s)+1}.png`);open('https://labs.google/flow','_blank','noopener');toast('받은 스틸을 Flow에 올려 만들고, 📎로 영상을 넣어라');}));c.msg.append(w);}
   if(s.job)c.msg.append(btn('gs-btn vs-hot','⏬ 돈 낸 결과 이어받기',()=>resume([s])));
@@ -643,4 +644,4 @@ rpBox();podBadge();
 if(pod.pod)toast('🖥️ 지난번에 켠 Pod 기록이 있다 — 위에서 꺼라');
 addEventListener('pbmode',e=>{if(e.detail==='video')boot().then(()=>{syncCur();});});
 if(document.body.classList.contains('mode-video'))boot();
-window.VS={get AUTO(){return !!AUTO;},A,get P(){return P;},R,D,L,saveNow}; // 시험·점검용
+window.VS={pick,get AUTO(){return !!AUTO;},A,get P(){return P;},R,D,L,saveNow}; // 시험·점검용

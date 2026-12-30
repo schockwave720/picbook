@@ -1,7 +1,7 @@
 /* 🎬 감독 노트 — 콘티 지시문, 스틸·모션 프롬프트 조립, 움직임 안정화, 안전선. DOM을 모르는 순수 모듈. */
 
-import * as G from './camera-grammar.js?v=20261230c';
-import {ACTING,ACTING_MENU,LOOKS,RUBRIC,BRIGHT,SHEET_LOCK,asActing,asBeat,asPurpose,fitSec,peopleLock,isNight,nightFall,brighten,splitNeg,showEmotion,dropExpression,lookOf,tidy} from './drama-director.js?v=20261230c';
+import * as G from './camera-grammar.js?v=20261230d';
+import {ACTING,ACTING_MENU,LOOKS,RUBRIC,BRIGHT,SHEET_LOCK,asActing,asBeat,asPurpose,fitSec,peopleLock,isNight,nightFall,brighten,splitNeg,showEmotion,dropExpression,lookOf,tidy} from './drama-director.js?v=20261230d';
 
 
 export const BATCH=12; // 한 번에 시키는 장면 수. 길면 AI 답이 중간에 잘린다
@@ -137,7 +137,7 @@ export function motionPrompt(sc,p,{calm=true,speak=true,nar=false,scored=false,m
   return [
     `${lock?lock+' ':''}Animate this exact picture in one continuous take. Same faces, hair, outfits and art style from the first frame to the last.${sc.location?` Location: ${sc.location}, one fixed set.`:''}${look?` Look: ${look}.`:''}`,
     `${dot(m)}${act}${calm?' Small, natural movement; limbs keep their shape; hands stay simple and away from the face.':''}${night?' '+nightFall(sc):''} Camera — ${G.cameraBlock(sc.cam,{vlog:p.vlog!==false})}`,
-    `${told?`An unseen off-screen narrator says in Korean, calm and close: "${told}". `:''}${talk?`The person on screen says in Korean, lips in sync: "${line}". Everyone else keeps the mouth closed.`:told?'Nobody on screen speaks, mouths stay closed.':'Nobody speaks, mouths stay closed.'} Forbidden: looking into the lens, sudden gestures, new people, extra limbs, cuts, captions.${minor?' Family-friendly.':''} Audio: ${sc.sfx_bgm_mood||'natural ambient sound that fits the scene'}${scored?'; ambience and sound effects only, the music is added later':''}. Final frame: the camera has stopped, pose and face hold still.`].join('\n');
+    `${told?`An unseen off-screen narrator says in Korean, calm and close: "${told}". `:''}${talk?`The person on screen says in Korean, lips in sync: "${line}". Everyone else keeps the mouth closed.`:told?'Nobody on screen speaks, mouths stay closed.':'Nobody speaks, mouths stay closed.'} Forbidden: looking into the lens, sudden gestures, new people, extra limbs, cuts, captions.${minor?' Family-friendly; everyone keeps the same clothes on, exactly as in the picture.':''} Audio: ${sc.sfx_bgm_mood||'natural ambient sound that fits the scene'}${scored?'; ambience and sound effects only, the music is added later':''}. Final frame: the camera has stopped, pose and face hold still.`].join('\n');
 }
 
 // ── 안전선: 미성년이 나오는 장면은 성인물 불가 + 검열 있는 엔진으로만
