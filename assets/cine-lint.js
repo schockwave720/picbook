@@ -1,8 +1,8 @@
 /* 🚦 돈 나가기 전 검사 + 찍고 난 뒤 5장 검수. lint는 순수 함수, frameStrip만 브라우저가 필요하다. */
-import * as R from './runpod-client.js?v=20261230a';
-import * as G from './camera-grammar.js?v=20261230a';
-import * as D from './drama-prompts.js?v=20261230a';
-import {emotionsIn,showEmotion,splitNeg,isNight,darkIn,brighten,fitSec,PURPOSE} from './drama-director.js?v=20261230a';
+import * as R from './runpod-client.js?v=20261230b';
+import * as G from './camera-grammar.js?v=20261230b';
+import * as D from './drama-prompts.js?v=20261230b';
+import {emotionsIn,showEmotion,splitNeg,isNight,darkIn,brighten,fitSec,PURPOSE} from './drama-director.js?v=20261230b';
 
 export const CAM_KEYS=['movement','speed','framing','end'];
 // kind: 'still' | 'video' | null(전부). only: 이 장면들만 (이어짐 규칙은 전체를 보고 이 장면들 것만 낸다)
@@ -31,7 +31,7 @@ export function lint(p,{kind=null,only=null,size=null,calm=true}={}){
   return out;
 }
 // 자동 보정: 고친 장면 수
-export function autofix(p,{only=null,kind=null,calm=true}={}){
+export function autofix(p,{only=null,kind=null,calm=true,seq=true}={}){
   const before=p.scenes.map(s=>JSON.stringify(s));
   p.scenes.forEach(s=>{if(only&&!only.includes(s))return;
     if(kind!=='video'){s.still_prompt=showEmotion(splitNeg(G.fixBanned(s.still_prompt).text).text).text;if(isNight(s,p))s.still_prompt=brighten(s.still_prompt);}
@@ -39,7 +39,7 @@ export function autofix(p,{only=null,kind=null,calm=true}={}){
     const m=G.fixBanned(s.motion_prompt).text;s.motion_prompt=(x=>showEmotion(calm?D.calmMotion(x).text:x).text)(G.movesIn(m).length?G.dropCam(m):m);
     const c=s.cam||{};for(const k of ['framing','end'])if(G.movesIn(c[k]).length)c[k]='';s.cam=G.steadyCam(G.normCam(c,s.shot),s.shot,s.motion_prompt);
     if(PURPOSE[s.purpose])s.duration_sec=fitSec(s.duration_sec,s.purpose);if(s.frames!=null)s.frames=R.fixFrames(s.frames);});
-  if(kind!=='video')G.sequence(p.scenes);
+  if(seq&&kind!=='video')G.sequence(p.scenes);
   return p.scenes.filter((s,i)=>JSON.stringify(s)!==before[i]).length;
 }
 

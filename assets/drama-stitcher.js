@@ -1,6 +1,6 @@
 /* 🎞️ 드라마 조립 — 장면 mp4 + 목소리 + 배경음 + 자막 → 한 편의 mp4.
    소리는 브라우저가 섞고(WebAudio), 자막은 그림으로 구워 얹고, 영상은 FFmpeg.wasm(설치 0)이나 PC의 ffmpeg(중계 창)가 잇는다. */
-import {FPS,buildPlan,fillLoud,outSize,overlap,timeline} from '../relay/stitch-plan.mjs?v=20261230a';
+import {FPS,buildPlan,fillLoud,outSize,overlap,timeline} from '../relay/stitch-plan.mjs?v=20261230b';
 
 // ── 대사 → 줄. "민수: 가자" 꼴이면 누가 말하는지도 안다
 export function speechLines(sc,chars=[]){
@@ -73,6 +73,15 @@ export async function ttsGemini(text,{key,voice,signal}){
   const bin=atob(p.data),u=new Uint8Array(bin.length);for(let i=0;i<u.length;i++)u[i]=bin.charCodeAt(i);
   return bin.startsWith('RIFF')?new Blob([u],{type:'audio/wav'}):pcmToWav(u,+(/rate=(\d+)/.exec(p.mimeType||'')?.[1]||24000));
 }
+// 🎵 배경음악: Gemini Lyria (곡당 약 $0.08, 무료 등급 없음) 또는 ElevenLabs Music
+export const MUSIC_USD=.08;
+export async function musicGemini(prompt,{key,signal}){
+  const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/lyria-3.5:generateContent',{method:'POST',signal,headers:{'Content-Type':'application/json','x-goog-api-key':key},body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
+  if(!r.ok)throw await apiErr(r,'Gemini 음악');const p=(await r.json()).candidates?.[0]?.content?.parts?.find(x=>x.inlineData?.data)?.inlineData;if(!p)throw new Error('Gemini 음악: 소리가 안 왔다');
+  return new Blob([Uint8Array.from(atob(p.data),c=>c.charCodeAt(0))],{type:p.mimeType||'audio/mpeg'});}
+export async function musicEleven(prompt,sec,{key,signal}){
+  const r=await fetch('https://api.elevenlabs.io/v1/music?output_format=mp3_44100_128',{method:'POST',signal,headers:{'Content-Type':'application/json','xi-api-key':key},body:JSON.stringify({prompt:prompt.slice(0,2000),music_length_ms:Math.round(Math.max(10,Math.min(300,sec))*1000),force_instrumental:true})});
+  if(!r.ok)throw await apiErr(r,'ElevenLabs 음악');return new Blob([await r.arrayBuffer()],{type:'audio/mpeg'});}
 export async function ttsEleven(text,{key,voice,signal}){
   if(!key)throw new Error('ElevenLabs 키가 없다 — 🔑 API 키 칸에 넣어라');if(!voice)throw new Error('ElevenLabs 목소리를 못 골랐다');
   const r=await fetch(`https://api.elevenlabs.io/v1/text-to-speech/${encodeURIComponent(voice)}?output_format=mp3_44100_128`,{method:'POST',signal,headers:{'Content-Type':'application/json','xi-api-key':key},body:JSON.stringify({text:text.slice(0,2500),model_id:'eleven_multilingual_v2'})});
@@ -86,16 +95,16 @@ export async function decode(blob){decoder=decoder||new OfflineAudioContext(2,RA
 const rms=b=>{let s=0,k=0;for(let c=0;c<b.numberOfChannels;c++){const d=b.getChannelData(c);for(let i=0;i<d.length;i+=8)if(Math.abs(d[i])>.004){s+=d[i]*d[i];k++;}}return k?Math.sqrt(s/k):0;};
 // 배경음을 목소리보다 duckDb만큼 아래로: 두 소리의 실제 크기를 재서 정한다 (최소 15dB)
 export function duckLevel(voice,bgm,vol,duckDb){const d=Math.max(15,+duckDb||24);return voice&&bgm?Math.min(vol,voice/bgm*10**(-d/20)):vol*10**(-d/20);}
-export async function mixAudio({items,total,bgm,bgmVol=.25,speech=[],duckNative=false,duckDb=24}){
+export async function mixAudio({items,total,bgm,bgmVol=.25,speech=[],duckNative=null,duckDb=24}){
   const ctx=new OfflineAudioContext(2,Math.max(1,Math.ceil(total*RATE)),RATE),master=ctx.createGain();master.connect(ctx.destination);
-  const duck=(g,level,low)=>{g.gain.setValueAtTime(level,0);let end=-1; // 가까운 대사끼리는 붙여서 배경음이 출렁이지 않게
+  const duck=(g,level,low,speech)=>{g.gain.setValueAtTime(level,0);let end=-1; // 가까운 대사끼리는 붙여서 배경음이 출렁이지 않게
     const runs=[];speech.slice().sort((a,b)=>a.from-b.from).forEach(s=>{const l=runs[runs.length-1];if(l&&s.from-l.to<.8)l.to=Math.max(l.to,s.to);else runs.push({...s});});
     for(const s of runs){const a=Math.max(0,end,s.from-.15);g.gain.setValueAtTime(level,a);g.gain.linearRampToValueAtTime(level*low,a+.12);g.gain.setValueAtTime(level*low,Math.max(a+.12,s.to));end=Math.max(a+.12,s.to)+.6;g.gain.linearRampToValueAtTime(level,end);}};
-  const native=ctx.createGain();native.connect(master);if(duckNative)duck(native,1,.35);else native.gain.value=1;
+  const native=ctx.createGain();native.connect(master);if(duckNative?.length)duck(native,1,.35,duckNative);else native.gain.value=1;
   for(const it of items){if(!it.buf)continue;const k=it.rate||1,s=ctx.createBufferSource(),g=ctx.createGain(),at=Math.max(0,it.at),off=(at-it.at)*k,d=Math.min((it.dur??1e9)-(at-it.at),(it.buf.duration-off)/k),f=Math.min(it.fade||0,d/2);if(d<=0)continue;s.buffer=it.buf;s.playbackRate.value=k;
     const v=it.gain??1;if(it.hit){g.gain.setValueAtTime(v*1.25,at);g.gain.linearRampToValueAtTime(v,at+.3);}else if(f>0){g.gain.setValueAtTime(it.fadeIn?0:v,at);if(it.fadeIn)g.gain.linearRampToValueAtTime(v,at+f);g.gain.setValueAtTime(v,at+d-f);g.gain.linearRampToValueAtTime(0,at+d);}else g.gain.value=v;
     s.connect(g);g.connect(it.voice?master:native);s.start(at,off,d*k);}
-  if(bgm&&bgmVol>0){const s=ctx.createBufferSource(),g=ctx.createGain(),out=ctx.createGain();s.buffer=bgm;s.loop=true;{const vo=items.filter(i=>i.voice&&i.buf),ref=vo.length?vo:items.filter(i=>i.talk&&i.buf),lv=ref.map(i=>rms(i.buf)).filter(Boolean);duck(g,bgmVol,duckLevel(lv.length?lv.reduce((a,b)=>a+b)/lv.length:0,rms(bgm),bgmVol,duckDb)/bgmVol);}out.gain.setValueAtTime(1,Math.max(0,total-1.5));out.gain.linearRampToValueAtTime(0,total);s.connect(g);g.connect(out);out.connect(master);s.start(0);}
+  if(bgm&&bgmVol>0){const s=ctx.createBufferSource(),g=ctx.createGain(),out=ctx.createGain();s.buffer=bgm;s.loop=true;{const vo=items.filter(i=>i.voice&&i.buf),ref=vo.concat(items.filter(i=>i.talk&&i.buf)),lv=ref.map(i=>rms(i.buf)).filter(Boolean);duck(g,bgmVol,duckLevel(lv.length?lv.reduce((a,b)=>a+b)/lv.length:0,rms(bgm),bgmVol,duckDb)/bgmVol,speech);}out.gain.setValueAtTime(1,Math.max(0,total-1.5));out.gain.linearRampToValueAtTime(0,total);s.connect(g);g.connect(out);out.connect(master);s.start(0);}
   const r=await ctx.startRendering(),ch=[r.getChannelData(0),r.getChannelData(1)];
   let pk=0;for(const c of ch)for(let i=0;i<c.length;i++){const a=Math.abs(c[i]);if(a>pk)pk=a;}
   if(pk>.84)for(const c of ch)for(let i=0;i<c.length;i++)c[i]*=.84/pk; // 찢어지지 않게 (-1.5dB)
@@ -181,13 +190,13 @@ export async function stitch({scenes,ori,title='',subs=true,keepNative=true,nati
   if(subs)for(const c of A.subs){const from=Math.round(c.from*FPS)-A.starts[c.scene],to=Math.round(c.to*FPS)-A.starts[c.scene],o={gold:c.gold};
     lay(await subtitlePng(c.text,w,h,{...o,scale:.88}),c.scene,from,Math.min(to,from+2));lay(await subtitlePng(c.text,w,h,{...o,scale:1.05}),c.scene,from+2,Math.min(to,from+4));lay(await subtitlePng(c.text,w,h,o),c.scene,from+4,to);}
   // 현장음: 브라우저가 못 풀면 FFmpeg에게 뽑아 달란다. 소리가 없는 영상이면 그냥 조용히
-  const items=[],voiced=A.cues.some(c=>c.buf);
+  const items=[];
   if(keepNative)for(const [i,s] of scenes.entries()){if(s.still)continue;let buf=null;try{buf=await decode(s.blob);}catch(e){buf=await pullAudio(s.blob,ext(s),say).catch(()=>null);}
-    if(buf)items.push({buf,at:A.audio[i].at,dur:Math.min(s.slow?s.sec*2:s.sec,A.audio[i].dur),rate:s.slow?.5:1,gain:nativeVol,talk:!voiced&&!!s.lines?.length,hit:s.trans==='smash',fade:scenes[i+1]?.trans==='smash'?0:A.xf[i]?A.xf[i]/FPS:.04,fadeIn:i>0});}
+    if(buf)items.push({buf,at:A.audio[i].at,dur:Math.min(s.slow?s.sec*2:s.sec,A.audio[i].dur),rate:s.slow?.5:1,gain:nativeVol,talk:!!s.lines?.some(l=>!l.buf),hit:s.trans==='smash',fade:scenes[i+1]?.trans==='smash'?0:A.xf[i]?A.xf[i]/FPS:.04,fadeIn:i>0});}
   for(const c of A.cues)if(c.buf)items.push({buf:c.buf,at:c.from,voice:true});
-  const speech=voiced?A.cues.filter(c=>c.buf).map(c=>({from:c.from,to:c.from+c.dur})):keepNative?A.cues.map(c=>({from:c.from,to:c.to})):[];
+  const over=A.cues.filter(c=>c.buf).map(c=>({from:c.from,to:c.from+c.dur})),speech=over.concat(keepNative?A.cues.filter(c=>!c.buf&&!scenes[c.scene].still).map(c=>({from:c.from,to:c.to})):[]);
   const bg=bgm?await decode(bgm).catch(()=>{throw new Error('배경음 파일을 못 읽었다 — mp3·wav·m4a로 넣어라');}):null;
-  if(items.length||bg){say&&say('소리 섞는 중',0);files['mix.wav']=await mixAudio({items,total:A.total/FPS,bgm:bg,bgmVol,speech,duckNative:voiced,duckDb});spec.audio='mix.wav';}
+  if(items.length||bg){say&&say('소리 섞는 중',0);files['mix.wav']=await mixAudio({items,total:A.total/FPS,bgm:bg,bgmVol,speech,duckNative:over,duckDb});spec.audio='mix.wav';}
   let blob,via='wasm';
   if(relay){try{blob=await runRelay(relay,spec,files,{signal,say});via='pc';}catch(e){if(signal?.aborted)throw e;say&&say('PC 합치기가 안 돼서 브라우저로: '+e.message,0);}}
   if(!blob)blob=await runWasm(buildPlan(spec),files,{signal,say});
