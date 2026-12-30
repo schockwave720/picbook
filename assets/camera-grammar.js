@@ -46,7 +46,7 @@ export function normCam(c={},shot='ms',words=''){
   return {movement,speed:asSpeed(o.speed||(typeof c==='string'?c:''),FACE.includes(shot)?'vslow':'slow'),framing:String(o.framing||defaultFraming(shot,movement)).slice(0,200),end:String(o.end||defaultEnd(shot)).slice(0,240)};
 }
 // 얼굴 컷은 고정이나 아주 느린 다가가기만. 따라가기는 인물이 진짜 걸을 때만
-const WALK=/\b(walk(s|ing)?|stroll\w*|steps? (forward|toward)|rid(es|ing)|driv(es|ing)|climb\w*)\b|걷|걸어/i;
+const WALK=/\b(walk(s|ing)?|run(s|ning)?|danc(es|ing)|chas(es|ing)|stroll\w*|steps? (forward|toward)|rid(es|ing)|driv(es|ing)|climb\w*)\b|걷|걸어/i;
 export function steadyCam(cam,shot,motion=''){const c={...cam};if(FACE.includes(shot)&&!(c.movement==='static'||c.movement==='push'&&c.speed==='vslow')&&c.movement!=='rack'){c.movement=c.movement==='push'?'push':'static';c.speed='vslow';c.framing=defaultFraming(shot,c.movement);}
   if(c.movement==='track'&&!WALK.test(motion)){c.movement='push';c.speed='slow';c.framing=defaultFraming(shot,'push');}if(c.movement==='whip')c.speed='fast';return c;}
 export const VLOG='handheld vlog footage, natural slight micro-shake, camera never visible';
@@ -65,8 +65,8 @@ export const same=(a,b)=>a&&b&&a.shot===b.shot&&+a.lens===+b.lens;
 const NEAR={ecu:['cu','mcu'],cu:['ecu','mcu'],mcu:['cu','upper'],upper:['ms','mcu'],ms:['upper','mfs'],cowboy:['ms','mfs'],mfs:['ms','full'],full:['mfs','est'],est:['full','mfs']};
 export function sequence(list){ // 바꾼 장면 번호를 돌려준다. 원본을 고친다
   const hit=new Set(),n=list.length;if(n<2)return [];
-  if(!isWide(list[0])){list[0].shot='est';list[0].lens=24;hit.add(0);}
-  if(badLast(list[n-1])){Object.assign(list[n-1],{shot:'full',angle:'behind',lens:35});hit.add(n-1);}
+  if(!isWide(list[0])){const a=list[0].action_en;list[0].shot=a?'full':'est';list[0].lens=a?35:24;hit.add(0);} // 시킨 동작이 있으면 전신으로: 풍경 속 점이 되면 안 보인다
+  if(badLast(list[n-1])){Object.assign(list[n-1],{shot:'full',angle:list[n-1].action_en?'side':'behind',lens:35});hit.add(n-1);}
   for(let i=1;i<n;i++){if(!same(list[i-1],list[i]))continue;
     const k=i===n-1&&n>2?i-1:i,s=list[k],nb=[list[k-1],list[k+1]],shots=k===0?['full','est']:NEAR[s.shot],opt=[...shots.map(x=>({shot:x,lens:s.lens})),...[24,35,50,85].map(l=>({shot:s.shot,lens:l}))].find(o=>!nb.some(x=>same(x,o))&&!(k===n-1&&badLast({...s,...o})));
     if(opt){Object.assign(s,opt);hit.add(k);if(s.cam)s.cam={...s.cam,end:defaultEnd(s.shot),framing:defaultFraming(s.shot,s.cam.movement)};}}

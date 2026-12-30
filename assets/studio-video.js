@@ -34,8 +34,8 @@ function pvPrompt(c,motion){
   const kept=c.vidRef?'Everyone keeps the same clothes on, exactly as in the picture.\n':'';
   const s=c.scene||{},ctx=String(s.prompt_natural||s.scene_ko||s.prompt_tags||'').slice(0,900);
   return 'Animate this exact picture. Keep the same art style, line work, colors, faces, hair and outfits from the first frame to the last. '
-    +'Natural, clearly visible motion: the characters act, hair and cloth move, the camera drifts slowly. No cuts, no text, no subtitles, no extra people or limbs.\n'
-    +(motion?'Motion requested by the author (follow it first): '+motion+'\n':'')
+    +(motion?'The requested action, performed fully and clearly from start to finish: '+motion+'\n':'')
+    +'Natural, clearly visible motion with natural anatomy: the characters act, hair and cloth move, the camera drifts slowly. One unbroken shot, a clean picture, the same people throughout.\n'
     +kept+'What the picture shows: '+ctx+'\nAudio: ambient sound and effects that fit the scene.';
 }
 function pvPlan(c,motion){ // 엔진·모델 결정 → {eng, model} 또는 오류
