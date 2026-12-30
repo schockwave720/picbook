@@ -2,7 +2,7 @@
    화면(DOM)을 모르는 순수 모듈이다. 키는 부를 때마다 밖에서 받아 헤더에만 싣는다 — 주소·로그·오류문에는 절대 안 남긴다. */
 
 export const DEFAULT_EP={h3:'gm0bxfxd4tm84l',wan:'axy40p82tp0921',zimage:'yz8615vlq4z14c'};
-export const RP_API='https://api.runpod.ai',RP_GQL='https://api.runpod.io/graphql';
+export const RP_API='https://api.runpod.ai';
 
 // ── H3 규격: 가로·세로 32의 배수, 프레임 수 (n-5)%17==0, 24fps
 export const H3_FPS=24,WAN_FPS=16;

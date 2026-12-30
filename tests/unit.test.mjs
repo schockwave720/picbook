@@ -111,3 +111,12 @@ test('Pod 문지기: 암호 없으면 막고, 상한이 되면 스스로 끈다'
     for(let i=0;i<60&&!fs.existsSync(die);i++)await sleep(100);assert.match(fs.readFileSync(die,'utf8'),/pod delete pod9/);
   }finally{p.kill('SIGKILL');comfy.close();fs.rmSync(d,{recursive:true,force:true});}});
 test('PCM → WAV',async()=>{const b=new Uint8Array(await pcmToWav(new Uint8Array([0,0,255,127])).arrayBuffer());assert.equal(String.fromCharCode(...b.slice(0,4)),'RIFF');assert.equal(b.length,48);});
+test('Pod 켜고 끄기: 프록시 없으면 요청 0건, 키를 못 알아보면 꺼졌다고 하지 않는다, 내 Pod만 끈다',async()=>{
+  const {PodRunner}=await import('../assets/runpod-pod.js');const kept={},f0=globalThis.fetch;globalThis.localStorage={getItem:k=>kept[k]||null,setItem:(k,v)=>{kept[k]=v;},removeItem:k=>{delete kept[k];}};
+  try{let calls=0,pods=null;const killed=[];globalThis.fetch=async(u,o)=>{if(!String(u).endsWith('/runpod-gql'))return new Response('');calls++;const {query,variables}=JSON.parse(o.body);if(/podTerminate/.test(query)){killed.push(variables.id);pods=pods.filter(p=>p.id!==variables.id);return Response.json({data:{podTerminate:null}});}return Response.json({data:{myself:pods&&{pods}}});};
+    const mk=proxy=>new PodRunner({auth:()=>({key:'k'}),proxy:()=>proxy,pollMs:1});
+    await assert.rejects(mk('').start({capMin:30,origin:'x'}),/바로 못 켠다/);assert.equal(calls,0);
+    kept.pb_vs_pod=JSON.stringify({id:'a',token:'t'});const p=mk('https://w.example.dev');await assert.rejects(p.stop(),/직접 꺼라/);assert.ok(p.pod.failed&&kept.pb_vs_pod);
+    pods=[{id:'a',name:'picbook-drama'},{id:'b',name:'other'}];assert.equal(await p.stop(),true);assert.deepEqual(killed,['a']);assert.equal(p.pod,null);
+  }finally{globalThis.fetch=f0;delete globalThis.localStorage;}
+});

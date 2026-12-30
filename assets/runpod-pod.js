@@ -1,7 +1,7 @@
 /* 🖥️ RunPod Pod 대량 모드 — GPU 한 대를 빌려 여러 컷을 연달아 찍고 반드시 끈다.
    브라우저는 SSH를 못 하므로, Pod 안에 작은 문지기(파이썬)를 띄운다. ComfyUI는 127.0.0.1에만 있고, 문지기는 이번에만 쓰는 암호를 아는 요청만 통과시킨다.
    끄는 장치는 셋: ① 일이 끝나면 이 페이지가 끈다 ② 시간 상한이 되면 문지기가 스스로 끈다 ③ 페이지가 닫혀 5분 동안 소식이 없으면 문지기가 스스로 끈다. */
-import {RP_GQL,RpError,scrub,cleanProxy} from './runpod-client.js?v=20261230a';
+import {RpError,scrub,cleanProxy} from './runpod-client.js?v=20261230a';
 
 export const POD={name:'picbook-drama',image:'runpod/comfyui:4.1.0-comfyuiv0.46.0-cuda12.8',gpu:'NVIDIA RTX PRO 4500 Blackwell',dc:'EU-RO-1',volume:'6fzuhafjs2',rate:.72,boot:9*60,per:{prism:246,merge:144}}; // per = 5초 컷 하나의 실측 평균(초)
 export function podEstimate(n,engine,capMin){const need=POD.boot+n*(POD.per[engine]||246),cap=capMin*60,sec=Math.min(need,cap);return {need,sec,usd:sec/3600*POD.rate,fit:Math.max(0,Math.min(n,Math.floor((cap-POD.boot)/(POD.per[engine]||246))))};}
@@ -59,18 +59,22 @@ export function podInput(token,capMin,origin){return {cloudType:'SECURE',gpuCoun
 export {GATE};
 
 const LS='pb_vs_pod';
+export const NEED_PROXY='Pod은 브라우저에서 바로 못 켠다. Cloudflare 중계 주소를 넣거나(🔑 API 키 → RunPod 연결) 내 PC 연결 창을 켜라';
 export class PodRunner{
-  constructor({auth,proxy=()=>'',onState=()=>{},gate=id=>`https://${id}-8000.proxy.runpod.net`,pollMs=4000}){Object.assign(this,{auth,proxy,onState,gate,pollMs});this.pod=null;try{this.pod=JSON.parse(localStorage.getItem(LS)||'null');}catch(e){}}
+  constructor({auth,proxy=()=>'',relay=async()=>'',onState=()=>{},gate=id=>`https://${id}-8000.proxy.runpod.net`,pollMs=4000}){Object.assign(this,{auth,proxy,relay,onState,gate,pollMs});this.pod=null;try{this.pod=JSON.parse(localStorage.getItem(LS)||'null');}catch(e){}}
   keep(p){this.pod=p;if(p)localStorage.setItem(LS,JSON.stringify(p));else localStorage.removeItem(LS);this.onState(p);}
+  // api.runpod.io는 CORS 헤더를 안 준다 (2026-12-30 확인) — Pod은 Worker나 로컬 릴레이를 꼭 거친다
+  async via(){return cleanProxy(this.proxy())||cleanProxy(await this.relay());}
   async gql(query,variables){
-    const {key,pass}=this.auth(),px=cleanProxy(this.proxy()),h={'Content-Type':'application/json'};if(key)h.Authorization='Bearer '+key;if(px&&pass)h['X-PB-Auth']=pass;
+    const {key,pass}=this.auth(),px=await this.via(),h={'Content-Type':'application/json'};if(key)h.Authorization='Bearer '+key;if(px&&pass)h['X-PB-Auth']=pass;
     if(!key&&!(px&&pass))throw new RpError('auth','RunPod 키가 없다 — 🔑 API 키 칸에 넣어라');
-    let r;try{r=await fetch(px?px+'/runpod-gql':RP_GQL,{method:'POST',headers:h,body:JSON.stringify({query,variables}),signal:AbortSignal.timeout(60e3)});}
-    catch(e){throw new RpError('network','RunPod 관리 서버에 연결이 안 된다'+(px?'':' — 브라우저 직통이 막혔으면 프록시 주소를 넣어라 (🔑 API 키 → RunPod 연결)'));}
+    if(!px)throw new RpError('network',NEED_PROXY);
+    let r;try{r=await fetch(px+'/runpod-gql',{method:'POST',headers:h,body:JSON.stringify({query,variables}),signal:AbortSignal.timeout(60e3)});}
+    catch(e){throw new RpError('network','프록시에 연결이 안 된다 — 주소나 연결 창을 확인해라');}
     const d=await r.json().catch(()=>null);if(r.status===401||r.status===403)throw new RpError('auth','RunPod 키가 거절됐다');
     const why=d?.errors?.[0]?.message;if(!r.ok||why)throw new RpError(/balance|fund|credit/i.test(why||'')?'credit':'http','RunPod: '+scrub(why||r.status,key,pass).slice(0,200));return d.data;
   }
-  async mine(){const d=await this.gql('query{myself{pods{id name desiredStatus costPerHr}}}');return (d?.myself?.pods||[]).filter(p=>p.name===POD.name);}
+  async mine(){const d=await this.gql('query{myself{pods{id name desiredStatus costPerHr}}}');if(!d?.myself)throw new RpError('auth','RunPod이 키를 못 알아봤다');return (d.myself.pods||[]).filter(p=>p.name===POD.name);}
   // 끄기: 목록에서 사라진 걸 볼 때까지. 다른 이름의 Pod은 건드리지 않는다
   async stop(){
     const p=this.pod;if(p)this.onState({...p,stopping:true});let err=null;

@@ -1,10 +1,10 @@
 # Cloudflare 중계 만들기 — 3단계, 무료
 
-**먼저 읽어라: 지금은 안 해도 된다.** 2026-12-30에 확인해 보니 RunPod 서버리스(`api.runpod.ai`)는 브라우저 직통을 허용한다. 프록시 칸을 비워 두면 바로 붙는다. 아래는 이런 때만 필요하다.
+**먼저 읽어라: 한 컷씩 찍을 거면 안 해도 된다.** 2026-12-30에 확인해 보니 RunPod 서버리스(`api.runpod.ai`)는 브라우저 직통을 허용한다. 프록시 칸을 비워 두면 바로 붙는다. 아래는 이런 때만 필요하다.
 
 - 직통이 막혔다는 오류가 뜰 때
 - RunPod 키를 브라우저가 아니라 Cloudflare에 두고 싶을 때
-- Pod 대량 모드가 "연결이 안 된다"고 할 때
+- **Pod 대량 모드(15컷 이상)를 쓸 때.** Pod을 켜고 끄는 `api.runpod.io`는 브라우저 직통을 안 받는다. 중계나 내 PC 연결 창 중 하나는 꼭 있어야 한다
 
 ## 1. 만든다
 [dash.cloudflare.com](https://dash.cloudflare.com) 로그인 → **Workers & Pages** → **Create** → Worker를 만들고 이름은 아무거나(예: `picbook`) → **Deploy**.

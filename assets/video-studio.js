@@ -3,7 +3,7 @@
    돈 낸 결과물은 받자마자 IndexedDB에 넣고, 작업 번호도 적어 둔다 → 새로고침해도 이어받는다. */
 import * as R from './runpod-client.js?v=20261230a';
 import * as D from './drama-prompts.js?v=20261230a';
-import {POD,PodRunner,podEstimate} from './runpod-pod.js?v=20261230a';
+import {POD,PodRunner,podEstimate,NEED_PROXY} from './runpod-pod.js?v=20261230a';
 import {speechLines,arrange,stitch,ttsGemini,ttsEleven,voiceFor,toSrt} from './drama-stitcher.js?v=20261230a';
 
 const $=(s,r=document)=>r.querySelector(s),root=$('#vsRoot');
@@ -18,7 +18,7 @@ const setCfg=o=>localStorage.setItem(CFG,JSON.stringify({...cfg(),...o}));
 const epOf=k=>cfg().ep?.[k]||R.DEFAULT_EP[k];
 const auth=()=>({key:getKey('runpod'),pass:getKey('rpproxy')});
 const rp=new R.RunpodClient({auth,proxy:()=>cfg().proxy,pollMs:window.VS_POLL_MS||3000});
-const pod=new PodRunner({auth,proxy:()=>cfg().proxy,onState:()=>podBadge(),...(window.VS_POD||{})});
+const pod=new PodRunner({auth,proxy:()=>cfg().proxy,relay:async()=>{try{const d=await (await fetch(PB_RELAY+'/status',{signal:AbortSignal.timeout(1500),cache:'no-store'})).json();return d.runpod?PB_RELAY:'';}catch(e){return '';}},onState:()=>podBadge(),...(window.VS_POD||{})});
 const guard=()=>new R.SpendGuard({perRun:cfg().perRun,perSession:cfg().perSession,load:()=>sessionStorage.getItem('pb_vs_spent'),save:v=>sessionStorage.setItem('pb_vs_spent',v)});
 const STILLS={dirtymoss:'🏃 Dirty-Moss V2 — 실사·영화',zimage:'🏃 Z-Image — 제일 빠르고 쌈',yogi:'🏃 Yogi MOSS — 실사',primelust:'🏃 PrimeLust MOSS — 화보',nai:'🎨 NovelAI V5 — 그림체'};
 const VIDEOS={prism:'🏃 H3 PRISM — 고화질·소리',merge:'🏃 H3 Merge — 빠름·소리',wan:'🏃 Wan 2.2 — 소리 없음·5초까지',ws:'🌊 WaveSpeed H3',xai:'🤖 Grok 영상 API',gk:'💻 내 Grok 구독 (0원)'};
@@ -164,10 +164,11 @@ async function resume(list){list=list.filter(s=>s.job&&!busy(s));if(!list.length
 // ── Pod 대량 모드
 let podStop=null;
 async function askPod(n,engine,est){
+  const can=await pod.via();
   const sel=mk('select','gs-in');[30,60,90,120].forEach(m=>sel.append(new Option(m+'분 상한',m)));const info=mk('p','');const w=mk('div');w.append(mk('label','','Pod 시간 상한 '),sel,info);
   const paint=()=>{const e=podEstimate(n,engine,+sel.value);info.textContent=`Pod: 약 $${e.usd.toFixed(2)}, ${R.clock(e.sec)}. ${e.fit>=n?`${n}컷 전부 들어간다.`:`이 시간이면 ${n}컷 중 약 ${e.fit}컷까지. 나머지는 줄에 남는다.`}`;};sel.onchange=paint;paint();
-  return modal(`🎞️ ${n}컷 — 어떻게 찍을까`,[`서버리스: 예상 ${R.money(est)}, 약 ${R.clock(est.sec)}. 쓴 만큼만 내고 저절로 꺼진다.`,`Pod: GPU 한 대를 시간당 $${POD.rate}에 빌려 몰아 찍는다. 켜는 데 8~10분. 끝나거나 상한이 되면 끈다.`,w],
-    [['그만둔다',null],['Pod로 몰아 찍기',()=>({pod:true,cap:+sel.value})],['서버리스로',{pod:false},'vs-hot']]);}
+  return modal(`🎞️ ${n}컷 — 어떻게 찍을까`,[`서버리스: 예상 ${R.money(est)}, 약 ${R.clock(est.sec)}. 쓴 만큼만 내고 저절로 꺼진다.`,`Pod: GPU 한 대를 시간당 $${POD.rate}에 빌려 몰아 찍는다. 켜는 데 8~10분. 끝나거나 상한이 되면 끈다.`,can?w:NEED_PROXY+'.'],
+    [['그만둔다',null],...(can?[['Pod로 몰아 찍기',()=>({pod:true,cap:+sel.value})]]:[]),['서버리스로',{pod:false},'vs-hot']]);}
 async function podBatch(list,engine,cap){
   const e=podEstimate(list.length,engine,cap);if(!await okSpend({lo:e.usd,hi:cap/60*POD.rate,sec:e.sec},`Pod ${cap}분`))return;
   if(podStop)return toast('Pod이 이미 돈다');const ac=podStop=new AbortController(),[w,h]=R.sizeOf(cfg().size,P.ori);let n=0,why='';
