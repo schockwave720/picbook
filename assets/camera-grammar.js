@@ -50,7 +50,8 @@ const WALK=/\b(walk(s|ing)?|stroll\w*|steps? (forward|toward)|rid(es|ing)|driv(e
 export function steadyCam(cam,shot,motion=''){const c={...cam};if(FACE.includes(shot)&&!(c.movement==='static'||c.movement==='push'&&c.speed==='vslow')&&c.movement!=='rack'){c.movement=c.movement==='push'?'push':'static';c.speed='vslow';c.framing=defaultFraming(shot,c.movement);}
   if(c.movement==='track'&&!WALK.test(motion)){c.movement='push';c.speed='slow';c.framing=defaultFraming(shot,'push');}if(c.movement==='whip')c.speed='fast';return c;}
 export const VLOG='handheld vlog footage, natural slight micro-shake, camera never visible';
-export function cameraBlock(cam,{vlog=true}={}){return `Movement: ${MOVES[cam.movement]}. Speed: ${cam.movement==='static'?'still':SPEEDS[cam.speed]}. Framing: ${cam.framing.replace(/\.$/,'')}. End: ${cam.end.replace(/\.$/,'')}.${vlog?' '+VLOG[0].toUpperCase()+VLOG.slice(1)+'.':''}`;}
+// 고정 카메라에는 손떨림 말을 안 붙인다: 두 지시가 싸우면 얼굴이 떨린다
+export function cameraBlock(cam,{vlog=true}={}){return `Movement: ${MOVES[cam.movement]}. Speed: ${cam.movement==='static'?'still':SPEEDS[cam.speed]}. Framing: ${cam.framing.replace(/\.$/,'')}. End: ${cam.end.replace(/\.$/,'')}.${vlog&&cam.movement!=='static'?' '+VLOG[0].toUpperCase()+VLOG.slice(1)+'.':''}`;}
 export function shotLine(s,{tags=false}={}){ // cowboy는 문장형 모델에서 카우보이 옷을 부른다 → 태그형(NovelAI)에서만 그대로
   const shot=s.shot==='cowboy'&&!tags?'medium full shot, framed from mid-thigh up':SHOTS[s.shot];
   return [shot,RELS[s.rel||''],ANGLES[s.angle],LENSES[s.lens]].filter(Boolean).join(', ');}
