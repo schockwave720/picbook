@@ -75,13 +75,13 @@ function gmFreeSetup(){
 // 🖼️ 구독으로 그림 한 장 — 중계에 맡기고 번호표로 기다린다
 const GM_SUB_PAINT={subgpt:'codex',subgemini:'gemini',subgrok:'grok',submeta:'meta'};
 function gmSubPaintOn(eng){const c=GM_SUB.clis[GM_SUB_PAINT[eng]];return !!(GM_SUB.ok&&c?.ok&&c.image);}
-async function gmSubPaint(eng,scene,ori,signal){
+async function gmSubPaint(eng,scene,ori,signal,ref){
   const cli=GM_SUB_PAINT[eng],name=GM_SUB_NAMES[cli];
   if(!gmSubPaintOn(eng))await gmSubStatus();
   if(!gmSubPaintOn(eng)){gmSubSetup();throw new Error(GM_SUB.ok?`💻 ${name} 구독이 아직 연결 안 됐다`:'💻 구독 연결이 꺼져 있다 — PC에서 연결 파일을 더블클릭해라');}
   const call=async(p,o)=>{let r;try{r=await fetch(PB_RELAY+p,o);}catch(e){throw new Error('💻 구독 연결이 끊겼다 — 검은 창이 켜져 있는지 봐라');}
     const d=await r.json().catch(()=>({}));if(!d.ok)throw new Error(`${name}: ${d.error||'실패'}`);return d;};
-  const {id}=await call('/image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cli,prompt:scene.prompt_natural,ori})});
+  const {id}=await call('/image',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cli,prompt:scene.prompt_natural,ori,...(ref?{ref}:{})})});
   for(;;){
     await new Promise(r=>setTimeout(r,window.GM_SUB_POLL_MS||3000));
     if(signal?.aborted){call('/image/'+id+'/stop',{method:'POST'}).catch(()=>{});throw new Error('멈춤');}

@@ -349,3 +349,4 @@ body.desk-folded .gs-desk{display:none}
 .vs-one.over{border-color:#e8c98a;background:#1d1917}
 .vs-refs{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.vs-refs:empty{display:none}
 .vs-ref{display:flex;align-items:center;gap:8px;border:1px solid #3a333b;border-radius:10px;padding:5px 8px 5px 5px;background:#0d0b0d;max-width:100%;font-size:13px}.vs-ref img{width:54px;height:54px;object-fit:cover;border-radius:7px}.vs-ref select{width:auto;max-width:150px}.vs-ref span{padding-left:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vs-ref small{color:#8d847a;white-space:nowrap}.vs-x{border:0;background:none;color:#a99f94;font-size:15px;padding:8px;cursor:pointer}
+.vs-flow{border:1px solid #3a333b;border-radius:12px;padding:12px 14px;margin:10px 0;background:#0d0b0d}.vs-flow p{margin:4px 0 8px;font-size:13px;opacity:.8}.vs-flow .vs-row{margin-top:6px}

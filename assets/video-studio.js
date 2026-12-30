@@ -1,14 +1,14 @@
 /* 🎬 비디오·드라마 스튜디오 — 이야기 → 콘티 → 스틸 확정 → 영상 → 한 편.
    그림책 본체의 텍스트 AI(llmRaw·구독 중계), 화가(genNAI), 영상 엔진(pvStartWS·pvStartGK), 키 금고(getKey)를 그대로 빌려 쓴다.
    돈 낸 결과물은 받자마자 IndexedDB에 넣고, 작업 번호도 적어 둔다 → 새로고침해도 이어받는다. */
-import * as R from './runpod-client.js?v=20261230g';
-import * as D from './drama-prompts.js?v=20261230g';
-import * as G from './camera-grammar.js?v=20261230g';
-import * as K from './drama-director.js?v=20261230g';
-import * as L from './cine-lint.js?v=20261230g';
-import * as A from './drama-auto.js?v=20261230g';
-import {POD,PodRunner,podEstimate,NEED_PROXY} from './runpod-pod.js?v=20261230g';
-import {speechLines,arrange,stitch,ttsGemini,ttsEleven,musicGemini,musicEleven,MUSIC_USD,voiceFor,toSrt} from './drama-stitcher.js?v=20261230g';
+import * as R from './runpod-client.js?v=20261230h';
+import * as D from './drama-prompts.js?v=20261230h';
+import * as G from './camera-grammar.js?v=20261230h';
+import * as K from './drama-director.js?v=20261230h';
+import * as L from './cine-lint.js?v=20261230h';
+import * as A from './drama-auto.js?v=20261230h';
+import {POD,PodRunner,podEstimate,NEED_PROXY} from './runpod-pod.js?v=20261230h';
+import {speechLines,arrange,stitch,ttsGemini,ttsEleven,musicGemini,musicEleven,MUSIC_USD,voiceFor,toSrt} from './drama-stitcher.js?v=20261230h';
 
 const $=(s,r=document)=>r.querySelector(s),root=$('#vsRoot');
 const mk=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
@@ -16,23 +16,26 @@ const btn=(cls,text,fn,title)=>{const b=mk('button',cls,text);b.type='button';if
 const toast=t=>showToast(t);
 
 // ── 설정 (키는 여기 없다 — 금고에만)
-const CFG='pb_vs_cfg',DEF={still:'auto',video:'prism',size:'base',lanes:0,naiRef:true,perRun:.3,perSession:2,proxy:'',ep:{},calm:false,check:true,trans:'cut',title:true,subs:true,native:true,tts:'auto',pro:false,bgmVol:.25,duck:24,tight:true,grade:true,sheetRef:false,usePc:true};
+const CFG='pb_vs_cfg',DEF={still:'auto',video:'prism',size:'base',lanes:0,naiRef:true,perRun:.3,perSession:2,proxy:'',ep:{},calm:false,check:true,pay:'',trans:'cut',title:true,subs:true,native:true,tts:'auto',pro:false,bgmVol:.25,duck:24,tight:true,grade:true,sheetRef:false,usePc:true};
 {const o=JSON.parse(localStorage.getItem(CFG)||'{}');if(!o.rpFirst)localStorage.setItem(CFG,JSON.stringify({...o,rpFirst:1,...(o.video==='ws'?{video:DEF.video}:{})}));}
 {const o=JSON.parse(localStorage.getItem(CFG)||'{}');if(!o.autoStill)localStorage.setItem(CFG,JSON.stringify({...o,autoStill:1,...(o.still==='dirtymoss'?{still:'auto'}:{})}));} // 예전 WaveSpeed 선택은 한 번만 RunPod으로
 {const o=JSON.parse(localStorage.getItem(CFG)||'{}');if(!o.lanes2)localStorage.setItem(CFG,JSON.stringify({...o,lanes2:1,...(+o.lanes===1?{lanes:0}:{})}));} // 하나씩 → 알아서 (한 번만)
 {const o=JSON.parse(localStorage.getItem(CFG)||'{}');if(!o.act1)localStorage.setItem(CFG,JSON.stringify({...o,act1:1,calm:false}));} // 시킨 동작을 얌전하게 바꾸던 기본값을 끈다 (한 번만)
 const rawCfg=()=>{try{return {...DEF,...JSON.parse(localStorage.getItem(CFG)||'{}')};}catch(e){return {...DEF};}};
 // 스틸 '알아서': 그림체 작품은 NovelAI(키가 있으면), 실사는 RunPod
-const cfg=()=>{const c=rawCfg();if(c.still==='auto')c.still=P?.drawn&&getKey('novelai')?'nai':'dirtymoss';return c;};
+// 💻 구독만: 글·그림·영상을 전부 구독으로. 돈 드는 API(RunPod·NovelAI·목소리·작곡)는 하나도 안 부른다
+const PAY={'':'⚡ RunPod·NovelAI',grok:'💻 구독만: Grok',flow:'💻 구독만: Flow'};
+const SUBS=['subgrok','subgemini','subgpt'],subOn=e=>typeof gmSubPaintOn==='function'&&gmSubPaintOn(e);
+const cfg=()=>{const c=rawCfg();if(!PAY[c.pay])c.pay='';if(c.pay){c.still=c.pay==='flow'&&!subOn('subgrok')&&subOn('subgemini')?'subgemini':'subgrok';c.video=c.pay==='flow'?'flow':'gk';c.tts='off';}if(c.still==='auto')c.still=P?.drawn&&getKey('novelai')?'nai':'dirtymoss';return c;};
 const setCfg=o=>localStorage.setItem(CFG,JSON.stringify({...rawCfg(),...o}));
 const epOf=k=>cfg().ep?.[k]||R.DEFAULT_EP[k];
 const auth=()=>({key:getKey('runpod'),pass:getKey('rpproxy')});
 const rp=new R.RunpodClient({auth,proxy:()=>cfg().proxy,pollMs:window.VS_POLL_MS||3000});
 const pod=new PodRunner({auth,proxy:()=>cfg().proxy,relay:async()=>{try{const d=await (await fetch(PB_RELAY+'/status',{signal:AbortSignal.timeout(1500),cache:'no-store'})).json();return d.runpod?PB_RELAY:'';}catch(e){return '';}},onState:()=>podBadge(),...(window.VS_POD||{})});
 const guard=()=>new R.SpendGuard({perRun:cfg().perRun,perSession:cfg().perSession,load:()=>sessionStorage.getItem('pb_vs_spent'),save:v=>sessionStorage.setItem('pb_vs_spent',v)});
-const STILLS={auto:'알아서 — 그림체는 NovelAI, 실사는 RunPod',dirtymoss:'🏃 Dirty-Moss V2 — 실사·영화',zimage:'🏃 Z-Image — 제일 빠르고 쌈',yogi:'🏃 Yogi MOSS — 실사',primelust:'🏃 PrimeLust MOSS — 화보',nai:'🎨 NovelAI V5 — 그림체'};
-const VIDEOS={prism:'🏃 H3 PRISM — 고화질·소리',merge:'🏃 H3 Merge — 빠름·소리',wan:'🏃 Wan 2.2 — 소리 없음·5초까지',gk:'💻 내 Grok 구독 (0원)',xai:'🤖 Grok 영상 API',ws:'🌊 WaveSpeed H3 — 비상용'};
-const needKey={nai:'novelai',ws:'wavespeed',xai:'xai',gk:null};
+const STILLS={auto:'알아서 — 그림체는 NovelAI, 실사는 RunPod',dirtymoss:'🏃 Dirty-Moss V2 — 실사·영화',zimage:'🏃 Z-Image — 제일 빠르고 쌈',yogi:'🏃 Yogi MOSS — 실사',primelust:'🏃 PrimeLust MOSS — 화보',nai:'🎨 NovelAI V5 — 그림체',subgrok:'💻 내 Grok 구독 (0원)',subgemini:'💻 내 Gemini 구독 (0원)',subgpt:'💻 내 ChatGPT 구독 (0원)'};
+const VIDEOS={prism:'🏃 H3 PRISM — 고화질·소리',merge:'🏃 H3 Merge — 빠름·소리',wan:'🏃 Wan 2.2 — 소리 없음·5초까지',gk:'💻 내 Grok 구독 (0원)',flow:'💻 Google Flow (손으로 옮긴다)',xai:'🤖 Grok 영상 API',ws:'🌊 WaveSpeed H3 — 비상용'};
+const needKey={nai:'novelai',ws:'wavespeed',xai:'xai',gk:null,flow:null,subgrok:null,subgemini:null,subgpt:null};
 const isRp=e=>!(e in needKey);
 
 // ── 저장소
@@ -69,6 +72,8 @@ async function okSpend(est,what){
 
 // ── 엔진 준비: 키가 없으면 키 창을 열어 준다
 async function ready(engine){
+  if(engine==='flow')return;
+  if(SUBS.includes(engine)){await gmSubStatus();if(!subOn(engine)){gmSubSetup();throw new Error(`${STILLS[engine].split(' (')[0].slice(3)} 연결이 꺼져 있다 — 열린 창대로 켜라`);}if(GM_SUB.v<6){gmSubSetup();throw new Error('연결 창이 옛 버전이다 — 검은 창을 닫고 연결 파일을 다시 더블클릭해라');}return;}
   if(engine==='gk'){const s=await gmSubStatus();if(!s.ok||!s.clis.grok?.ok){gmSubSetup();throw new Error('Grok 구독 연결이 꺼져 있다 — 열린 창대로 켜라');}return;}
   if(!await vaultEnsure('만들려면 키 금고를 열어라'))throw new Error('금고가 잠겨 있다');
   const id=isRp(engine)?'runpod':needKey[engine];
@@ -105,6 +110,9 @@ const anchorsFirst=list=>P.chars.filter(c=>P.scenes.filter(s=>s.characters.inclu
 async function makeStill(s,{engine,minor},signal,tick){
   const cast=D.castOf(s,P.chars),split=engine==='nai'&&cast.length>1&&naiCfg().chars,prompt=D.stillPrompt(s,P,{minor,tags:engine==='nai',split}),extra=D.stillNeg(s,P),seed=D.sceneSeed(s,P),[w,h]=P.ori==='landscape'?[1344,768]:[768,1344];
   if(engine==='nai'){tick('NovelAI가 그리는 중');const an=cfg().naiRef&&anchorOf(s),ab=an&&await getBlob(still(an).k),ref=ab?await b64(await cropPng(ab,...(P.ori==='landscape'?[1216,832]:[832,1216]))):null;const u=await genNAI({prompt_tags:prompt,negative:[minor?'nsfw, nude':'',R.NEG_BASE,extra].filter(Boolean).join(', '),characters:split?cast.map(c=>({tags:D.charLine(c,{wide:G.isWide(s)})})):[],_seed:seed,_ref:ref,_drama:true},'nai-diffusion-5-full',[w,h],signal);return {blob:await (await fetch(u)).blob(),engine,seed,ref:!!ref&&/정밀/.test(NAI_USED.get(u)||'')};}
+  if(SUBS.includes(engine)){tick(`${STILLS[engine].split(' (')[0].slice(3)}이 그리는 중`);const an=engine==='subgrok'&&anchorOf(s),z=an?await gmShrink(await urlOf(still(an).k),1024):null,ref=z&&`data:${z.mimeType};base64,${z.base64}`,go=r=>gmSubPaint(engine,{prompt_natural:prompt},P.ori==='landscape'?'landscape169':'portrait916',signal,r);
+    let u,used=!!ref;try{u=await go(ref);}catch(e){if(!ref||signal.aborted||/한도|거절|로그인|끊겼다|꺼져/.test(e.message))throw e;used=false;tick('얼굴 참조가 안 먹어 그냥 그리는 중');u=await go();}
+    return {blob:await (await fetch(u)).blob(),engine,seed,ref:used};}
   const wf=engine==='zimage'?R.buildZImage({prompt,w,h,seed}):R.buildMossStill({model:engine,prompt,negative:[minor?'nsfw, nude, cleavage':R.NEG_NO_MINOR,extra].filter(Boolean).join(', '),w,h,seed}),ep=epOf(engine==='zimage'?'zimage':'h3');
   tick('보내는 중');const id=await rp.run(ep,{workflow:wf});paid(R.estimate([{engine}],{cold:false}));await jobSet(s,{kind:'still',engine,ep,id,seed,ts:Date.now()});
   return takeStill(s,signal,tick);
@@ -115,7 +123,7 @@ const paid=e=>{guard().add((e.lo+e.hi)/2);spentLine();};
 const native=()=>['off','web','auto'].includes(cfg().tts); // 대사를 영상 AI가 직접 말한다
 // 내레이션: Gemini 목소리로 따로 읽을 수 있으면 그쪽, 아니거나 대사와 섞인 컷이면 영상 AI가 읽는다
 const bakeNar=(s,e)=>native()&&e!=='wan'&&!!s.narrator_ko&&!(cfg().tts==='auto'&&getKey('gemini')&&!s.dialogue_ko);
-const musicKey=()=>!!(getKey('gemini')||getKey('elevenlabs'));
+const musicKey=()=>!cfg().pay&&!!(getKey('gemini')||getKey('elevenlabs'));
 const scored=()=>P.opt?.music!==false&&!!(P.bgm||P.auto&&P.target&&musicKey());
 function clipPrompt(s,minor,sheet=false,engine=cfg().video){return D.motionPrompt(s,P,{calm:cfg().calm,minor,sheet,speak:native(),nar:bakeNar(s,engine),scored:scored(),h3:isH3(engine)});}
 const META=['action_en','still_prompt','motion_prompt','shot','angle','lens','rel','cam','acting'];
@@ -129,7 +137,7 @@ async function makeClip(s,{engine,minor,plain},signal,tick){
   if(isRp(engine)){job.ep=epOf(engine==='wan'?'wan':'h3');const image=await b64(png);
     job.id=await rp.run(job.ep,engine==='wan'?R.buildWanInput({imageB64:image,prompt,negative:minor?'nsfw':R.NEG_NO_MINOR,w,h,sec:s.duration_sec,seed}):{workflow:R.buildH3({model:engine,prompt,w,h,frames:R.framesFor(s.duration_sec+lead),seed,sheet:sheetK?'sheet.png':null,...(near?{sheetNote:'shows the same person up close, for face and outfit only'}:{})}),images:[{name:'src.png',image},...(sheetK?[{name:'sheet.png',image:await b64(await getBlob(sheetK))}]:[])]});}
   else if(engine==='ws'){job.id=await pvStartWS({src:await pvB64(png)},PV_WS_STD,prompt,Math.max(5,s.duration_sec),getKey('wavespeed'));}
-  else if(engine==='gk'){job.id=await pvStartGK({src:await pvB64(png)},prompt,s.duration_sec>=9?10:6);}
+  else if(engine==='gk'){job.id=await pvStartGK({src:await pvB64(png)},prompt,s.duration_sec>=7?10:6);}
   else if(engine==='xai'){const d=await xaiCall('generations',{method:'POST',body:JSON.stringify({model:'grok-imagine-video-1.5-lite',prompt,image:{url:await pvB64(png)},duration:s.duration_sec,resolution:'720p'})});job.id=d.request_id;if(!job.id)throw new Error('Grok 영상: 작업 번호가 안 왔다');}
   paid(est);await jobSet(s,job);return takeClip(s,signal,tick);
 }
@@ -188,7 +196,7 @@ function fixScenes(only,kind){const n=L.autofix(P,{only,kind,calm:cfg().calm});s
 // 한 장면 또는 여러 장면 시키기
 async function order(kind,list,{engine,reseed}={}){
   try{
-    const e=engine||cfg()[kind==='still'?'still':'video'];list=list.filter(s=>!busy(s));if(!list.length)return;
+    const e=engine||cfg()[kind==='still'?'still':'video'];list=list.filter(s=>!busy(s));if(!list.length)return;if(kind==='video'&&e==='flow'){for(const s of list.filter(still).slice(0,1))await flowGive(s);return;}
     list=list.filter(s=>P.scenes.includes(s));for(const s of list)if(kind==='still'&&!s.still_prompt.trim())throw new Error('장면 묘사가 비었다 — 콘티를 짜거나 직접 적어라');
     if(!await gate(kind,list))return;
     const plan=list.map(s=>({s,...pick(kind,s,e)}));for(const x of new Set(plan.map(p=>p.engine)))await ready(x);
@@ -236,16 +244,17 @@ const working=()=>!!(RUN.size||Q.length||podStop||AUTO||cutting);
 addEventListener('beforeunload',e=>{if(working()){e.preventDefault();e.returnValue='';}});
 
 // ── 콘티: 텍스트 AI에게 12장면씩
-const cur=()=>gsCurOf($('#gsCurator')?.value||'');
+const cur=()=>{const c=gsCurOf($('#gsCurator')?.value||'');if(!cfg().pay||c?.pid==='sub'&&c.cli!=='setup')return c;return gmSubCur(gmSubFirst()||'grok');};
 const sees=c=>!!(c&&(c.model?.vision||c.prov?.vision));
 // 그림이 있는데 고른 텍스트 AI가 못 보면, 키가 있는 다른 AI를 빌린다
-function seer(c){if(sees(c))return c;const o=[...($('#gsCurator')?.options||[])].map(x=>gsCurOf(x.value)).find(x=>sees(x)&&x.pid!=='web'&&(x.pid==='sub'?GM_SUB.ok&&GM_SUB.clis[x.cli]?.ok:!!getKey(x.prov.keyId||x.pid)));
+function seer(c){if(sees(c))return c;const o=[...($('#gsCurator')?.options||[])].map(x=>gsCurOf(x.value)).find(x=>sees(x)&&x.pid!=='web'&&(!cfg().pay||x.pid==='sub')&&(x.pid==='sub'?GM_SUB.ok&&GM_SUB.clis[x.cli]?.ok:!!getKey(x.prov.keyId||x.pid)));
+  if(!o&&cfg().pay)throw new Error('연결된 구독 중에 그림을 볼 줄 아는 AI가 없다 — ChatGPT나 Claude 구독을 연결해라');
   if(!o)throw new Error('지금 텍스트 AI는 그림을 못 본다 — Gemini나 OpenRouter 키를 넣어라');toast(`👁️ 그림은 ${o.model.name}가 본다`);return o;}
 async function refPics(){const out=[];for(const x of P.refs.imgs){const u=await urlOf(x.k);if(u)out.push(await gmShrink(u,1280));}return out;}
 async function ask(sys,user,signal,pics=[]){
   const viaSub=async cli=>{if(!GM_SUB.clis[cli]?.ok)await gmSubStatus();if(!GM_SUB.ok||!GM_SUB.clis[cli]?.ok){gmSubSetup();throw new Error('💻 구독 연결이 꺼져 있다');}
     const r=await fetch(PB_RELAY+'/ask',{method:'POST',headers:{'Content-Type':'application/json'},signal,body:JSON.stringify({cli,prompt:sys+'\n\n'+user+'\n\nReply with the JSON object ONLY. Do not run commands or edit files.',images:pics.map(x=>`data:${x.mimeType};base64,${x.base64}`)})});const d=await r.json().catch(()=>({}));if(!d.ok)throw new Error(d.error||'구독 AI가 답을 안 했다');return d.text;};
-  let c=cur();if(!c)throw new Error('텍스트 AI를 골라라');if(pics.length&&!sees(c)){await vaultEnsure('그림을 보려면 키 금고를 열어라');c=seer(c);}
+  let c=cur();if(!c)throw new Error('텍스트 AI를 골라라');if(pics.length&&!sees(c)){if(!cfg().pay)await vaultEnsure('그림을 보려면 키 금고를 열어라');c=seer(c);}
   if(c.pid==='sub'){if(c.cli==='setup'){gmSubSetup();throw new Error('구독을 먼저 연결해라');}return viaSub(c.cli);}
   if(!await vaultEnsure('콘티를 짜려면 키 금고를 열어라'))throw new Error('금고가 잠겨 있다');
   if(!getKey(c.prov.keyId||c.pid)){if(c.pid==='gemini')gmFreeSetup();else deskKeys();throw new Error(c.prov.name+' 키가 없다');}
@@ -334,7 +343,7 @@ async function makeFilm({auto=null,say:tell}={}){
     for(const [i,s] of list.entries()){const k=clip(s)||still(s),pic=!clip(s);let blob=await getBlob(k.k);if(!blob)throw new Error(`${P.scenes.indexOf(s)+1}번 파일이 사라졌다`);const [sw,sh]=P.ori==='landscape'?[1280,720]:[720,1280];if(pic)blob=await cropPng(blob,sw,sh);const lines=speechLines(s,P.chars);
       if(c.tts==='auto'&&!k.nar&&getKey('gemini')&&!lost)for(const l of lines)if(l.who==='narrator'||pic)try{say(`목소리 만드는 중 ${i+1}/${list.length}`,0);l.audio=await voiceBlob(l,ac.signal);}catch(e){if(ac.signal.aborted)throw e;lost='목소리를 못 만들어 자막으로만 넣은 말이 있다 ('+R.scrub(e.message).slice(0,90)+')';break;}
       if(paidVoice)for(const l of lines){say(`목소리 만드는 중 ${i+1}/${list.length}`,0);l.audio=await voiceBlob(l,ac.signal);if(ac.signal.aborted)throw new Error('멈췄다');}
-      scenes.push({blob,still:pic,w:pic?sw:k.w,h:pic?sh:k.h,sec:pic?s.duration_sec:k.sec,plan:!pic&&isH3(k.engine)?s.duration_sec:0,lead:pic?0:k.lead||0,slow:s.slow,keyword:s.keyword,trans:s.trans||c.trans,lines,
+      scenes.push({blob,still:pic,w:pic?sw:k.w,h:pic?sh:k.h,sec:pic?s.duration_sec:k.sec,plan:!pic&&(isH3(k.engine)||['gk','flow'].includes(k.engine))?s.duration_sec:0,lead:pic?0:k.lead||0,slow:s.slow,keyword:s.keyword,trans:s.trans||c.trans,lines,
         grade:!pic&&c.grade&&K.isNight(s,P)&&!(k.luma<40)?(K.lookOf(P)==='noir'?'noir':'night'):null});}
     let relay=null;if(c.usePc)try{const d=await (await fetch(PB_RELAY+'/status',{signal:AbortSignal.timeout(1500),cache:'no-store'})).json();if(d.stitch)relay=PB_RELAY;}catch(e){}
     const r=await stitch({scenes,ori:P.ori,title:c.title&&P.target?P.hook||P.title:'',subs:c.subs,duckDb:+c.duck,tight:c.tight,keepNative:c.native,bgm:P.bgm&&c.music!==false?await getBlob(P.bgm.k):null,bgmVol:+c.bgmVol,relay,signal:ac.signal,say});
@@ -353,7 +362,7 @@ const plus=(a,b)=>({lo:a.lo+b.lo,hi:a.hi+b.hi,sec:a.sec+b.sec});
 // 작곡을 (다시) 시켜야 하나. 직접 올린 배경음은 안 건드린다
 const needMusic=()=>P.target&&P.opt?.music!==false&&(!P.bgm||P.bgm.auto&&P.bgm.p!==P.music);
 // 남은 일의 값. 콘티가 아직 없으면(fresh) 컷 수로 어림한다
-function autoCost(fresh=!P.scenes.length||!!P.planLeft){const x=A.settle(P),c=cfg(),key=musicKey()||vaultExists()&&!vaultOpen(),song=key&&(fresh?x.target:needMusic())?MUSIC_USD:0,[w,h]=R.sizeOf(c.size,x.ori),est=l=>R.estimate(l,{lanes:R.lanesFor(l.length,c.lanes)});let st,cl;
+function autoCost(fresh=!P.scenes.length||!!P.planLeft){const x=A.settle(P),c=cfg(),key=musicKey()||!c.pay&&vaultExists()&&!vaultOpen(),song=key&&(fresh?x.target:needMusic())?MUSIC_USD:0,[w,h]=R.sizeOf(c.size,x.ori),est=l=>R.estimate(l,{lanes:R.lanesFor(l.length,c.lanes)});let st,cl;
   if(fresh){const l=Array.from({length:x.cuts},()=>({w,h,sec:x.sec/x.cuts}));const mine=Math.min(x.cuts,P.refs.imgs.filter(i=>i.use==='animate').length);st=l.slice(mine).map(i=>({...i,engine:c.still}));cl=l.map(i=>({...i,engine:c.video}));}
   else{const eng=(k,s)=>{try{return pick(k,s,c[k]).engine;}catch(e){return c[k];}};st=P.scenes.filter(s=>needStill(s)&&!s.job).map(s=>estItem('still',s,eng('still',s)));cl=P.scenes.filter(s=>needClip(s)&&s.job?.kind!=='video').map(s=>estItem('video',s,eng('video',s)));}
   const zero={lo:0,hi:0,sec:0},e=plus(plus(st.length?est(st):zero,cl.length?est(cl):zero),{lo:song,hi:song,sec:0});if(c.check&&st.length){const r=est(st);e.hi+=r.hi*.5;} // 주문과 다른 그림을 다시 그릴 몫
@@ -377,9 +386,10 @@ async function autoBatch(kind,need,signal){
     if(signal.aborted)throw new Error(STOP);enqueue(ok);await idle();halt();};
   const take=async()=>{const l=P.scenes.filter(s=>s.job?.kind===kind);if(l.length){await resume(l);await idle();halt();}};
   P.scenes.forEach(s=>{if(s.err&&!s.job)s.err=null;});await take();
-  let list=P.scenes.filter(s=>need(s)&&!s.job);if(kind==='still'&&eng==='nai'&&cfg().naiRef){const a=anchorsFirst(list);if(a.length){await go(a,eng);list=list.filter(s=>need(s)&&!s.job&&!a.includes(s));}}if(list.length)await go(list,eng);
+  let list=P.scenes.filter(s=>need(s)&&!s.job);if(kind==='still'&&(eng==='nai'&&cfg().naiRef||eng==='subgrok')){const a=anchorsFirst(list);if(a.length){await go(a,eng);list=list.filter(s=>need(s)&&!s.job&&!a.includes(s));}}if(list.length)await go(list,eng);
   await take();if(P.scenes.some(s=>s.job))throw new Error('돈 낸 결과를 아직 못 받았다 — 이어서 만들기를 누르면 다시 결제하지 않고 받는다');
-  if(kind==='still'&&eng!=='zimage'){list=P.scenes.filter(s=>need(s)&&s.err?.why==='failed');if(list.length)await go(list,'zimage');}
+  if(kind==='still'&&SUBS.includes(eng)){const alt=SUBS.find(e=>e!==eng&&subOn(e));list=P.scenes.filter(s=>need(s)&&s.err&&!s.job&&s.err.why!=='pick');if(alt&&list.length)await go(list,alt);} // 구독이 거절하면 다른 구독으로. 돈 드는 엔진으로는 안 넘긴다
+  else if(kind==='still'&&eng!=='zimage'){list=P.scenes.filter(s=>need(s)&&s.err?.why==='failed');if(list.length)await go(list,'zimage');}
 }
 // 👁️ 그림이 주문대로 나왔는지 텍스트 AI가 보고, 틀린 컷만 한 번 다시 그린다. 못 보는 AI거나 답을 안 하면 그냥 간다
 async function checkStills(had,signal){
@@ -393,7 +403,7 @@ async function checkStills(had,signal){
   L.autofix(P,{only:bad.map(x=>x[0]),kind:'still',seq:false});await saveNow();autoSay(1,`${bad.length}컷이 주문과 달라 다시 그리는 중`);await autoBatch('still',needStill,signal);
   for(const [s] of bad)if(s.dirty?.still&&still(s))s.dirty=s.clips.length?{clip:true}:null;await saveNow();return `${bad.length}컷은 그림이 주문과 달라 한 번 다시 그렸다`;}
 async function makeMusic(signal){
-  if(!needMusic())return '';const sec=P.scenes.reduce((a,s)=>a+s.duration_sec,0),q=A.musicPrompt(P,sec),g=getKey('gemini'),e=getKey('elevenlabs');if(!g&&!e)return '음악 AI 키(Gemini나 ElevenLabs)가 없어 배경음악은 뺐다';
+  if(!needMusic())return '';if(cfg().pay)return '구독으로는 작곡을 못 해서 배경음악은 영상 AI가 붙인 소리만 있다';const sec=P.scenes.reduce((a,s)=>a+s.duration_sec,0),q=A.musicPrompt(P,sec),g=getKey('gemini'),e=getKey('elevenlabs');if(!g&&!e)return '음악 AI 키(Gemini나 ElevenLabs)가 없어 배경음악은 뺐다';
   let b,why='';if(g)try{b=await musicGemini(q,{key:g,signal});paid({lo:MUSIC_USD,hi:MUSIC_USD});}catch(x){if(signal.aborted)return '';why=x.message;}
   if(!b&&e)try{b=await musicEleven(q,sec,{key:e,signal});}catch(x){if(signal.aborted)return '';why=x.message;}
   if(!b)return '배경음악을 못 만들었다 ('+R.scrub(why).slice(0,90)+')';const old=P.bgm?.k;P.bgm={k:await putBlob(b),name:'AI 음악',auto:true,p:P.music};await saveNow();if(old)await dropBlobs([old]);return '';}
@@ -403,12 +413,30 @@ async function autoRun(){
     if(!P.scenes.length||P.planLeft){await plan(!!P.planLeft,sg,m=>autoSay(0,m));if(P.target)try{autoSay(0,'감독이 콘티를 고치는 중');await direct('',sg);A.fitTotal(P.scenes,P.target);await saveNow();paint();}catch(e){if(sg.aborted)throw e;}const c=autoCost();if(c.hi>P.auto.ok*1.25){if(!await okSpend(c,'콘티를 짜 보니 처음 어림보다 비싸다'))throw new Error(STOP);P.auto.ok=c.hi;}}
     if(P.scenes.every(s=>D.safety(s,P).block))throw new Error('🚫 '+D.safety(P.scenes[0],P).why);
     autoSay(1,'');const had=new Set(P.scenes.filter(s=>still(s)).map(s=>still(s).k));await autoBatch('still',needStill,sg);notes.push(await checkStills(had,sg));if(!P.scenes.some(still))throw new Error('그림이 한 장도 안 나왔다 — '+(P.scenes.find(s=>s.err)?.err.msg||''));
-    autoSay(2,'');const mus=makeMusic(sg).catch(()=>'배경음악을 못 만들었다');await autoBatch('video',s=>still(s)&&needClip(s)&&!(s.dirty?.still&&!still(s).up),sg);autoSay(2,'음악 기다리는 중');notes.push(await mus);{const r=P.scenes.filter(s=>still(s)?.ref).length;if(r)notes.push(`얼굴을 맞추려고 NovelAI 참조를 ${r}컷에 썼다 (컷당 5 Anlas)`);}if(sg.aborted)throw new Error(STOP);
+    if(cfg().video==='flow'&&flowWait().length){for(const x of notes.filter(Boolean))toast(x);AUTO=null;await saveNow();paint();toast('🖼️ 그림은 다 됐다 — 이제 Flow 차례다');return;}
+    autoSay(2,'');const mus=makeMusic(sg).catch(()=>'배경음악을 못 만들었다');if(cfg().video!=='flow')await autoBatch('video',s=>still(s)&&needClip(s)&&!(s.dirty?.still&&!still(s).up),sg);autoSay(2,'음악 기다리는 중');notes.push(await mus);{const r=P.scenes.filter(s=>still(s)?.ref&&still(s).engine==='nai').length;if(r)notes.push(`얼굴을 맞추려고 NovelAI 참조를 ${r}컷에 썼다 (컷당 5 Anlas)`);}if(sg.aborted)throw new Error(STOP);
     const n=f=>P.scenes.filter(f).length,pics=n(s=>still(s)&&!clip(s)),gone=n(s=>!still(s)&&!clip(s)),old=n(s=>s.dirty&&clip(s));if(pics)notes.push(`${pics}컷은 영상이 안 나와 그림으로 넣었다`);if(gone)notes.push(`${gone}컷은 빠졌다`);if(old)notes.push(`${old}컷은 다시 찍기에 실패해 예전 것을 썼다`);
-    autoSay(3,'');notes.push(await makeFilm({auto:sg,say:(m,p)=>autoSay(3,m,p)}));P.auto=null;P.said=notes.filter(Boolean);AUTO=null;await saveNow();paint();toast('🎬 다 됐다');$('#vsFilm')?.scrollIntoView({behavior:'smooth',block:'center'});
+    autoSay(3,'');notes.push(await makeFilm({auto:sg,say:(m,p)=>autoSay(3,m,p)}));P.auto=null;P.flowSkip=false;P.said=notes.filter(Boolean);AUTO=null;await saveNow();paint();toast('🎬 다 됐다');$('#vsFilm')?.scrollIntoView({behavior:'smooth',block:'center'});
   }catch(e){AUTO=null;await saveNow();paint();autoFail(sg.aborted?new Error(STOP):e);}
   finally{if(AUTO?.ac===ac)AUTO=null;lock?.release?.().catch?.(()=>{});}
 }
+// 🌀 Google Flow: 구글이 구독용 자동 통로를 안 열어 놔서 Flow 화면만 사람이 누른다. 앞뒤(그림·지시문·받아서 합치기)는 앱이 한다
+const flowWait=()=>P.flowSkip?[]:P.scenes.filter(s=>still(s)&&needClip(s)&&!(s.dirty?.still&&!still(s).up));
+async function flowGive(s){
+  try{const n=P.scenes.indexOf(s)+1,{minor}=pick('video',s,'flow'),t=clipPrompt(s,minor,false,'flow'),b=await getBlob(still(s).k);let ok=true;try{await navigator.clipboard.writeText(t);}catch(e){ok=false;}
+    dl(b,`flow_${String(n).padStart(2,'0')}.png`);s.flowed=true;await saveNow();paintAuto();
+    if(!ok)await modal(`${n}번 지시문 — 복사해서 Flow에 붙여라`,(()=>{const a=mk('textarea','gs-in');a.rows=9;a.value=t;a.readOnly=true;a.onfocus=()=>a.select();return a;})(),[['닫기',null]]);
+    else toast(`📋 ${n}번 그림은 받았고 지시문은 복사했다 — Flow에 그림을 올리고 붙여 넣어라`);}
+  catch(e){toast('❌ '+e.message);}}
+async function flowTake(files){
+  files=files.filter(f=>/^video\//.test(f.type)).sort((a,b)=>a.lastModified-b.lastModified);const w=flowWait();if(!files.length||AUTO||working())return;
+  for(const [i,f] of files.slice(0,w.length).entries())await addClip(w[i],{blob:f,engine:'flow',seed:null});
+  if(files.length>w.length)toast(`영상이 ${files.length-w.length}개 남는다 — 앞에서부터 ${w.length}개만 넣었다`);paint();if(!flowWait().length)await autoRun();}
+function flowBox(w){
+  const l=flowWait(),b=mk('div','vs-flow');b.append(mk('b','',`🌀 Flow에서 ${l.length}컷 만들 차례`),mk('p','','번호를 누르면 그림이 내려받아지고 지시문이 복사된다. Flow에 둘 다 넣어 만들고, 나온 영상을 컷 순서대로 올려라. 다 차면 저절로 합친다.'));
+  const r=mk('div','vs-row');l.forEach(s=>r.append(btn('gs-btn'+(s.flowed?'':' vs-hot'),`${s.flowed?'✓ ':''}${P.scenes.indexOf(s)+1}번`,()=>flowGive(s),'그림 받기 + 지시문 복사')));
+  const q=mk('div','vs-row'),up=btn('gs-btn vs-hot','🎞️ 영상 올리기',()=>{const i=mk('input');i.type='file';i.multiple=true;i.accept='video/mp4,video/webm';i.onchange=()=>flowTake([...i.files]);i.click();},'여러 개를 한꺼번에 — 먼저 받은 파일부터 앞 컷에 들어간다');up.id='vsFlowUp';
+  q.append(btn('gs-btn','🌐 Flow 열기',()=>open('https://labs.google/flow','_blank','noopener')),up,btn('gs-linkbtn','빈 컷은 그림으로 두고 합치기',()=>{P.flowSkip=true;autoRun();}));b.append(r,q);w.append(b);}
 // 다 나온 뒤: 말로 고친다. 바뀐 컷만 다시
 async function autoFix(){
   if(AUTO)return stopAuto();const t=$('#vsFix').value.trim();if(!t)return toast('어떻게 고칠지 적어라');if(planning||writing||working())return toast('만드는 중이다 — 끝나고 해라');
@@ -461,10 +489,11 @@ async function openSeeds(target){
 const SHEETING=new Set();
 async function makeSheet(x){
   if(SHEETING.has(x.id))return;const one={...D.normScene({still_prompt:'reference sheet'}),characters:[x.id]};
-  try{const sf=D.safety(one,P);if(sf.block)throw new Error('🚫 '+sf.why);let eng=cfg().still;if(sf.minor&&eng!=='nai')eng='zimage';
+  try{const sf=D.safety(one,P);if(sf.block)throw new Error('🚫 '+sf.why);let eng=cfg().still;if(sf.minor&&eng!=='nai'&&!SUBS.includes(eng))eng='zimage';
     const prompt=K.sheetPrompt(x,D.charLine(x)+(sf.minor?'. Family-friendly, fully clothed.':'')),neg=sf.minor?'nsfw, nude, cleavage':R.NEG_NO_MINOR,seed=x.seed;await ready(eng);let blob;
     if(!x.job&&!await okSpend(R.estimate([{engine:eng}]),'인물 시트 1장'))return;SHEETING.add(x.id);paintSheet(x,'시트 그리는 중');
-    if(eng==='nai'&&!x.job)blob=await (await fetch(await genNAI({prompt_tags:prompt,negative:neg+', '+R.NEG_BASE,characters:[],_seed:seed,_drama:true},'nai-diffusion-5-full',[1216,832]))).blob();
+    if(SUBS.includes(eng)&&!x.job)blob=await (await fetch(await gmSubPaint(eng,{prompt_natural:prompt},'landscape'))).blob();
+    else if(eng==='nai'&&!x.job)blob=await (await fetch(await genNAI({prompt_tags:prompt,negative:neg+', '+R.NEG_BASE,characters:[],_seed:seed,_drama:true},'nai-diffusion-5-full',[1216,832]))).blob();
     else{if(!x.job){const ep=epOf(eng==='zimage'?'zimage':'h3'),id=await rp.run(ep,{workflow:eng==='zimage'?R.buildZImage({prompt,w:1216,h:832,seed}):R.buildMossStill({model:eng,prompt,negative:neg,w:1216,h:832,seed})});paid(R.estimate([{engine:eng}],{cold:false}));x.job={ep,id,ts:Date.now()};await saveNow();}
       let d;try{d=await rp.wait(x.job.ep,x.job.id,{since:x.job.ts,onTick:t=>paintSheet(x,`시트 그리는 중 ${t.sec}초`)});}catch(e){if(['failed','gone','cancelled','timeout'].includes(e.kind))x.job=null;throw e;}
       const u=R.pickOutput(d.output,'image');x.job=null;if(!u)throw new Error('시트 그림이 안 왔다');blob=await R.toBlob(u);}
@@ -534,18 +563,18 @@ function oneBox(){
   len.append(new Option(A.LENS_SEC.auto,'auto'));const ks=Object.keys(A.LENS_SEC).filter(k=>k!=='auto');if(P.len!=='auto'&&!ks.includes(P.len))ks.push(P.len);ks.sort((x,y)=>x-y).forEach(k=>len.append(new Option(A.LENS_SEC[k]||R.clock(+k),k)));len.value=P.len;
   const cost=mk('small','vs-cost');cost.id='vsCost';const re=()=>{save();costLine();const g=$('#vsPlan');if(g&&!planning)g.textContent=planLabel();};
   t.oninput=()=>{P.idea=t.value;re();};len.onchange=()=>{P.len=len.value;re();};ori.onchange=()=>{P.oriSel=ori.value;re();};
-  const go=btn('gs-go','🎬 만들기',autoStart);go.id='vsGo';const r=mk('div','vs-row');const clipb=btn('gs-btn','📎 그림·문서',()=>{const i=mk('input');i.type='file';i.multiple=true;i.accept='image/*,.txt,.md,.docx,.pdf,.html,.htm,.csv,.srt';i.onchange=()=>addRefs([...i.files]);i.click();},'그림은 분위기·인물·첫 장면으로, 문서는 이야기로 쓴다. 끌어다 놓거나 붙여 넣어도 된다');clipb.id='vsAttach';r.append(clipb,len,ori,cost,go);
+  const go=btn('gs-go','🎬 만들기',autoStart);go.id='vsGo';const r=mk('div','vs-row');const clipb=btn('gs-btn','📎 그림·문서',()=>{const i=mk('input');i.type='file';i.multiple=true;i.accept='image/*,.txt,.md,.docx,.pdf,.html,.htm,.csv,.srt';i.onchange=()=>addRefs([...i.files]);i.click();},'그림은 분위기·인물·첫 장면으로, 문서는 이야기로 쓴다. 끌어다 놓거나 붙여 넣어도 된다');clipb.id='vsAttach';const pay=opts(mk('select','gs-in'),PAY,rawCfg().pay||'');pay.id='vsPay';pay.title='구독만: API 값 0원, 각 구독의 사용 한도만 쓴다';pay.onchange=()=>{if(AUTO||working()){pay.value=rawCfg().pay||'';return toast('만드는 중이다');}setCfg({pay:pay.value});paint();};r.append(clipb,len,ori,pay,cost,go);
   const rf=mk('div','vs-refs');rf.id='vsRefs';queueMicrotask(paintRefs);
   t.onpaste=e=>{const f=[...(e.clipboardData?.files||[])];if(f.length&&!e.clipboardData.getData('text/plain')){e.preventDefault();addRefs(f);}};
-  w.ondragover=e=>{if([...e.dataTransfer.types].includes('Files')){e.preventDefault();w.classList.add('over');}};w.ondragleave=e=>{if(!w.contains(e.relatedTarget))w.classList.remove('over');};w.ondrop=e=>{w.classList.remove('over');if(e.dataTransfer.files.length){e.preventDefault();addRefs([...e.dataTransfer.files]);}};
+  w.ondragover=e=>{if([...e.dataTransfer.types].includes('Files')){e.preventDefault();w.classList.add('over');}};w.ondragleave=e=>{if(!w.contains(e.relatedTarget))w.classList.remove('over');};w.ondrop=e=>{w.classList.remove('over');if(e.dataTransfer.files.length){e.preventDefault();if([...e.dataTransfer.files].some(f=>/^video\//.test(f.type))&&cfg().video==='flow')return void flowTake([...e.dataTransfer.files]);addRefs([...e.dataTransfer.files]);}};
   const st=mk('div','vs-st');st.id='vsAutoSt';const pr=mk('div');pr.id='vsAuto';const th=mk('div','vs-thumbs '+P.ori);th.id='vsThumbs';P.scenes.forEach(s=>{const b=btn('vs-thumb','',()=>peek(s));b.dataset.id=s.id;th.append(b);});const f=mk('div');f.id='vsFilm';
   w.append(t,rf,r,pr,st,f);if(P.said?.length&&P.film)w.append(mk('p','vs-notes','ℹ️ '+P.said.join(' · ')));
   if(P.film&&!AUTO){const fx=mk('textarea','gs-in');fx.id='vsFix';fx.rows=2;fx.placeholder='고칠 점을 말해라 — 예: 3번은 더 가까이, 여자 머리는 단발로, 자막 빼고, 음악은 더 어둡게';const b=btn('gs-btn vs-hot','🔁 말로 고치기',autoFix);b.id='vsFixGo';const q=mk('div','vs-row vs-fix');q.append(fx,b);w.append(q);}
   w.append(th);const more=btn('gs-linkbtn',cfg().pro?'▴ 직접 손보기 닫기':'🛠️ 컷마다 직접 손보기',()=>{setCfg({pro:!cfg().pro});const y=scrollY;paint();scrollTo(0,y);});more.id='vsPro';w.append(more);return w;}
-function costLine(){const e=$('#vsCost');if(!e||!P)return;const x=A.settle(P),c=autoCost(true);e.textContent=`${R.clock(x.sec)} · ${x.cuts}컷 · ${R.money(c)} · 만드는 데 약 ${R.clock(c.sec)}`;}
+function costLine(){const e=$('#vsCost');if(!e||!P)return;const x=A.settle(P),c=autoCost(true);e.textContent=`${R.clock(x.sec)} · ${x.cuts}컷 · ${cfg().pay?'API 0원 (구독 한도만 쓴다)':R.money(c)} · 만드는 데 약 ${R.clock(c.sec)}`;}
 function paintAuto(){
   costLine();const w=$('#vsAuto'),go=$('#vsGo');if(!w)return;w.replaceChildren();if(go)go.textContent=AUTO?'⏹ 멈추기':hasMedia()||P.film?'🎬 새로 만들기':'🎬 만들기';
-  if(!AUTO){if(RUN.size||Q.length||!P.scenes.length)return;const stale=P.film?.sig&&P.film.sig!==filmSig();if(!P.auto&&!hasDirty()&&!stale)return;
+  if(!AUTO){if(RUN.size||Q.length||!P.scenes.length)return;const stale=P.film?.sig&&P.film.sig!==filmSig();if(cfg().video==='flow'&&(P.auto||hasDirty())&&flowWait().length){flowBox(w);if(!P.scenes.some(needStill))return;}if(!P.auto&&!hasDirty()&&!stale)return;
     const c=autoCost(),b=btn('gs-btn vs-hot',(P.auto?'▶ 이어서 만들기':hasDirty()?'🔁 고친 컷 다시 찍기':'🎞️ 바뀐 컷으로 다시 합치기')+(c.hi>0?' · '+R.money(c):' · 0원'),()=>autoGoOn());b.id='vsGoOn';w.append(b);return;}
   const n=P.scenes.length,k=AUTO.stage,done=P.scenes.filter(s=>k===1?!needStill(s):!needClip(s)).length,run=[...RUN.values()][0],msg=AUTO.msg||run&&CUTMSG.get(run.s.id)||'만드는 중';
   const l=mk('div','vs-stages');STAGES.forEach((x,i)=>l.append(mk('span',i<k?'done':i===k?'now':'',(i<k?'✓ ':'')+x+(i===k&&(k===1||k===2)&&n?` ${done}/${n}`:''))));
@@ -620,7 +649,7 @@ async function paintMedia(s){
   if(cl?.strip?.length){const q=mk('div','vs-strip');cl.strip.forEach((f,i)=>{const b=mk('figure',f.luma<R.BLACK_LUMA?'bad':''),im=mk('img');im.src=f.src;im.alt=f.t+'초';im.onclick=()=>showModal(f.src,fname());b.append(im,mk('figcaption','',i===4?'끝':f.t+'초'));q.append(b);});q.title='얼굴이 바뀌거나 손이 뭉개졌으면 🔄 다시 — 이 컷만 새로 찍는다';c.media.append(q);}
   if(busy(s))return;c.msg.className='vs-st';c.msg.replaceChildren();
   if(s.err){c.msg.className='vs-st bad';c.msg.append('❌ '+s.err.msg);
-    const alt=s.err.kind==='still'?['zimage','dirtymoss','nai']:['prism','merge','wan','gk','xai','ws'],now=cfg()[s.err.kind==='still'?'still':'video'],w=mk('div','vs-row');w.append(mk('small','','다른 엔진으로:'));
+    const alt=cfg().pay?(s.err.kind==='still'?SUBS.filter(subOn):[]):s.err.kind==='still'?['zimage','dirtymoss','nai']:['prism','merge','wan','gk','xai','ws'],now=cfg()[s.err.kind==='still'?'still':'video'],w=mk('div','vs-row');w.append(mk('small','','다른 엔진으로:'));
     alt.filter(e=>e!==now&&!(isRp(e)&&['credit','auth'].includes(s.err.why))).forEach(e=>w.append(btn('gs-btn',`${(s.err.kind==='still'?STILLS:VIDEOS)[e].split(' — ')[0]} ${est(s.err.kind,e)}`,()=>order(s.err.kind,[s],{engine:e}))));
     if(s.err.kind==='video'&&st)w.append(btn('gs-btn','🌐 Google Flow (손으로)',async()=>{dl(await getBlob(st.k),`still_${P.scenes.indexOf(s)+1}.png`);open('https://labs.google/flow','_blank','noopener');toast('받은 스틸을 Flow에 올려 만들고, 📎로 영상을 넣어라');}));c.msg.append(w);}
   if(s.job)c.msg.append(btn('gs-btn vs-hot','⏬ 돈 낸 결과 이어받기',()=>resume([s])));
