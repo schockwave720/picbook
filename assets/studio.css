@@ -335,3 +335,14 @@ body.desk-folded .gs-desk{display:none}
 .vs-notes{font-size:13px;line-height:1.6;color:#d9d0c4;margin-top:8px}
 .vs-sheet{display:flex;flex-wrap:wrap;gap:8px;align-items:center;font-size:12.5px;color:#e8c98a}.vs-sheet img{width:100%;border-radius:6px;cursor:zoom-in}
 .vs-seeds{max-height:60vh;overflow:auto}.vs-seed{display:flex;gap:8px;align-items:center;margin-bottom:8px}.vs-seed img{height:84px;border-radius:4px}.vs-seed small{flex:1;white-space:pre-line;overflow-wrap:anywhere;color:#bdb4a8}
+
+.vs-one{background:#141215;border:1px solid #3a333b;border-radius:16px;padding:14px;margin-bottom:16px}
+.vs-one #vsIdea{font-size:16px;line-height:1.6;border:0;background:transparent;resize:vertical;min-height:110px}
+.vs-name{font-size:17px}.vs-one .vs-row select{width:auto;max-width:170px}.vs-cost{flex:1 1 170px;color:#bdb4a8;font-size:12.5px}.vs-one #vsGo{width:auto;margin:0 0 0 auto;padding:12px 26px;border-radius:999px}
+.vs-stages{display:flex;gap:6px;flex-wrap:wrap;margin:12px 0 8px}.vs-stages span{font-size:13px;color:#7d746c;border:1px solid #2d2830;border-radius:999px;padding:4px 12px}.vs-stages .now{color:#1a1208;background:#e8c98a;border-color:#e8c98a;font-weight:700}.vs-stages .done{color:#6ee7b7;border-color:#2f5d4c}
+.vs-thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin:12px 0 6px}.vs-thumbs.landscape{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.vs-thumbs:empty{display:none}
+.vs-thumb{position:relative;padding:0;border:1px solid #2d2830;border-radius:8px;overflow:hidden;background:#050405;cursor:pointer;aspect-ratio:2/3;font:inherit;color:#8d847a}.landscape .vs-thumb{aspect-ratio:3/2}.vs-thumb.bad{border-color:#f87171}
+.vs-thumb img,.vs-thumb video{width:100%;height:100%;object-fit:cover;display:block;pointer-events:none}.vs-thumb .vs-ph{width:100%;height:100%;aspect-ratio:auto;border:0;padding:22px 6px 6px;font-size:11px;line-height:1.4;overflow:hidden}.vs-thumb i{position:absolute;left:5px;top:4px;font-style:normal;font-size:11px;color:#fff;background:rgba(0,0,0,.6);border-radius:4px;padding:1px 6px}
+.vs-fix{margin-top:12px}.vs-fix textarea{flex:1 1 220px;min-width:0}.vs-peek video,.vs-peek img{max-width:100%;max-height:62vh;display:block;margin:0 auto 8px;border-radius:8px}
+@media(max-width:700px){.vs-one #vsGo{width:100%}.vs-one .vs-row select{max-width:none;flex:1 1 40%}}
+.vs-one #vsFilm video{max-height:58vh;max-width:100%;width:auto;margin:0 auto;display:block}

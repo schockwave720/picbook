@@ -1,13 +1,14 @@
 /* 🎬 비디오·드라마 스튜디오 — 이야기 → 콘티 → 스틸 확정 → 영상 → 한 편.
    그림책 본체의 텍스트 AI(llmRaw·구독 중계), 화가(genNAI), 영상 엔진(pvStartWS·pvStartGK), 키 금고(getKey)를 그대로 빌려 쓴다.
    돈 낸 결과물은 받자마자 IndexedDB에 넣고, 작업 번호도 적어 둔다 → 새로고침해도 이어받는다. */
-import * as R from './runpod-client.js?v=20261230a';
-import * as D from './drama-prompts.js?v=20261230a';
-import * as G from './camera-grammar.js?v=20261230a';
-import * as K from './drama-director.js?v=20261230a';
-import * as L from './cine-lint.js?v=20261230a';
-import {POD,PodRunner,podEstimate,NEED_PROXY} from './runpod-pod.js?v=20261230a';
-import {speechLines,arrange,stitch,ttsGemini,ttsEleven,voiceFor,toSrt} from './drama-stitcher.js?v=20261230a';
+import * as R from './runpod-client.js?v=20261230b';
+import * as D from './drama-prompts.js?v=20261230b';
+import * as G from './camera-grammar.js?v=20261230b';
+import * as K from './drama-director.js?v=20261230b';
+import * as L from './cine-lint.js?v=20261230b';
+import * as A from './drama-auto.js?v=20261230b';
+import {POD,PodRunner,podEstimate,NEED_PROXY} from './runpod-pod.js?v=20261230b';
+import {speechLines,arrange,stitch,ttsGemini,ttsEleven,musicGemini,musicEleven,MUSIC_USD,voiceFor,toSrt} from './drama-stitcher.js?v=20261230b';
 
 const $=(s,r=document)=>r.querySelector(s),root=$('#vsRoot');
 const mk=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
@@ -15,7 +16,7 @@ const btn=(cls,text,fn,title)=>{const b=mk('button',cls,text);b.type='button';if
 const toast=t=>showToast(t);
 
 // ── 설정 (키는 여기 없다 — 금고에만)
-const CFG='pb_vs_cfg',DEF={still:'dirtymoss',video:'prism',size:'base',lanes:1,perRun:.3,perSession:2,proxy:'',ep:{},calm:true,trans:'cut',title:true,subs:true,native:true,tts:'off',bgmVol:.25,duck:24,tight:true,grade:true,sheetRef:false,usePc:true};
+const CFG='pb_vs_cfg',DEF={still:'dirtymoss',video:'prism',size:'base',lanes:1,perRun:.3,perSession:2,proxy:'',ep:{},calm:true,trans:'cut',title:true,subs:true,native:true,tts:'auto',pro:false,bgmVol:.25,duck:24,tight:true,grade:true,sheetRef:false,usePc:true};
 const cfg=()=>{try{return {...DEF,...JSON.parse(localStorage.getItem(CFG)||'{}')};}catch(e){return {...DEF};}};
 const setCfg=o=>localStorage.setItem(CFG,JSON.stringify({...cfg(),...o}));
 const epOf=k=>cfg().ep?.[k]||R.DEFAULT_EP[k];
@@ -41,12 +42,14 @@ async function dropBlobs(keys){for(const k of keys){if(URLS.has(k)){URL.revokeOb
 const blobsOf=p=>[...p.scenes.flatMap(s=>[...s.stills,...s.clips].map(x=>x.k)),...Object.values(p.tts||{}),...p.chars.map(c=>c.sheet),p.bgm?.k,p.film?.k].filter(Boolean);
 
 let P=null,saveT=null;
-const blank=()=>({v:1,id:D.uid()+Date.now().toString(36),title:'',ori:'portrait',target:0,idea:'',script:'',hook:'',look:'',vlog:true,scores:null,notes:'',style:'',style_en:'',synopsis:'',seed:D.newSeed(),chars:[],scenes:[],tts:{},bgm:null,film:null,planLeft:null,updated:Date.now()});
+const blank=()=>({v:1,id:D.uid()+Date.now().toString(36),title:'',ori:'portrait',target:0,idea:'',script:'',hook:'',len:'auto',oriSel:'auto',shotSec:5,music:'',opt:{},auto:null,look:'',vlog:true,scores:null,notes:'',style:'',style_en:'',synopsis:'',seed:D.newSeed(),chars:[],scenes:[],tts:{},bgm:null,film:null,planLeft:null,updated:Date.now()});
 async function saveNow(){clearTimeout(saveT);saveT=null;if(!P)return;P.updated=Date.now();localStorage.setItem('pb_vs_cur',P.id);const st=$('#vsSaved');
   try{await tx('proj','readwrite',s=>s.put(JSON.parse(JSON.stringify(P))));if(st)st.textContent='💾 저장됨 '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});}catch(e){if(st)st.textContent='⚠️ 저장 실패: '+e.message;}}
 const save=()=>{clearTimeout(saveT);saveT=setTimeout(saveNow,400);};
 addEventListener('pagehide',()=>{if(saveT)saveNow();});
 const still=s=>s.stills[s.si]||null,clip=s=>s.clips[s.ci]||null;
+// 말로 고친 컷은 dirty: 옛 결과를 들고 있어도 다시 만들어야 한다. 직접 올린 그림은 안 갈아치운다
+const needStill=s=>!still(s)||!!s.dirty?.still&&!still(s).up,needClip=s=>!clip(s)||!!(s.dirty?.clip||s.dirty?.still);
 
 // ── 창(확인·안내)
 function modal(title,body,buttons){return new Promise(res=>{
@@ -92,14 +95,19 @@ async function makeStill(s,{engine,minor},signal,tick){
 async function takeStill(s,signal,tick){const j=s.job,d=await rp.wait(j.ep,j.id,{signal,since:j.ts,onTick:t=>tick(`${t.state==='IN_QUEUE'?'GPU 깨우는 중':'그리는 중'} ${t.sec}초`)});
   const u=R.pickOutput(d.output,'image');if(!u)throw new R.RpError('failed','끝났다는데 그림이 없다');return {blob:await R.toBlob(u),engine:j.engine,seed:j.seed};}
 const paid=e=>{guard().add((e.lo+e.hi)/2);spentLine();};
-function clipPrompt(s,minor,sheet=false){const c=cfg();return D.motionPrompt(s,P,{calm:c.calm,minor,sheet,speak:c.tts==='off'||c.tts==='web'});}
+const native=()=>['off','web','auto'].includes(cfg().tts); // 대사를 영상 AI가 직접 말한다
+// 내레이션: Gemini 목소리로 따로 읽을 수 있으면 그쪽, 아니거나 대사와 섞인 컷이면 영상 AI가 읽는다
+const bakeNar=(s,e)=>native()&&e!=='wan'&&!!s.narrator_ko&&!(cfg().tts==='auto'&&getKey('gemini')&&!s.dialogue_ko);
+const musicKey=()=>!!(getKey('gemini')||getKey('elevenlabs'));
+const scored=()=>P.opt?.music!==false&&!!(P.bgm||P.auto&&P.target&&musicKey());
+function clipPrompt(s,minor,sheet=false,engine=cfg().video){return D.motionPrompt(s,P,{calm:cfg().calm,minor,sheet,speak:native(),nar:bakeNar(s,engine),scored:scored()});}
 const META=['still_prompt','motion_prompt','shot','angle','lens','rel','cam','acting'];
 const metaOf=s=>({...JSON.parse(JSON.stringify(Object.fromEntries(META.map(k=>[k,s[k]])))),stillSeed:still(s)?.seed??null});
 async function makeClip(s,{engine,minor},signal,tick){
   const st=still(s);if(!st)throw new Error('스틸부터 뽑아라');
   const src=await getBlob(st.k);if(!src)throw new Error('스틸 파일이 사라졌다 — 다시 뽑아라');
-  const [w,h]=R.sizeOf(cfg().size,P.ori),png=await cropPng(src,w,h),cast=D.castOf(s,P.chars),sheetK=cfg().sheetRef&&(engine==='prism'||engine==='merge')&&cast.length===1?cast[0].sheet:null,prompt=clipPrompt(s,minor,!!sheetK),seed=Number.isInteger(s.vseed)?s.vseed:D.newSeed(),est=R.estimate([estItem('video',s,engine)],{cold:false});
-  const job={kind:'video',engine,seed,sec:s.duration_sec,w,h,ts:Date.now(),meta:metaOf(s)};tick('그림 보내는 중');s.vseed=null;
+  const [w,h]=R.sizeOf(cfg().size,P.ori),png=await cropPng(src,w,h),cast=D.castOf(s,P.chars),sheetK=cfg().sheetRef&&(engine==='prism'||engine==='merge')&&cast.length===1?cast[0].sheet:null,prompt=clipPrompt(s,minor,!!sheetK,engine),seed=Number.isInteger(s.vseed)?s.vseed:D.newSeed(),est=R.estimate([estItem('video',s,engine)],{cold:false});
+  const job={kind:'video',engine,seed,sec:s.duration_sec,w,h,ts:Date.now(),nar:bakeNar(s,engine),meta:metaOf(s)};tick('그림 보내는 중');s.vseed=null;
   if(isRp(engine)){job.ep=epOf(engine==='wan'?'wan':'h3');const image=await b64(png);
     job.id=await rp.run(job.ep,engine==='wan'?R.buildWanInput({imageB64:image,prompt,negative:minor?'nsfw':R.NEG_NO_MINOR,w,h,sec:s.duration_sec,seed}):{workflow:R.buildH3({model:engine,prompt,w,h,frames:R.framesFor(s.duration_sec),seed,sheet:sheetK?'sheet.png':null}),images:[{name:'src.png',image},...(sheetK?[{name:'sheet.png',image:await b64(await getBlob(sheetK))}]:[])]});}
   else if(engine==='ws'){job.id=await pvStartWS({src:await pvB64(png)},PV_WS_STD,prompt,Math.max(5,s.duration_sec),getKey('wavespeed'));}
@@ -119,13 +127,13 @@ async function takeClip(s,signal,tick){
       catch(e){if(e instanceof PvDead)throw new R.RpError('failed',e.message);if(e.auth||++miss>=8){e.keep=1;throw e;}}
       if(url)break;tick(`찍는 중 ${Math.round((Date.now()-j.ts)/1000)}초`);await new Promise(r=>setTimeout(r,window.VS_POLL_MS||4000));}}
   tick('받는 중');let blob;try{blob=await R.toBlob(url,'video/mp4');}catch(e){if(!(e instanceof R.RpError)){e=new Error('영상은 됐는데 내려받기가 막혔다 — 이어받기를 눌러라');e.keep=1;}throw e;}
-  return {blob,engine:j.engine,seed:j.seed,meta:j.meta};
+  return {blob,engine:j.engine,seed:j.seed,meta:j.meta,nar:j.nar};
 }
-async function addStill(s,r,extra={}){const k=await putBlob(r.blob);s.stills.push({k,engine:r.engine,seed:r.seed,...extra});s.si=s.stills.length-1;s.job=null;s.err=null;await saveNow();paintMedia(s);bars();}
+async function addStill(s,r,extra={}){const k=await putBlob(r.blob);s.stills.push({k,engine:r.engine,seed:r.seed,...extra});s.si=s.stills.length-1;s.dirty=s.clips.length?{clip:true}:null;s.job=null;s.err=null;await saveNow();paintMedia(s);bars();}
 async function addClip(s,r,extra={}){
   const k=await putBlob(r.blob);let i={dur:s.duration_sec,w:0,h:0,luma:null},strip=[];try{i=await R.videoInfo(r.blob);}catch(e){}try{strip=await L.frameStrip(r.blob);}catch(e){}
-  const [w,h]=R.sizeOf(cfg().size,P.ori);s.clips.push({k,engine:r.engine,seed:r.seed,sec:Number.isFinite(i.dur)?i.dur:s.duration_sec,w:i.w||w,h:i.h||h,luma:i.luma,strip,meta:r.meta||metaOf(s),black:i.luma!=null&&i.luma<R.BLACK_LUMA||strip.some(x=>x.luma<R.BLACK_LUMA),...extra});
-  s.ci=s.clips.length-1;s.job=null;s.err=null;await saveNow();paintMedia(s);bars();}
+  const [w,h]=R.sizeOf(cfg().size,P.ori);s.clips.push({k,engine:r.engine,seed:r.seed,sec:Number.isFinite(i.dur)?i.dur:s.duration_sec,w:i.w||w,h:i.h||h,luma:i.luma,strip,nar:!!r.nar,meta:r.meta||metaOf(s),black:i.luma!=null&&i.luma<R.BLACK_LUMA||strip.some(x=>x.luma<R.BLACK_LUMA),...extra});
+  s.ci=s.clips.length-1;s.dirty=null;s.job=null;s.err=null;await saveNow();paintMedia(s);bars();}
 
 // ── 줄: 동시에 1~2개. RunPod이 "실패"라고 확정한 것만 한 번 더. 잔액·키 문제면 줄 전체를 세운다
 const Q=[],RUN=new Map();let Qtot=0,Qdone=0;
@@ -133,7 +141,8 @@ const keyOf=(s,k)=>s.id+k,busy=s=>[...RUN.values()].some(t=>t.s===s)||Q.some(t=>
 function enqueue(list){for(const t of list){if(busy(t.s))continue;t.s.err=null;t.proj=P.id;Q.push(t);Qtot++;note(t.s,'차례 기다리는 중');}pump();}
 function pump(){
   while(RUN.size<Math.max(1,Math.min(2,+cfg().lanes||1))&&Q.length)runTask(Q.shift());
-  if(!RUN.size&&!Q.length)Qtot=Qdone=0;bars();}
+  const quiet=!RUN.size&&!Q.length;if(quiet){Qtot=Qdone=0;IDLE.splice(0).forEach(f=>f());}bars();if(quiet)paintAuto();}
+const IDLE=[],idle=()=>RUN.size||Q.length?new Promise(r=>IDLE.push(r)):Promise.resolve();
 async function runTask(t){
   const s=t.s,ac=new AbortController(),k=keyOf(s,t.kind);t.ac=ac;RUN.set(k,t);const tick=m=>note(s,m);
   try{for(;;){try{
@@ -149,7 +158,7 @@ async function runTask(t){
   }finally{RUN.delete(k);Qdone++;note(s,'');paintMedia(s);pump();}
 }
 function stopScene(s){const i=Q.findIndex(t=>t.s===s);if(i>=0){Q.splice(i,1);Qtot--;note(s,'');paintMedia(s);bars();return;}for(const t of RUN.values())if(t.s===s)t.ac.abort();}
-function stopAll(){Q.splice(0).forEach(t=>{note(t.s,'');paintMedia(t.s);Qtot--;});for(const t of RUN.values())t.ac.abort();podStop?.abort();bars();}
+function stopAll(){Q.splice(0).forEach(t=>{note(t.s,'');paintMedia(t.s);Qtot--;});for(const t of RUN.values())t.ac.abort();podStop?.abort();if(!RUN.size)IDLE.splice(0).forEach(f=>f());bars();}
 // 🚦 돈 나가기 전 검사. 걸리면 보여 주고, 고쳐서 갈지 그대로 갈지 묻는다. true면 진행
 const lintOf=(kind,only)=>L.lint(P,{kind,only,size:R.sizeOf(cfg().size,P.ori),calm:cfg().calm});
 async function gate(kind,list){
@@ -192,7 +201,7 @@ async function podBatch(list,engine,cap){
       if(ac.signal.aborted)break;if(pod.left()<POD.per[engine]*.8){why='시간 상한이 다 됐다';break;}
       for(let t=0;t<2;t++)try{const {minor}=pick('video',s,engine),seed=Number.isInteger(s.vseed)&&!t?s.vseed:D.newSeed(),png=await cropPng(await getBlob(still(s).k),w,h);s.vseed=null;
           const blob=await pod.render({png,name:s.id+'.png',workflow:R.buildH3({model:engine,prompt:clipPrompt(s,minor),w,h,frames:R.framesFor(s.duration_sec),seed,image:s.id+'.png'}),signal:ac.signal,onTick:x=>{note(s,`Pod에서 찍는 중 ${x.sec}초`);podSay(`${n+1}/${list.length}컷 찍는 중`);}});
-          await addClip(s,{blob,engine,seed});n++;break;}
+          await addClip(s,{blob,engine,seed,nar:bakeNar(s,engine)});n++;break;}
         catch(x){note(s,'');if(x.kind==='failed'&&!t)continue;if(x.kind==='failed'){s.err={kind:'video',msg:x.message,why:'failed'};paintMedia(s);break;}throw x;}
     }
   }catch(x){why=x.message;}
@@ -205,7 +214,8 @@ function podBadge(){
   if(!b){b=mk('div','');b.id='vsPod';b.append(mk('span','t'),btn('gs-btn vs-hot','⏹ 즉시 종료',async e=>{e.target.disabled=true;if(podStop)podStop.abort();else try{if(await vaultEnsure('Pod을 끄려면 키가 필요하다'))await pod.stop();toast('🖥️ Pod 껐다');}catch(x){toast('❌ '+x.message);}e.target.disabled=false;}));document.body.append(b);}
   const m=(Date.now()-p.t0)/60e3;$('.t',b).textContent=`🖥️ Pod ${p.failed?'⚠️ 꺼졌는지 모른다':p.stopping?'끄는 중':'켜짐'} · ${Math.floor(m)}분/${p.cap}분 · 약 $${(m/60*p.rate).toFixed(2)}${podMsg?' · '+podMsg:''}`;}
 setInterval(podBadge,5000);
-addEventListener('beforeunload',e=>{if(RUN.size||Q.length||podStop||cutting){e.preventDefault();e.returnValue='';}});
+const working=()=>!!(RUN.size||Q.length||podStop||AUTO||cutting);
+addEventListener('beforeunload',e=>{if(working()){e.preventDefault();e.returnValue='';}});
 
 // ── 콘티: 텍스트 AI에게 12장면씩
 const cur=()=>gsCurOf($('#gsCurator')?.value||'');
@@ -222,40 +232,56 @@ async function ask(sys,user,signal){
 function parse(raw){let t=String(raw).trim();const a=t.indexOf('{'),b=t.lastIndexOf('}');t=a>=0?t.slice(a,b>a?b+1:undefined):t;let j;try{j=JSON.parse(t);}catch(e){try{j=JSON.parse(repairJSON(t));}catch(e2){throw new Error('텍스트 AI가 콘티 형식을 안 지켰다 — 다시 누르거나 다른 AI로');}}
   if(!Array.isArray(j.scenes)||!j.scenes.length)throw new Error('콘티에 장면이 없다 (내용 때문에 거절했을 수 있다)');return j;}
 let planning=null;
+function fork(){const n=blank();for(const k of ['idea','script','scriptFor','look','lookAi','vlog','style','ori','target','len','oriSel','shotSec'])n[k]=P[k];return n;} // 지금 작품은 그대로 두고 같은 주문으로 새 작품
+const hasMedia=()=>P.scenes.some(s=>s.stills.length||s.clips.length||s.job);
+async function plan(cont,signal,say){
+  if(!cont){P.scenes=[];P.chars=[];if(P.lookAi){P.look='';P.lookAi=false;}}
+  const total=cont?P.planLeft.total:D.sceneCount(P.target),sys=D.storyboardSys(P);
+  while(P.scenes.length<total){
+    const from=P.scenes.length+1,to=Math.min(total,from+D.BATCH-1);say(total>1?`콘티 짜는 중 — ${from}~${to} / ${total}장면`:'콘티 짜는 중');
+    const q=D.storyboardAsk({idea:P.idea,script:P.script,look:K.lookOf(P),style:P.style,target:P.target,shotSec:P.shotSec,from,to,total,chars:P.chars,done:{synopsis:P.synopsis,scenes:P.scenes.map((s,i)=>({...s,scene_no:i+1}))}});
+    let j;try{j=parse(await ask(sys,q,signal));}catch(e){if(signal.aborted||!/형식을 안/.test(e.message))throw e;j=parse(await ask(sys,q+'\n\nYour last answer was not valid JSON. Answer again, JSON only.',signal));}
+    if(signal.aborted)throw new Error('멈췄다');
+    if(from===1){P.title=String(j.title||P.title||'무제').slice(0,60);P.synopsis=String(j.synopsis||'').slice(0,1500);P.hook=P.target?String(j.hook_title_ko||j.title||'').slice(0,40):'';P.music=String(j.music_en||'').slice(0,600);P.opt=A.readSettings(j.settings);
+      if(!P.look&&!P.style.trim()){P.look=A.readLook(j.settings);P.lookAi=!!P.look;}
+      P.scores=null;P.notes='';P.style_en=String(j.style_en||P.style||'').slice(0,600);P.chars=(Array.isArray(j.characters)?j.characters:[]).slice(0,4).map(D.normChar);}
+    P.scenes.push(...j.scenes.slice(0,to-from+1).map(s=>D.normScene(s,P.chars)));P.planLeft=P.scenes.length<total?{total}:null;await saveNow();paint();
+  }
+  if(P.target)A.fitTotal(P.scenes,P.target);else P.scenes.forEach(s=>{s.duration_sec=P.shotSec;s.purpose='';});
+  L.autofix(P,{calm:cfg().calm});await saveNow();paint();
+}
 async function storyboard(cont){
   if(planning){planning.abort();return;}
   if(!P.idea.trim())return toast('무엇을 찍을지 적어라');
-  if(RUN.size||Q.length||podStop)return toast('만드는 중이다 — 끝나고 해라');
-  if(!cont&&P.scenes.some(s=>s.stills.length||s.clips.length)){const a=await modal('콘티를 새로 짤까',['이미 만든 스틸·영상이 있다. 지금 작품은 그대로 두고 새 작품으로 시작한다.'],[['그만둔다',0],['새 작품으로',1,'vs-hot']]);if(!a)return;const n=blank();Object.assign(n,{idea:P.idea,script:P.script,look:P.look,vlog:P.vlog,style:P.style,ori:P.ori,target:P.target});await saveNow();P=n;}
-  const ac=planning=new AbortController(),total=cont?P.planLeft.total:D.sceneCount(P.target),sys=D.storyboardSys(P),go=$('#vsPlan');if(!cont){P.scenes=[];P.chars=[];}
-  const say=m=>{const e=$('#vsPlanSt');if(e){e.textContent=m;e.className='vs-st';}};if(go)go.textContent='⏹ 멈추기';
-  try{
-    while(P.scenes.length<total){
-      const from=P.scenes.length+1,to=Math.min(total,from+D.BATCH-1);say(`✍️ 콘티 짜는 중 — ${from}~${to} / ${total}장면`);
-      const q=D.storyboardAsk({idea:P.idea,script:P.script,look:K.lookOf(P),style:P.style,target:P.target,from,to,total,chars:P.chars,done:{synopsis:P.synopsis,scenes:P.scenes.map((s,i)=>({...s,scene_no:i+1}))}});
-      let j;try{j=parse(await ask(sys,q,ac.signal));}catch(e){if(ac.signal.aborted||!/형식을 안/.test(e.message))throw e;j=parse(await ask(sys,q+'\n\nYour last answer was not valid JSON. Answer again, JSON only.',ac.signal));}
-      if(from===1){P.title=String(j.title||P.title||'무제').slice(0,60);P.synopsis=String(j.synopsis||'').slice(0,1500);P.hook=P.target?String(j.hook_title_ko||j.title||'').slice(0,40):'';P.scores=null;P.notes='';P.style_en=String(j.style_en||P.style||'').slice(0,600);P.chars=(Array.isArray(j.characters)?j.characters:[]).slice(0,4).map(D.normChar);}
-      P.scenes.push(...j.scenes.slice(0,to-from+1).map(s=>D.normScene(s,P.chars)));P.planLeft=P.scenes.length<total?{total}:null;await saveNow();paint();
-    }
-    L.autofix(P,{calm:cfg().calm});await saveNow();paint();toast(`✅ 콘티 ${P.scenes.length}장면`);
-  }catch(e){const m=$('#vsPlanSt');if(m){m.className='vs-st bad';m.textContent=ac.signal.aborted?'멈췄다':'❌ '+R.scrub(e.message);}}
+  if(working())return toast('만드는 중이다 — 끝나고 해라');
+  if(!cont&&hasMedia()){const a=await modal('콘티를 새로 짤까',['이미 만든 스틸·영상이 있다. 지금 작품은 그대로 두고 새 작품으로 시작한다.'],[['그만둔다',0],['새 작품으로',1,'vs-hot']]);if(!a)return;await saveNow();P=fork();}
+  if(!cont)setLen();const ac=planning=new AbortController(),go=$('#vsPlan');if(go)go.textContent='⏹ 멈추기';
+  try{await plan(cont,ac.signal,m=>{const e=$('#vsPlanSt');if(e){e.textContent='✍️ '+m;e.className='vs-st';}});toast(`✅ 콘티 ${P.scenes.length}장면`);}
+  catch(e){const m=$('#vsPlanSt');if(m){m.className='vs-st bad';m.textContent=ac.signal.aborted?'멈췄다':'❌ '+R.scrub(e.message);}}
   finally{planning=null;const g=$('#vsPlan');if(g)g.textContent=planLabel();}
 }
 // 📝 시나리오 / 🎬 감독: 같은 텍스트 AI를 부른다
 let writing=null;
 async function talk(id,label,fn){
-  if(writing){writing.abort();return;}if(planning||RUN.size||Q.length||podStop)return toast('만드는 중이다 — 끝나고 해라');
+  if(writing){writing.abort();return;}if(planning||working())return toast('만드는 중이다 — 끝나고 해라');
   const ac=writing=new AbortController(),b=$('#'+id),st=$('#'+id+'St'),was=b.textContent;b.textContent='⏹ 멈추기';if(st){st.className='vs-st';st.textContent=label;}
   try{await fn(ac.signal);}catch(e){const m=$('#'+id+'St');if(m){m.className='vs-st bad';m.textContent=ac.signal.aborted?'멈췄다':'❌ '+R.scrub(e.message);}}finally{writing=null;const x=$('#'+id);if(x)x.textContent=was;}}
-const scenario=()=>P.idea.trim()?talk('vsScript','📝 시나리오 쓰는 중',async sig=>{
+const scenario=()=>P.idea.trim()?(setLen(),talk('vsScript','📝 시나리오 쓰는 중',async sig=>{
   const t=String(await ask(D.scenarioSys(P),D.scenarioAsk(P),sig)).replace(/^```\w*\n?|```\s*$/g,'').trim();if(t.length<40)throw new Error('시나리오가 안 왔다 (내용 때문에 거절했을 수 있다)');
-  P.script=t.slice(0,20000);await saveNow();paint();$('#vsScriptText')?.scrollIntoView({behavior:'smooth',block:'center'});}):toast('무엇을 찍을지 적어라');
-const director=order=>talk('vsDirect','🎬 감독이 콘티를 보는 중',async sig=>{
-  const raw=String(await ask(D.directorSys(P),D.directorAsk(P,order),sig)),a=raw.indexOf('{'),t=raw.slice(a,raw.lastIndexOf('}')+1);let j;try{j=JSON.parse(t);}catch(e){try{j=JSON.parse(repairJSON(t));}catch(x){throw new Error('감독이 형식을 안 지켰다 — 다시 눌러라');}}
-  const sc=K.normScores(j.scores);if(!Object.keys(sc).length&&!Array.isArray(j.scenes))throw new Error('감독이 답을 안 했다 — 다시 눌러라');
-  let n=0;for(const o of Array.isArray(j.scenes)?j.scenes:[]){const s=P.scenes[(+o?.scene_no||0)-1];if(s&&D.applyPatch(s,o))n++;}
-  P.scores=sc;P.notes=String(j.notes_ko||'').slice(0,800);L.autofix(P,{calm:cfg().calm});await saveNow();const y=scrollY;paint();scrollTo(0,y);toast(`🎬 감독이 ${n}장면을 손봤다`);});
-const planLabel=()=>P.target?`✍️ 콘티 짜기 — ${D.sceneCount(P.target)}장면`:'✍️ 한 컷 만들기';
+  P.script=t.slice(0,20000);P.scriptFor=P.idea;await saveNow();paint();$('#vsScriptText')?.scrollIntoView({behavior:'smooth',block:'center'});})):toast('무엇을 찍을지 적어라');
+// 감독에게 물어 고친다. 바뀐 컷에는 다시 찍을 것을 표시한다. 돌려주는 값: 손본 장면 수
+async function direct(order,sig){
+  const raw=String(await ask(D.directorSys(P),D.directorAsk(P,order),sig)),a=raw.indexOf('{'),t=raw.slice(a,raw.lastIndexOf('}')+1);let j;try{j=JSON.parse(t);}catch(e){try{j=JSON.parse(repairJSON(t));}catch(x){throw new Error('텍스트 AI가 형식을 안 지켰다 — 다시 눌러라');}}
+  if(sig.aborted)throw new Error('멈췄다');const sc=K.normScores(j.scores);if(!Object.keys(sc).length&&!Array.isArray(j.scenes)&&!j.film&&!j.characters)throw new Error('텍스트 AI가 답을 안 했다 — 다시 눌러라');
+  const was=P.scenes.map(A.snap),hit=new Set(),made=hasMedia();
+  for(const o of Array.isArray(j.scenes)?j.scenes:[]){const s=P.scenes[(+o?.scene_no||0)-1];if(s&&D.applyPatch(s,o))hit.add(s);}
+  const recast=new Set();for(const o of Array.isArray(j.characters)?j.characters:[]){const c=P.chars.find(c=>c.name===String(o?.name||'').trim());if(!c)continue;const n=D.normChar({...c,...o,name:c.name}),old=JSON.stringify(c);for(const k of ['age','look_en','hair_en','outfit_en'])if(o[k]!=null&&o[k]!=='')c[k]=n[k];if(JSON.stringify(c)!==old)recast.add(c.id);}
+  const f=j.film;if(f&&typeof f==='object'){if(f.title)P.title=String(f.title).slice(0,60);if(f.hook_title_ko)P.hook=String(f.hook_title_ko).slice(0,40);if(f.music_en)P.music=String(f.music_en).slice(0,600);P.opt={...P.opt,...A.readSettings(f.settings)};}
+  if(hit.size||!made)L.autofix(P,{only:made?[...hit]:null,seq:!made,calm:cfg().calm});
+  P.scenes.forEach((s,i)=>{const n=A.needs(was[i],s,{nar:!!clip(s)?.nar});if(s.characters.some(c=>recast.has(c)))n.still=n.clip=true;if((n.still||n.clip)&&(s.stills.length||s.clips.length))s.dirty={still:n.still||!!s.dirty?.still,clip:n.clip||!!s.dirty?.clip};});
+  P.scores=sc;P.notes=String(j.notes_ko||'').slice(0,800);await saveNow();return hit.size;}
+const director=order=>talk('vsDirect','🎬 감독이 콘티를 보는 중',async sig=>{const n=await direct(order,sig),y=scrollY;paint();scrollTo(0,y);toast(`🎬 감독이 ${n}장면을 손봤다`);});
+const planLabel=()=>{const x=A.settle(P);return x.target?`✍️ 콘티만 짜기 — ${x.cuts}장면`:'✍️ 콘티만 짜기 — 한 컷';};
 
 // ── 목소리: 같은 글·같은 목소리는 한 번만 산다
 let elv=null;
@@ -272,23 +298,87 @@ async function hear(s,b){const L=speechLines(s,P.chars);if(!L.length)return toas
 
 // ── 한 편으로
 let cutting=null;
-async function makeFilm(){
-  if(cutting){cutting.abort();return;}
+async function makeFilm({auto=null,say:tell}={}){
+  if(cutting){cutting.abort();return;}if(!auto&&AUTO)return toast('만드는 중이다');
   const list=P.scenes.filter(s=>clip(s)||still(s));if(!list.some(clip)&&!list.length)return toast('스틸이나 영상부터 만들어라');
-  const miss=P.scenes.length-list.length,only=list.filter(s=>!clip(s)).length;if((miss||only)&&!await modal('영상이 다 안 찼다',[only?`${only}장면은 스틸뿐이다 → 그림에 천천히 다가가는 컷으로 넣는다.`:'',miss?`${miss}장면은 아무것도 없다 → 뺀다.`:''].filter(Boolean),[['그만둔다',0],['이대로 합친다',1,'vs-hot']]))return;
-  const c=cfg(),ac=cutting=new AbortController(),b=$('#vsCut'),st=$('#vsCutSt'),bar=$('#vsCutBar');b.textContent='⏹ 멈추기';st.className='vs-st';const say=(m,p)=>{st.textContent='🎞️ '+m;bar.style.width=Math.round((p||0)*100)+'%';};
+  const miss=P.scenes.length-list.length,only=list.filter(s=>!clip(s)).length;if(!auto&&(miss||only)&&!await modal('영상이 다 안 찼다',[only?`${only}장면은 스틸뿐이다 → 그림에 천천히 다가가는 컷으로 넣는다.`:'',miss?`${miss}장면은 아무것도 없다 → 뺀다.`:''].filter(Boolean),[['그만둔다',0],['이대로 합친다',1,'vs-hot']]))return;
+  const c={...cfg(),...P.opt},ac=cutting=new AbortController(),el=(i,f)=>{const e=$(i);if(e)f(e);},say=tell||((m,p)=>{el('#vsCutSt',e=>{e.className='vs-st';e.textContent='🎞️ '+m;});el('#vsCutBar',e=>e.style.width=Math.round((p||0)*100)+'%');});el('#vsCut',e=>e.textContent='⏹ 멈추기');auto?.addEventListener('abort',()=>ac.abort(),{once:true});let lost='';
   try{
     const scenes=[];const paidVoice=['gemini','eleven'].includes(c.tts);if(paidVoice&&!await vaultEnsure('목소리를 만들려면 금고를 열어라'))throw new Error('금고가 잠겨 있다');
     for(const [i,s] of list.entries()){const k=clip(s)||still(s),pic=!clip(s);let blob=await getBlob(k.k);if(!blob)throw new Error(`${P.scenes.indexOf(s)+1}번 파일이 사라졌다`);const [sw,sh]=P.ori==='landscape'?[1280,720]:[720,1280];if(pic)blob=await cropPng(blob,sw,sh);const lines=speechLines(s,P.chars);
+      if(c.tts==='auto'&&!k.nar&&getKey('gemini')&&!lost)for(const l of lines)if(l.who==='narrator'||pic)try{say(`목소리 만드는 중 ${i+1}/${list.length}`,0);l.audio=await voiceBlob(l,ac.signal);}catch(e){if(ac.signal.aborted)throw e;lost='목소리를 못 만들어 자막으로만 넣은 말이 있다 ('+R.scrub(e.message).slice(0,90)+')';break;}
       if(paidVoice)for(const l of lines){say(`목소리 만드는 중 ${i+1}/${list.length}`,0);l.audio=await voiceBlob(l,ac.signal);if(ac.signal.aborted)throw new Error('멈췄다');}
       scenes.push({blob,still:pic,w:pic?sw:k.w,h:pic?sh:k.h,sec:pic?s.duration_sec:k.sec,slow:s.slow,keyword:s.keyword,trans:s.trans||c.trans,lines,
         grade:!pic&&c.grade&&K.isNight(s,P)&&!(k.luma<40)?(K.lookOf(P)==='noir'?'noir':'night'):null});}
     let relay=null;if(c.usePc)try{const d=await (await fetch(PB_RELAY+'/status',{signal:AbortSignal.timeout(1500),cache:'no-store'})).json();if(d.stitch)relay=PB_RELAY;}catch(e){}
-    const r=await stitch({scenes,ori:P.ori,title:c.title&&P.target?P.hook||P.title:'',subs:c.subs,duckDb:+c.duck,tight:c.tight,keepNative:c.native,bgm:P.bgm?await getBlob(P.bgm.k):null,bgmVol:+c.bgmVol,relay,signal:ac.signal,say});
-    const old=P.film?.k,k=await putBlob(r.blob);P.film={k,sec:r.sec,srt:r.srt,via:r.via,w:r.w,h:r.h,at:Date.now()};await saveNow();if(old)await dropBlobs([old]);
-    st.textContent='';bar.style.width='0';paintFilm();toast('🎬 한 편 완성');$('#vsFilm').scrollIntoView({behavior:'smooth',block:'center'});
-  }catch(e){st.className='vs-st bad';st.textContent=ac.signal.aborted?'멈췄다':'❌ '+R.scrub(e.message);bar.style.width='0';}
-  finally{cutting=null;b.textContent='🎬 한 편으로 합치기';}
+    const r=await stitch({scenes,ori:P.ori,title:c.title&&P.target?P.hook||P.title:'',subs:c.subs,duckDb:+c.duck,tight:c.tight,keepNative:c.native,bgm:P.bgm&&c.music!==false?await getBlob(P.bgm.k):null,bgmVol:+c.bgmVol,relay,signal:ac.signal,say});
+    const old=P.film?.k,k=await putBlob(r.blob);P.film={k,sig:filmSig(),sec:r.sec,srt:r.srt,via:r.via,w:r.w,h:r.h,at:Date.now()};await saveNow();if(old)await dropBlobs([old]);
+    el('#vsCutSt',e=>e.textContent='');el('#vsCutBar',e=>e.style.width='0');paintFilm();if(!auto){if(lost)modal('⚠️ 다 됐는데 하나 빠졌다',[lost],[['알았다',1]]);toast('🎬 한 편 완성');$('#vsFilm')?.scrollIntoView({behavior:'smooth',block:'center'});}return lost;
+  }catch(e){if(auto)throw e;el('#vsCutSt',x=>{x.className='vs-st bad';x.textContent=ac.signal.aborted?'멈췄다':'❌ '+R.scrub(e.message);});el('#vsCutBar',x=>x.style.width='0');}
+  finally{cutting=null;el('#vsCut',e=>e.textContent='🎬 한 편으로 합치기');}
+}
+const filmSig=()=>P.scenes.map(s=>(clip(s)||still(s))?.k||'').join();
+
+// ══ 🎬 한 번에: 주문 한 줄 → 콘티 → 스틸 → 영상 + 음악 → 합치기 ══
+let AUTO=null;
+const STAGES=['이야기','그림','영상','합치기'],STOP='멈췄다 — 만든 것은 남아 있다';
+function setLen(){const x=A.settle(P);Object.assign(P,{target:x.target,shotSec:x.shotSec,ori:x.ori});return x;}
+const plus=(a,b)=>({lo:a.lo+b.lo,hi:a.hi+b.hi,sec:a.sec+b.sec});
+// 작곡을 (다시) 시켜야 하나. 직접 올린 배경음은 안 건드린다
+const needMusic=()=>P.target&&P.opt?.music!==false&&(!P.bgm||P.bgm.auto&&P.bgm.p!==P.music);
+// 남은 일의 값. 콘티가 아직 없으면(fresh) 컷 수로 어림한다
+function autoCost(fresh=!P.scenes.length||!!P.planLeft){const x=A.settle(P),c=cfg(),key=musicKey()||vaultExists()&&!vaultOpen(),song=key&&(fresh?x.target:needMusic())?MUSIC_USD:0,[w,h]=R.sizeOf(c.size,x.ori),lanes=c.lanes;let st,cl;
+  if(fresh){const l=Array.from({length:x.cuts},()=>({w,h,sec:x.sec/x.cuts}));st=l.map(i=>({...i,engine:c.still}));cl=l.map(i=>({...i,engine:c.video}));}
+  else{const eng=(k,s)=>{try{return pick(k,s,c[k]).engine;}catch(e){return c[k];}};st=P.scenes.filter(s=>needStill(s)&&!s.job).map(s=>estItem('still',s,eng('still',s)));cl=P.scenes.filter(s=>needClip(s)&&s.job?.kind!=='video').map(s=>estItem('video',s,eng('video',s)));}
+  const zero={lo:0,hi:0,sec:0},e=plus(plus(st.length?R.estimate(st,{lanes}):zero,cl.length?R.estimate(cl,{lanes}):zero),{lo:song,hi:song,sec:0});e.sec+=40+(cl.length||P.scenes.length)*5;return e;}
+const hasDirty=()=>P.scenes.some(s=>s.dirty);
+const readyAll=async()=>{await ready(cfg().still);await ready(cfg().video);};
+async function autoStart(){
+  if(AUTO)return stopAuto();if(!P.idea.trim())return toast('무엇을 만들지 적어라');if(planning||writing||working())return toast('만드는 중이다 — 끝나고 해라');
+  try{await readyAll();}catch(e){return autoFail(e);}
+  if(!await okSpend(autoCost(true),A.settle(P).target?'드라마 한 편':'영상 한 컷'))return;
+  if(hasMedia()||P.film){await saveNow();P=fork();}else{P.scenes=[];P.chars=[];P.planLeft=null;}
+  if(P.script&&P.scriptFor!==P.idea)P.script='';setLen();P.said=null;P.auto={ok:autoCost(true).hi};await autoRun();}
+async function autoGoOn(what='남은 컷'){if(AUTO||working())return;try{await readyAll();}catch(e){return autoFail(e);}const c=autoCost();if(c.hi>0&&!await okSpend(c,what))return;P.auto={ok:c.hi};await autoRun();}
+function stopAuto(){AUTO?.ac.abort();stopAll();cutting?.abort();}
+function autoFail(e){const x=$('#vsAutoSt');if(x){x.className='vs-st bad';x.textContent='❌ '+R.scrub(e.message);}else toast('❌ '+R.scrub(e.message));}
+function autoSay(stage,msg,pct=0){if(!AUTO)return;Object.assign(AUTO,{stage,msg,pct});paintAuto();}
+// 한 단계의 장면들을 다 돌린다. 잔액·키 문제면 멈추고, 못 받은 결과는 한 번 이어받고, 스틸 실패는 다른 엔진으로 한 번 더
+async function autoBatch(kind,need,signal){
+  const eng=cfg()[kind],halt=()=>{if(signal.aborted)throw new Error(STOP);const bad=P.scenes.find(s=>['credit','auth'].includes(s.err?.why));if(bad)throw new Error(bad.err.msg);};
+  const go=async(list,engine)=>{const ok=[];for(const s of list)try{await ready(pick(kind,s,engine).engine);ok.push({s,kind,engine});}catch(e){s.err={kind,msg:R.scrub(e.message),why:'pick'};paintMedia(s);}
+    if(signal.aborted)throw new Error(STOP);enqueue(ok);await idle();halt();};
+  const take=async()=>{const l=P.scenes.filter(s=>s.job?.kind===kind);if(l.length){await resume(l);await idle();halt();}};
+  P.scenes.forEach(s=>{if(s.err&&!s.job)s.err=null;});await take();
+  let list=P.scenes.filter(s=>need(s)&&!s.job);if(list.length)await go(list,eng);
+  await take();if(P.scenes.some(s=>s.job))throw new Error('돈 낸 결과를 아직 못 받았다 — 이어서 만들기를 누르면 다시 결제하지 않고 받는다');
+  if(kind==='still'&&eng!=='zimage'){list=P.scenes.filter(s=>need(s)&&s.err?.why==='failed');if(list.length)await go(list,'zimage');}
+}
+async function makeMusic(signal){
+  if(!needMusic())return '';const sec=P.scenes.reduce((a,s)=>a+s.duration_sec,0),q=A.musicPrompt(P,sec),g=getKey('gemini'),e=getKey('elevenlabs');if(!g&&!e)return '음악 AI 키(Gemini나 ElevenLabs)가 없어 배경음악은 뺐다';
+  let b,why='';if(g)try{b=await musicGemini(q,{key:g,signal});paid({lo:MUSIC_USD,hi:MUSIC_USD});}catch(x){if(signal.aborted)return '';why=x.message;}
+  if(!b&&e)try{b=await musicEleven(q,sec,{key:e,signal});}catch(x){if(signal.aborted)return '';why=x.message;}
+  if(!b)return '배경음악을 못 만들었다 ('+R.scrub(why).slice(0,90)+')';const old=P.bgm?.k;P.bgm={k:await putBlob(b),name:'AI 음악',auto:true,p:P.music};await saveNow();if(old)await dropBlobs([old]);return '';}
+async function autoRun(){
+  const ac=new AbortController(),sg=ac.signal;AUTO={ac,stage:0,msg:'',pct:0,t0:Date.now()};let lock=null;try{lock=await navigator.wakeLock?.request('screen');}catch(e){}await saveNow();paint();const notes=[];
+  try{
+    if(!P.scenes.length||P.planLeft){await plan(!!P.planLeft,sg,m=>autoSay(0,m));const c=autoCost();if(c.hi>P.auto.ok*1.25){if(!await okSpend(c,'콘티를 짜 보니 처음 어림보다 비싸다'))throw new Error(STOP);P.auto.ok=c.hi;}}
+    if(P.scenes.every(s=>D.safety(s,P).block))throw new Error('🚫 '+D.safety(P.scenes[0],P).why);
+    autoSay(1,'');await autoBatch('still',needStill,sg);if(!P.scenes.some(still))throw new Error('그림이 한 장도 안 나왔다 — '+(P.scenes.find(s=>s.err)?.err.msg||''));
+    autoSay(2,'');const mus=makeMusic(sg).catch(()=>'배경음악을 못 만들었다');await autoBatch('video',s=>still(s)&&needClip(s)&&!(s.dirty?.still&&!still(s).up),sg);autoSay(2,'음악 기다리는 중');notes.push(await mus);if(sg.aborted)throw new Error(STOP);
+    const n=f=>P.scenes.filter(f).length,pics=n(s=>still(s)&&!clip(s)),gone=n(s=>!still(s)&&!clip(s)),old=n(s=>s.dirty&&clip(s));if(pics)notes.push(`${pics}컷은 영상이 안 나와 그림으로 넣었다`);if(gone)notes.push(`${gone}컷은 빠졌다`);if(old)notes.push(`${old}컷은 다시 찍기에 실패해 예전 것을 썼다`);
+    autoSay(3,'');notes.push(await makeFilm({auto:sg,say:(m,p)=>autoSay(3,m,p)}));P.auto=null;P.said=notes.filter(Boolean);AUTO=null;await saveNow();paint();toast('🎬 다 됐다');$('#vsFilm')?.scrollIntoView({behavior:'smooth',block:'center'});
+  }catch(e){AUTO=null;await saveNow();paint();autoFail(sg.aborted?new Error(STOP):e);}
+  finally{if(AUTO?.ac===ac)AUTO=null;lock?.release?.().catch?.(()=>{});}
+}
+// 다 나온 뒤: 말로 고친다. 바뀐 컷만 다시
+async function autoFix(){
+  if(AUTO)return stopAuto();const t=$('#vsFix').value.trim();if(!t)return toast('어떻게 고칠지 적어라');if(planning||writing||working())return toast('만드는 중이다 — 끝나고 해라');
+  const ac=new AbortController();AUTO={ac,stage:0,msg:'고칠 곳을 찾는 중',pct:0,t0:Date.now()};paintAuto();
+  try{await ready(cfg().video);await direct(t,ac.signal);AUTO=null;paint();const c=autoCost(),n=P.scenes.filter(s=>needStill(s)||needClip(s)).length;
+    if(c.hi>0&&!await modal(n?`🔁 ${n}컷을 다시 찍는다`:'🎵 음악을 다시 만든다',[P.notes,`예상 ${R.money(c)}, 약 ${R.clock(c.sec)}. 나머지는 그대로 쓴다.`,...guard().check(c.hi).map(o=>`${o.kind==='run'?'한 번에 쓰는':'이 창 전체'} 상한 $${o.limit.toFixed(2)}를 넘는다.`)].filter(Boolean),[['그만둔다',0],['다시 만든다',1,'vs-hot']]))return;
+    await readyAll();P.auto={ok:c.hi};await autoRun();}
+  catch(e){AUTO=null;paintAuto();autoFail(ac.signal.aborted?new Error('멈췄다'):e);}
 }
 const fname=()=>safeName(P.title||'drama');
 function dl(blob,name){dlBlob(blob,name);toast('💾 '+name);}
@@ -303,20 +393,20 @@ async function exportProj(){await saveNow();const parts=['{"picbook_drama":1,"pr
 async function importProj(f){
   try{const j=JSON.parse(await f.text());if(!j.picbook_drama||!Array.isArray(j.project?.scenes))throw new Error('드라마 작품 파일이 아니다');
     const map={};for(const [k,u] of Object.entries(j.blobs||{}))if(/^data:(image|video|audio)\/[\w.+-]+;base64,/.test(u))map[k]=await putBlob(await (await fetch(u)).blob());
-    const q=j.project,p=blank();for(const k of ['title','idea','script','hook','notes','style','style_en','synopsis'])p[k]=String(q[k]||'').slice(0,20000);p.ori=q.ori==='landscape'?'landscape':'portrait';p.target=D.TARGETS[q.target]?+q.target:0;if(Number.isInteger(q.seed))p.seed=q.seed;p.look=K.LOOKS[q.look]?q.look:'';p.vlog=q.vlog!==false;p.scores=q.scores?K.normScores(q.scores):null;
+    const q=j.project,p=blank();for(const k of ['title','idea','script','hook','notes','style','style_en','synopsis'])p[k]=String(q[k]||'').slice(0,20000);p.ori=q.ori==='landscape'?'landscape':'portrait';p.target=q.target>10&&q.target<=600?Math.round(q.target):0;p.shotSec=Math.max(4,Math.min(10,+q.shotSec||5));p.len=String(p.target||p.shotSec);p.oriSel=p.ori;p.music=String(q.music||'').slice(0,600);if(q.opt&&typeof q.opt==='object')for(const k of ['subs','title','music'])if(typeof q.opt[k]==='boolean')p.opt[k]=q.opt[k];if(D.TRANS[q.opt?.trans])p.opt.trans=q.opt.trans;if(Number.isInteger(q.seed))p.seed=q.seed;p.look=K.LOOKS[q.look]?q.look:'';p.vlog=q.vlog!==false;p.scores=q.scores?K.normScores(q.scores):null;
     const ids={};p.chars=(q.chars||[]).slice(0,8).map(c=>{const n=D.normChar(c);if(Number.isInteger(c.seed))n.seed=c.seed;n.sheet=map[c.sheet]||null;ids[c.id]=n.id;return n;});
     const take=(l,ex)=>(Array.isArray(l)?l:[]).filter(x=>map[x.k]).map(x=>({k:map[x.k],engine:String(x.engine||''),seed:x.seed,...ex(x)}));
-    p.scenes=q.scenes.slice(0,200).map(s=>{const n=D.normScene({...s,characters:(s.characters||[]).map(i=>ids[i])},p.chars);n.seed=Number.isInteger(s.seed)?s.seed:null;n.stills=take(s.stills,x=>({up:!!x.up}));n.clips=take(s.clips,x=>({sec:+x.sec||5,w:+x.w||608,h:+x.h||896,luma:+x.luma||null,black:!!x.black,up:!!x.up,star:!!x.star,meta:x.meta&&typeof x.meta==='object'?x.meta:null,strip:(Array.isArray(x.strip)?x.strip:[]).slice(0,5).filter(y=>/^data:image\/jpeg;base64,/.test(y?.src)).map(y=>({t:+y.t||0,src:y.src,luma:+y.luma||0}))}));n.si=Math.min(s.si|0,Math.max(0,n.stills.length-1));n.ci=Math.min(s.ci|0,Math.max(0,n.clips.length-1));return n;});
-    for(const [k,v] of Object.entries(q.tts||{}))if(map[v])p.tts[k]=map[v];if(map[q.bgm?.k])p.bgm={k:map[q.bgm.k],name:String(q.bgm.name||'배경음')};if(map[q.film?.k])p.film={...q.film,k:map[q.film.k]};
+    p.scenes=q.scenes.slice(0,200).map(s=>{const n=D.normScene({...s,characters:(s.characters||[]).map(i=>ids[i])},p.chars);n.seed=Number.isInteger(s.seed)?s.seed:null;n.stills=take(s.stills,x=>({up:!!x.up}));n.clips=take(s.clips,x=>({sec:+x.sec||5,w:+x.w||608,h:+x.h||896,luma:+x.luma||null,black:!!x.black,nar:!!x.nar,up:!!x.up,star:!!x.star,meta:x.meta&&typeof x.meta==='object'?x.meta:null,strip:(Array.isArray(x.strip)?x.strip:[]).slice(0,5).filter(y=>/^data:image\/jpeg;base64,/.test(y?.src)).map(y=>({t:+y.t||0,src:y.src,luma:+y.luma||0}))}));n.si=Math.min(s.si|0,Math.max(0,n.stills.length-1));n.ci=Math.min(s.ci|0,Math.max(0,n.clips.length-1));return n;});
+    for(const [k,v] of Object.entries(q.tts||{}))if(map[v])p.tts[k]=map[v];if(map[q.bgm?.k])p.bgm={k:map[q.bgm.k],name:String(q.bgm.name||'배경음'),auto:!!q.bgm.auto,p:String(q.bgm.p||'')};if(map[q.film?.k])p.film={...q.film,k:map[q.film.k]};
     await saveNow();P=p;await saveNow();paint();toast('📂 불러왔다');
   }catch(e){toast('❌ '+e.message);}}
 const allProj=()=>tx('proj','readonly',s=>s.getAll());
 async function openList(){
   const l=(await allProj()).sort((a,b)=>b.updated-a.updated),w=mk('div','vs-list');
   const m=modal('📂 내 작품',l.length?w:'아직 없다',[['닫기',null]]);const shut=()=>w.closest('.dk-modal')?.querySelector('.vs-row:last-child button').click();
-  l.forEach(p=>{const r=mk('div','vs-li');r.append(btn('gs-btn',`${p.ori==='landscape'?'▭':'▯'} ${p.title||p.idea.slice(0,24)||'무제'} — ${p.scenes.length}장면`,async()=>{if(RUN.size||Q.length||podStop)return toast('만드는 중에는 못 바꾼다');await saveNow();P=D.upgrade(p);await saveNow();shut();paint();autoResume();}));
-    const x=btn('gs-btn','✕',async()=>{if(!x.dataset.arm){x.dataset.arm=1;x.textContent='진짜 지울까?';setTimeout(()=>{delete x.dataset.arm;x.textContent='✕';},3000);return;}if(p.id===P.id){if(RUN.size||Q.length||podStop)return toast('만드는 중에는 못 지운다');clearTimeout(saveT);saveT=null;P=blank();paint();}await dropBlobs(blobsOf(p));await tx('proj','readwrite',s=>s.delete(p.id));r.remove();});r.append(x);w.append(r);});return m;}
-async function newProj(){if(RUN.size||Q.length||podStop)return toast('만드는 중이다 — 끝나고 해라');await saveNow();const o=P;P=blank();P.ori=o.ori;P.target=o.target;P.vlog=o.vlog;await saveNow();paint();}
+  l.forEach(p=>{const r=mk('div','vs-li');r.append(btn('gs-btn',`${p.ori==='landscape'?'▭':'▯'} ${p.title||p.idea.slice(0,24)||'무제'} — ${p.scenes.length}장면`,async()=>{if(working()||planning||writing)return toast('만드는 중에는 못 바꾼다');await saveNow();P=D.upgrade(p);await saveNow();shut();paint();autoResume();}));
+    const x=btn('gs-btn','✕',async()=>{if(!x.dataset.arm){x.dataset.arm=1;x.textContent='진짜 지울까?';setTimeout(()=>{delete x.dataset.arm;x.textContent='✕';},3000);return;}if(p.id===P.id){if(working()||planning||writing)return toast('만드는 중에는 못 지운다');clearTimeout(saveT);saveT=null;P=blank();paint();}await dropBlobs(blobsOf(p));await tx('proj','readwrite',s=>s.delete(p.id));r.remove();});r.append(x);w.append(r);});return m;}
+async function newProj(){if(working()||planning||writing)return toast('만드는 중이다 — 끝나고 해라');await saveNow();const o=P;P=blank();for(const k of ['ori','target','len','oriSel','shotSec','vlog'])P[k]=o[k];await saveNow();paint();}
 
 // ★ 시드 창고: 마음에 든 컷의 엔진·시드·글을 모아 두고 다음 작품에서 꺼내 쓴다
 async function star(s){const c=clip(s);if(!c)return;c.star=!c.star;
@@ -365,24 +455,53 @@ function filePick(accept,fn){const i=mk('input');i.type='file';i.accept=accept;i
 
 function paint(){
   if(!P)return;const c=cfg();root.replaceChildren();
-  const top=mk('div','vs-top');const ti=mk('input','gs-in vs-title');ti.placeholder='제목';ti.value=P.title;ti.oninput=()=>{P.title=ti.value;save();};const sv=mk('small','');sv.id='vsSaved';
-  top.append(ti,sv,mk('span','gs-sp'),btn('gs-btn','🆕 새 작품',newProj),btn('gs-btn','📂 내 작품',openList),btn('gs-btn','★ 시드 창고',()=>openSeeds()),btn('gs-btn','⬇ 작품 파일',exportProj,'스틸·영상까지 통째로 파일 하나'),btn('gs-btn','⬆ 불러오기',()=>filePick('.json',importProj)),btn('gs-btn','🔑 API 키',()=>{rpBox();deskKeys();}));root.append(top);
+  const top=mk('div','vs-top'),pro=c.pro,tools=[btn('gs-btn','🆕 새 작품',newProj),btn('gs-btn','📂 내 작품',openList)];
+  if(pro){const ti=mk('input','gs-in vs-title');ti.placeholder='제목';ti.value=P.title;ti.oninput=()=>{P.title=ti.value;save();};top.append(ti);tools.push(btn('gs-btn','★ 시드 창고',()=>openSeeds()),btn('gs-btn','⬇ 작품 파일',exportProj,'스틸·영상까지 통째로 파일 하나'),btn('gs-btn','⬆ 불러오기',()=>filePick('.json',importProj)));}
+  else top.append(mk('b','vs-name',P.title||'🎬 비디오·드라마'));
+  const sv=mk('small','');sv.id='vsSaved';top.append(sv,mk('span','gs-sp'),...tools,btn('gs-btn','🔑 API 키',()=>{rpBox();deskKeys();}));root.append(top,oneBox());
+  if(!pro){CARDS.clear();paintFilm();paintAuto();P.scenes.forEach(paintThumb);return;}
   // ① 이야기
-  const a=step('①','s1','무엇을 찍을까','한 줄이면 AI가 이야기를 짓고, 대본이면 그대로 장면으로 쪼갠다');
-  const idea=area(P.idea,'줄거리나 대본을 적어라',5,v=>P.idea=v);idea.id='vsIdea';a.append(idea,area(P.style,'화풍 — 비우면 AI가 고른다',1,v=>P.style=v));
-  const r1=mk('div','vs-row');r1.append(seg(D.TARGETS,P.target,k=>{P.target=+k;save();$('#vsPlan').textContent=planLabel();}),seg({portrait:'▯ 9:16 쇼츠',landscape:'▭ 16:9 드라마'},P.ori,k=>{P.ori=k;save();bars();}));
-  const lk=opts(mk('select','gs-in'),Object.fromEntries(Object.entries(K.LOOKS).map(([k,v])=>[k,v.ko])),K.lookOf(P));lk.id='vsLook';lk.onchange=()=>{P.look=lk.value;save();};const vl=mk('label','gs-chk'),vi=mk('input');vi.type='checkbox';vi.checked=P.vlog!==false;vi.onchange=()=>{P.vlog=vi.checked;save();};vl.append(vi,' 손에 든 카메라 느낌');vl.title='handheld vlog. 사극·성경극처럼 격식 있는 그림이면 꺼라';
+  const a=step('①','s1','이야기 다듬기','');a.append(area(P.style,'화풍 — 비우면 AI가 고른다',1,v=>P.style=v));
+  const lk=opts(mk('select','gs-in'),Object.fromEntries(Object.entries(K.LOOKS).map(([k,v])=>[k,v.ko])),K.lookOf(P));lk.id='vsLook';lk.onchange=()=>{P.look=lk.value;P.lookAi=false;save();};const vl=mk('label','gs-chk'),vi=mk('input');vi.type='checkbox';vi.checked=P.vlog!==false;vi.onchange=()=>{P.vlog=vi.checked;save();};vl.append(vi,' 손에 든 카메라 느낌');vl.title='handheld vlog. 사극·성경극처럼 격식 있는 그림이면 꺼라';
   const cs=mk('select','gs-in');cs.id='vsCur';cs.onchange=()=>{const g=$('#gsCurator');g.value=cs.value;g.dispatchEvent(new Event('change'));};
   const go=btn('gs-go',planLabel(),()=>storyboard(false));go.id='vsPlan';const st=mk('div','vs-st');st.id='vsPlanSt';const r2=mk('div','vs-row');r2.append(field('텍스트 AI',cs),field('룩',lk),vl,btn('gs-btn','➕ 빈 장면',()=>addScene()),btn('gs-btn','📖 그림책 그림으로',fromBook));
-  const sb=btn('gs-btn vs-wide','📝 시나리오부터 쓰기',scenario);sb.id='vsScript';const ss=mk('div','vs-st');ss.id='vsScriptSt';a.append(r1,r2,sb,ss);if(P.script){const t=area(P.script,'',12,v=>P.script=v);t.id='vsScriptText';const d=mk('details','vs-more');d.open=!P.scenes.length;d.append(mk('summary','','📝 시나리오 — 고치면 콘티가 이대로 나온다'),t,btn('gs-linkbtn','시나리오 버리기',()=>{P.script='';save();paint();}));a.append(d);}a.append(go,st);if(P.planLeft&&!planning)a.append(btn('gs-btn',`▶ 콘티 이어 짜기 (${P.scenes.length}/${P.planLeft.total})`,()=>storyboard(true)));root.append(a);syncCur();
+  const sb=btn('gs-btn vs-wide','📝 시나리오부터 쓰기',scenario);sb.id='vsScript';const ss=mk('div','vs-st');ss.id='vsScriptSt';a.append(r2,sb,ss);if(P.script){const t=area(P.script,'',12,v=>P.script=v);t.id='vsScriptText';const d=mk('details','vs-more');d.open=!P.scenes.length;d.append(mk('summary','','📝 시나리오 — 고치면 콘티가 이대로 나온다'),t,btn('gs-linkbtn','시나리오 버리기',()=>{P.script='';save();paint();}));a.append(d);}a.append(go,st);if(P.planLeft&&!planning)a.append(btn('gs-btn',`▶ 콘티 이어 짜기 (${P.scenes.length}/${P.planLeft.total})`,()=>storyboard(true)));root.append(a);syncCur();
   // ② 인물
   if(P.scenes.length||P.chars.length){const b=step('②','s2','인물','여기 적힌 얼굴·머리·옷이 모든 장면에 똑같이 들어간다');const g=mk('div','vs-chars');P.chars.forEach(x=>g.append(charCard(x)));b.append(g);
     if(P.chars.length<4)b.append(btn('gs-linkbtn','➕ 인물 추가',()=>{P.chars.push(D.normChar({name:'인물'+(P.chars.length+1)}));save();paint();}));root.append(b);}
   // ③ 장면
   if(P.scenes.length){const s=step('③','s3','장면','스틸을 먼저 고르고, 마음에 들면 영상으로. 스틸은 싸고 영상은 비싸다');if(P.target||P.scenes.length>1)s.append(directorBox());const bar=mk('div','vs-bar');bar.id='vsBar';const g=mk('div','vs-scenes');g.id='vsScenes';P.scenes.forEach(x=>g.append(sceneCard(x)));s.append(bar,g);root.append(s);
     const f=step('④','s4','한 편으로','');f.append(finishBox());root.append(f);}
-  root.append(setBox(c));bars();spentLine();paintFilm();
+  root.append(setBox(c));bars();spentLine();paintFilm();paintAuto();P.scenes.forEach(paintThumb);
 }
+// 첫 화면: 적고, 누르고, 기다린다
+function oneBox(){
+  const w=mk('section','vs-one'),t=mk('textarea','gs-in');t.id='vsIdea';t.rows=4;t.value=P.idea;t.placeholder='어떤 영상을 만들까? 줄거리, 분위기, 대사, 길이까지 말하듯 적어라.\n예: 비 오는 밤 편의점에서 헤어진 연인이 마주친다. 잔잔하다가 끝에 반전. 1분, 음악은 피아노.';
+  const len=mk('select','gs-in'),ori=opts(mk('select','gs-in'),{auto:'비율 알아서',portrait:'▯ 세로 9:16',landscape:'▭ 가로 16:9'},P.oriSel);len.id='vsLen';ori.id='vsOri';
+  len.append(new Option(A.LENS_SEC.auto,'auto'));const ks=Object.keys(A.LENS_SEC).filter(k=>k!=='auto');if(P.len!=='auto'&&!ks.includes(P.len))ks.push(P.len);ks.sort((x,y)=>x-y).forEach(k=>len.append(new Option(A.LENS_SEC[k]||R.clock(+k),k)));len.value=P.len;
+  const cost=mk('small','vs-cost');cost.id='vsCost';const re=()=>{save();costLine();const g=$('#vsPlan');if(g&&!planning)g.textContent=planLabel();};
+  t.oninput=()=>{P.idea=t.value;re();};len.onchange=()=>{P.len=len.value;re();};ori.onchange=()=>{P.oriSel=ori.value;re();};
+  const go=btn('gs-go','🎬 만들기',autoStart);go.id='vsGo';const r=mk('div','vs-row');r.append(len,ori,cost,go);
+  const st=mk('div','vs-st');st.id='vsAutoSt';const pr=mk('div');pr.id='vsAuto';const th=mk('div','vs-thumbs '+P.ori);th.id='vsThumbs';P.scenes.forEach(s=>{const b=btn('vs-thumb','',()=>peek(s));b.dataset.id=s.id;th.append(b);});const f=mk('div');f.id='vsFilm';
+  w.append(t,r,pr,st,f);if(P.said?.length&&P.film)w.append(mk('p','vs-notes','ℹ️ '+P.said.join(' · ')));
+  if(P.film&&!AUTO){const fx=mk('textarea','gs-in');fx.id='vsFix';fx.rows=2;fx.placeholder='고칠 점을 말해라 — 예: 3번은 더 가까이, 여자 머리는 단발로, 자막 빼고, 음악은 더 어둡게';const b=btn('gs-btn vs-hot','🔁 말로 고치기',autoFix);b.id='vsFixGo';const q=mk('div','vs-row vs-fix');q.append(fx,b);w.append(q);}
+  w.append(th);const more=btn('gs-linkbtn',cfg().pro?'▴ 직접 손보기 닫기':'🛠️ 컷마다 직접 손보기',()=>{setCfg({pro:!cfg().pro});const y=scrollY;paint();scrollTo(0,y);});more.id='vsPro';w.append(more);return w;}
+function costLine(){const e=$('#vsCost');if(!e||!P)return;const x=A.settle(P),c=autoCost(true);e.textContent=`${R.clock(x.sec)} · ${x.cuts}컷 · ${R.money(c)} · 만드는 데 약 ${R.clock(c.sec)}`;}
+function paintAuto(){
+  costLine();const w=$('#vsAuto'),go=$('#vsGo');if(!w)return;w.replaceChildren();if(go)go.textContent=AUTO?'⏹ 멈추기':hasMedia()||P.film?'🎬 새로 만들기':'🎬 만들기';
+  if(!AUTO){if(RUN.size||Q.length||!P.scenes.length)return;const stale=P.film?.sig&&P.film.sig!==filmSig();if(!P.auto&&!hasDirty()&&!stale)return;
+    const c=autoCost(),b=btn('gs-btn vs-hot',(P.auto?'▶ 이어서 만들기':hasDirty()?'🔁 고친 컷 다시 찍기':'🎞️ 바뀐 컷으로 다시 합치기')+(c.hi>0?' · '+R.money(c):' · 0원'),()=>autoGoOn());b.id='vsGoOn';w.append(b);return;}
+  const n=P.scenes.length,k=AUTO.stage,done=P.scenes.filter(s=>k===1?!needStill(s):!needClip(s)).length,run=[...RUN.values()][0],msg=AUTO.msg||run&&CUTMSG.get(run.s.id)||'만드는 중';
+  const l=mk('div','vs-stages');STAGES.forEach((x,i)=>l.append(mk('span',i<k?'done':i===k?'now':'',(i<k?'✓ ':'')+x+(i===k&&(k===1||k===2)&&n?` ${done}/${n}`:''))));
+  const pct=[.04,.08+.17*done/(n||1),.25+.6*done/(n||1),.85+.15*AUTO.pct][k],b=mk('div','gs-prog'),i=mk('i');i.style.width=Math.round(pct*100)+'%';b.append(i);const m=mk('div','vs-st');m.append(mk('i','vs-spin'),` ${msg} · ${R.clock((Date.now()-AUTO.t0)/1000)}째`);w.append(l,b,m);const e=$('#vsAutoSt');if(e)e.textContent='';}
+const CUTMSG=new Map();
+setInterval(()=>{if(AUTO)paintAuto();},5000);
+async function paintThumb(s){const c=clip(s),p=still(s),u=c?await urlOf(c.k):p?await urlOf(p.k):null,b=$(`#vsThumbs [data-id="${s.id}"]`);if(!b)return;let m;if(u&&c){m=mk('video');m.src=u+'#t=0.1';m.muted=m.playsInline=true;m.preload='metadata';}else if(u){m=mk('img');m.src=u;}else m=mk('span','vs-ph',s.dialogue_ko||s.narrator_ko||s.location||'');
+  b.replaceChildren(m,mk('i','',P.scenes.indexOf(s)+1));b.classList.toggle('bad',!!(s.err||c?.black));b.title=s.err?.msg||(c?.black?'검정 프레임 의심':'눌러서 보기');}
+// 컷 하나 보기: 재생, 이 컷만 다시
+async function peek(s){const c=clip(s),p=still(s);if(!c&&!p)return s.err?toast('❌ '+s.err.msg):null;const u=await urlOf((c||p).k),w=mk('div','vs-peek');let m;if(c){m=mk('video');m.src=u;m.controls=m.loop=m.autoplay=m.playsInline=true;}else{m=mk('img');m.src=u;}w.append(m);const say=[s.dialogue_ko,s.narrator_ko].filter(Boolean).join('\n');if(say)w.append(mk('p','',say));if(s.err)w.append(mk('p','vs-st bad','❌ '+s.err.msg));
+  const k=await modal(`${P.scenes.indexOf(s)+1}번 컷`,w,[['닫기',null],...(working()?[]:[...(p?.up?[]:[[`🖼️ 그림부터 다시 ${R.money(plus(costOf('still',[s]),costOf('video',[s])))}`,'still']]),...(p?[[`🔄 영상만 다시 ${R.money(costOf('video',[s]))}`,'clip']]:[])])]);if(!k||working())return;
+  const was=[s.dirty,s.seed];if(k==='still')s.seed=D.newSeed();s.dirty={still:k==='still',clip:true};await autoGoOn('컷 다시 찍기');if(!AUTO&&!P.auto&&s.dirty&&!s.err){[s.dirty,s.seed]=was;save();paintAuto();}}
 function syncCur(){const g=$('#gsCurator'),s=$('#vsCur');if(!g||!s)return;s.replaceChildren(...[...g.children].map(x=>x.cloneNode(true)));s.value=g.value;}
 if(typeof gsCurators==='function'){const g=gsCurators;window.gsCurators=function(){const r=g.apply(this,arguments);syncCur();return r;};}
 
@@ -427,8 +546,9 @@ function sceneCard(s){
   const dlg=area(s.dialogue_ko,'대사 — 이름: 말',2,v=>s.dialogue_ko=v),hr=btn('gs-linkbtn','🔊 들어 보기',()=>hear(s,hr));body.append(dlg,area(s.narrator_ko,'내레이션',1,v=>s.narrator_ko=v),hr);
   const d=mk('details','vs-more');d.append(mk('summary','','✏️ 프롬프트'),field('첫 장면 (스틸)',area(s.still_prompt,'화면에 보이는 것 — 영어가 잘 먹는다',5,v=>s.still_prompt=v)),field('움직임',area(s.motion_prompt,'어떻게 움직이나',3,v=>s.motion_prompt=v)),camBox(s),field('소리·분위기',area(s.sfx_bgm_mood,'rain, distant traffic',1,v=>s.sfx_bgm_mood=v)),btn('gs-linkbtn','★ 창고에서 꺼내 넣기',()=>openSeeds(s)));if(!s.still_prompt)d.open=true;body.prepend(axes(s));body.append(d);
   c.append(h,media,msg,body);CARDS.set(s.id,{el:c,media,msg,no});paintMedia(s);return c;}
-function note(s,m){const c=CARDS.get(s.id);if(!c)return;c.msg.className='vs-st';c.msg.replaceChildren();if(m){c.msg.append(mk('i','vs-spin'),' '+m+' ',btn('gs-linkbtn','멈추기',()=>stopScene(s)));}}
+function note(s,m){m?CUTMSG.set(s.id,`${P.scenes.indexOf(s)+1}번 ${m}`):CUTMSG.delete(s.id);if(AUTO)paintAuto();const c=CARDS.get(s.id);if(!c)return;c.msg.className='vs-st';c.msg.replaceChildren();if(m){c.msg.append(mk('i','vs-spin'),' '+m+' ',btn('gs-linkbtn','멈추기',()=>stopScene(s)));}}
 async function paintMedia(s){
+  paintThumb(s);
   const c=CARDS.get(s.id);if(!c)return;const st=still(s),cl=clip(s),m=mk('div','vs-m '+P.ori),est=(k,e)=>R.money(R.estimate([estItem(k,s,e||cfg()[k==='still'?'still':'video'])],{cold:false}));
   const takes=(list,i,set)=>{const w=mk('span','vs-takes');if(list.length>1)w.append(btn('','◀',()=>set((i+list.length-1)%list.length)),`${i+1}/${list.length}`,btn('','▶',()=>set((i+1)%list.length)));return w;};
   const A=mk('div','vs-half'),B=mk('div','vs-half');
@@ -450,7 +570,7 @@ async function paintMedia(s){
   if(s.job)c.msg.append(btn('gs-btn vs-hot','⏬ 돈 낸 결과 이어받기',()=>resume([s])));
 }
 function bars(){
-  const b=$('#vsBar');if(!b||!P)return;b.replaceChildren();const free=P.scenes.filter(s=>!busy(s)),a=free.filter(s=>!still(s)&&!s.job),v=free.filter(s=>still(s)&&!clip(s)&&!s.job),j=free.filter(s=>s.job);
+  const b=$('#vsBar');if(!b||!P)return;b.replaceChildren();const free=P.scenes.filter(s=>!busy(s)),a=free.filter(s=>needStill(s)&&!s.job),v=free.filter(s=>!needStill(s)&&needClip(s)&&!s.job),j=free.filter(s=>s.job);
   const lab=(t,k,l)=>{const e=costOf(k,l);return `${t} ${l.length}개 · ${R.money(e)} · 약 ${R.clock(e.sec)}`;};
   if(a.length)b.append(btn('gs-btn vs-hot',lab('🖼️ 스틸 전부','still',a),()=>order('still',a)));if(v.length)b.append(btn('gs-btn'+(a.length?'':' vs-hot'),lab('🎬 영상 전부','video',v),()=>order('video',v)));
   if(j.length)b.append(btn('gs-btn vs-hot',`⏬ 돈 낸 결과 ${j.length}개 이어받기`,()=>resume(j)));
@@ -458,18 +578,18 @@ function bars(){
   if(Qtot){const p=mk('div','gs-prog'),i=mk('i');i.style.width=Math.round(Qdone/Qtot*100)+'%';p.append(i);b.append(mk('small','',`${Qdone}/${Qtot}`),p);}
   const x=mk('small','vs-spent');b.append(x);spentLine();}
 function spentLine(){const e=$('.vs-spent');if(e){const g=guard();e.textContent=`이 창에서 쓴 돈 약 $${g.spent.toFixed(2)} / 상한 $${(+cfg().perSession).toFixed(2)}`;}}
-function chk(label,k){const l=mk('label','gs-chk'),i=mk('input');i.type='checkbox';i.checked=!!cfg()[k];i.onchange=()=>setCfg({[k]:i.checked});l.append(i,' '+label);return l;}
+function chk(label,k){const l=mk('label','gs-chk'),i=mk('input');i.type='checkbox';i.checked=!!(P.opt?.[k]??cfg()[k]);i.onchange=()=>{setCfg({[k]:i.checked});if(P.opt)delete P.opt[k];save();};l.append(i,' '+label);return l;}
 function finishBox(){
   const w=mk('div'),r=mk('div','vs-row');
-  const t=opts(mk('select','gs-in'),{off:'영상에 붙은 소리만',gemini:'Gemini 목소리 입히기',eleven:'ElevenLabs 목소리 입히기',web:'브라우저 목소리 (들어 보기만 — 파일엔 안 들어간다)'},cfg().tts);t.onchange=()=>setCfg({tts:t.value});
+  const t=opts(mk('select','gs-in'),{auto:'알아서 (대사는 영상이, 내레이션은 Gemini가)',off:'영상에 붙은 소리만',gemini:'Gemini 목소리 입히기',eleven:'ElevenLabs 목소리 입히기',web:'브라우저 목소리 (들어 보기만 — 파일엔 안 들어간다)'},cfg().tts);t.onchange=()=>setCfg({tts:t.value});
   const bg=mk('span','vs-bgm');const pb=()=>{bg.replaceChildren();if(!P.bgm){bg.append(btn('gs-btn','🎵 배경음 올리기',()=>filePick('audio/*',async f=>{P.bgm={k:await putBlob(f),name:f.name};save();pb();})));return;}
     const v=mk('input');v.type='range';v.min=0;v.max=.8;v.step=.05;v.value=cfg().bgmVol;v.title='배경음 크기 (대사 나올 때는 저절로 줄어든다)';v.oninput=()=>setCfg({bgmVol:+v.value});bg.append('🎵 '+P.bgm.name.slice(0,22)+' ',v,btn('gs-btn','✕',()=>{const k=P.bgm.k;P.bgm=null;dropBlobs([k]);save();pb();}));};pb();
   r.append(field('목소리',t),bg);
-  const {'':_,...TR}=D.TRANS,xf=opts(mk('select','gs-in'),TR,cfg().trans);xf.onchange=()=>setCfg({trans:xf.value});
+  const {'':_,...TR}=D.TRANS,xf=opts(mk('select','gs-in'),TR,P.opt?.trans||cfg().trans);xf.onchange=()=>{setCfg({trans:xf.value});if(P.opt)delete P.opt.trans;save();};
   const dk=opts(mk('select','gs-in'),{15:'-15dB',18:'-18dB',24:'-24dB (기본)',30:'-30dB'},cfg().duck);dk.onchange=()=>setCfg({duck:+dk.value});r.append(field('말할 때 배경음',dk));
   const r2=mk('div','vs-row');r2.append(field('넘어가기 (기본)',xf),chk('자막 넣기','subs'),chk('현장음 살리기','native'),chk('말 사이 침묵 줄이기','tight'),chk('밤 장면 어둡게 마무리','grade'),btn('gs-linkbtn','📝 자막 파일만 받기',saveSrt));
   if(P.target){const h=area(P.hook,'첫 1.2초에 박을 제목 — 두 줄까지',2,v=>P.hook=v);h.id='vsHook';const r3=mk('div','vs-row');r3.append(field('여는 제목',h),chk('여는 제목 넣기','title'));w.append(r3);}
-  const go=btn('gs-go','🎬 한 편으로 합치기',makeFilm);go.id='vsCut';const p=mk('div','gs-prog'),i=mk('i');i.id='vsCutBar';p.append(i);const st=mk('div','vs-st');st.id='vsCutSt';const f=mk('div','');f.id='vsFilm';w.append(r,r2,go,p,st,f);return w;}
+  const go=btn('gs-go','🎬 한 편으로 합치기',makeFilm);go.id='vsCut';const p=mk('div','gs-prog'),i=mk('i');i.id='vsCutBar';p.append(i);const st=mk('div','vs-st');st.id='vsCutSt';w.append(r,r2,go,p,st);return w;}
 function setBox(c){
   const d=mk('details','gs-more');d.append(mk('summary','','⚙️ 세부 설정'));const g=mk('div','vs-set');
   const s=(k,o)=>{const e=opts(mk('select','gs-in'),o,cfg()[k]);e.onchange=()=>{setCfg({[k]:e.value});P.scenes.forEach(paintMedia);bars();};return e;};
@@ -494,4 +614,4 @@ rpBox();podBadge();
 if(pod.pod)toast('🖥️ 지난번에 켠 Pod 기록이 있다 — 위에서 꺼라');
 addEventListener('pbmode',e=>{if(e.detail==='video')boot().then(()=>{syncCur();});});
 if(document.body.classList.contains('mode-video'))boot();
-window.VS={get P(){return P;},R,D,L,saveNow}; // 시험·점검용
+window.VS={get AUTO(){return !!AUTO;},A,get P(){return P;},R,D,L,saveNow}; // 시험·점검용

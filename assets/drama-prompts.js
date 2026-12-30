@@ -1,9 +1,9 @@
 /* 🎬 감독 노트 — 콘티 지시문, 스틸·모션 프롬프트 조립, 움직임 안정화, 안전선. DOM을 모르는 순수 모듈. */
 
-import * as G from './camera-grammar.js?v=20261230a';
-import {ACTING,ACTING_MENU,LOOKS,RUBRIC,BRIGHT,SHEET_LOCK,asActing,asBeat,asPurpose,fitSec,peopleLock,isNight,nightFall,brighten,splitNeg,showEmotion,dropExpression,lookOf,tidy} from './drama-director.js?v=20261230a';
+import * as G from './camera-grammar.js?v=20261230b';
+import {ACTING,ACTING_MENU,LOOKS,RUBRIC,BRIGHT,SHEET_LOCK,asActing,asBeat,asPurpose,fitSec,peopleLock,isNight,nightFall,brighten,splitNeg,showEmotion,dropExpression,lookOf,tidy} from './drama-director.js?v=20261230b';
 
-export const TARGETS={0:'한 컷',30:'30초',60:'1분',180:'3분',300:'5분'};
+
 export const BATCH=12; // 한 번에 시키는 장면 수. 길면 AI 답이 중간에 잘린다
 export function sceneCount(target){return target?Math.max(3,Math.round(target/5.4)):1;}
 
@@ -28,14 +28,16 @@ ${target?STORY+'\n':''}${CAMERA_RULES}
 ${MOTION_RULES}
 CHARACTERS: 1 to 4. For each: name (as the owner writes it), gender ("f" or "m"), age (number), look_en (face, build, skin; concrete; no facial expression), hair_en, outfit_en (one outfit, with colours; it stays the same in every scene). Everyone is an adult unless the owner clearly says otherwise.
 SPEECH: dialogue_ko is Korean spoken by people on screen, one line each as "이름: 대사". narrator_ko is Korean narration. Either may be "". Keep the total under 6 Korean syllables per second of duration_sec, or it will not fit. keyword_ko: the one word in those lines to highlight in the subtitle, copied exactly.
+A scene has dialogue_ko or narrator_ko, not both.
 The same place always gets the same location text.
+SETTINGS: read the owner's text as instructions too. If it says how the film should be (no subtitles, no music, no title, dissolves, a look), put that in settings; otherwise use the defaults shown. Never copy such instructions into the story.
 Answer with one valid JSON object and nothing else.`;
 }
 const SHAPE=`{"scene_no":1,"beat":"hook","purpose":"setup","duration_sec":5,"characters":["이름"],"location":"장소(한글)","night":false,"shot":"est","angle":"high","lens":24,"rel":"","cam":{"movement":"push","speed":"slow","framing":"...","end":"..."},"still_prompt":"...","motion_prompt":"0-2s: ... 2-5s: ...","emotion":"","dialogue_ko":"이름: 대사","narrator_ko":"","keyword_ko":"","sfx_bgm_mood":"short English: ambience, effects, music mood"}`;
-export function storyboardAsk({idea,script,style,look,target,from,to,total,chars,done}){
+export function storyboardAsk({idea,script,style,look,target,shotSec=5,from,to,total,chars,done}){
   const src=`OWNER'S IDEA OR SCRIPT:\n${idea}${script?`\n\nAPPROVED SCREENPLAY (follow it beat by beat, keep its lines):\n${script}`:''}`,lk=LOOKS[look]?.still;
-  const secs=target?`The whole film is about ${target} seconds in ${total} scenes; duration_sec is 3 to 10 and follows purpose.`:'duration_sec is 3 to 10.';
-  if(from===1)return `${src}\n${style?`\nVISUAL STYLE (owner, verbatim):\n${style}\n`:''}${lk?`\nLOOK (the app adds it to every picture; stay compatible, do not repeat it): ${lk}\n`:''}\n${secs} Now write scenes ${from} to ${to}${to<total?` of ${total} (the rest comes later; do not end the story yet)`:''}.\nJSON shape:\n{"title":"한글 제목","hook_title_ko":"화면에 박을 두 줄 제목\\n줄마다 10자 이내","synopsis":"전체 줄거리 한글 3-5문장, 결말까지","style_en":"one English sentence: medium, palette, film look${style?', faithful to the owner\'s style':''}; never dark or night","characters":[{"name":"","gender":"f","age":30,"look_en":"","hair_en":"","outfit_en":""}],"scenes":[${SHAPE}]}`;
+  const secs=target?`The whole film is about ${target} seconds in ${total} scenes; duration_sec is 3 to 10 and follows purpose; all duration_sec together must add up to about ${target}.`:`duration_sec is ${shotSec}; motion_prompt covers all ${shotSec} seconds.`;
+  if(from===1)return `${src}\n${style?`\nVISUAL STYLE (owner, verbatim):\n${style}\n`:''}${lk?`\nLOOK (the app adds it to every picture; stay compatible, do not repeat it): ${lk}\n`:''}\n${secs} Now write scenes ${from} to ${to}${to<total?` of ${total} (the rest comes later; do not end the story yet)`:''}.\nJSON shape:\n{"title":"한글 제목","hook_title_ko":"화면에 박을 두 줄 제목\\n줄마다 10자 이내","settings":{"subtitles":true,"title_card":true,"music":true,"transition":"cut | dissolve | smash","look":"modern | noir | warm | none"},"music_en":"one instrumental score for the whole film: instruments, tempo, mood, how it develops","synopsis":"전체 줄거리 한글 3-5문장, 결말까지","style_en":"one English sentence: medium, palette, film look${style?', faithful to the owner\'s style':''}; never dark or night","characters":[{"name":"","gender":"f","age":30,"look_en":"","hair_en":"","outfit_en":""}],"scenes":[${SHAPE}]}`;
   return `${src}\n\nSYNOPSIS: ${done.synopsis||''}\nCHARACTERS (fixed, use these names): ${chars.map(c=>c.name).join(', ')}\nSCENES SO FAR:\n${done.scenes.map(brief).join('\n')}\n\n${secs} Continue without repeating. Write scenes ${from} to ${to} of ${total}${to===total?' and end the story':''}.\nJSON shape:\n{"scenes":[${SHAPE}]}`;
 }
 const brief=s=>`${s.scene_no}. [${s.location}] ${s.shot}/${s.angle}/${s.lens} | ${(s.dialogue_ko||s.narrator_ko||s.still_prompt||'').replace(/\s+/g,' ').slice(0,110)}`;
@@ -55,10 +57,10 @@ ${MOTION_RULES}
 ${STORY}
 trans (how a scene starts): cut | dissolve | smash | j | l.
 Score 1-5: hook, tone (visual tone), story (structure), subs (subtitle length and punch), pacing, sound, consistency. Be strict; 4 means ready to shoot. Then fix what is below 4.
-The owner's order comes first and is the law. Change only scenes that need it, return only changed fields, keep the owner's dialogue unless the order says otherwise. Never add or remove scenes.
-Answer with one valid JSON object: {"scores":{${Object.keys(RUBRIC).map(k=>`"${k}":4`).join(',')}},"notes_ko":"한글로 짧게 2-4문장: 뭐가 약했고 뭘 고쳤나","scenes":[{"scene_no":3,"shot":"cu","lens":85}]}`;}
+The owner's order comes first and is the law. Change only scenes that need it, return only changed fields, keep the owner's dialogue unless the order says otherwise. Never add or remove scenes. film and characters: only if the order changes the title, music, subtitles, transitions (cut | dissolve | smash), or a person's look_en, hair_en, outfit_en or age; otherwise omit them.
+Answer with one valid JSON object: {"scores":{${Object.keys(RUBRIC).map(k=>`"${k}":4`).join(',')}},"film":{"title":"","hook_title_ko":"","music_en":"","settings":{"subtitles":true}},"characters":[{"name":"이름","hair_en":"..."}],"notes_ko":"한글로 짧게 2-4문장: 뭐가 약했고 뭘 고쳤나","scenes":[{"scene_no":3,"shot":"cu","lens":85}]}`;}
 export function directorAsk(p,order){const v=p.scenes.map((s,i)=>({scene_no:i+1,beat:s.beat,purpose:s.purpose,duration_sec:s.duration_sec,characters:castOf(s,p.chars).map(c=>c.name),location:s.location,night:isNight(s,p),shot:s.shot,angle:s.angle,lens:s.lens,rel:s.rel,cam:s.cam,still_prompt:s.still_prompt,motion_prompt:s.motion_prompt,emotion:s.acting,dialogue_ko:s.dialogue_ko,narrator_ko:s.narrator_ko,keyword_ko:s.keyword,trans:s.trans,sfx_bgm_mood:s.sfx_bgm_mood}));
-  return `OWNER'S ORDER: ${order||'(없음 — 채점하고 약한 곳만 고쳐라)'}\n\nTITLE: ${p.title}\nHOOK TITLE: ${p.hook||''}\nSTORY: ${p.synopsis||p.idea}\nSTORYBOARD:\n${JSON.stringify(v)}`;}
+  return `OWNER'S ORDER: ${order||'(없음 — 채점하고 약한 곳만 고쳐라)'}\n\nTITLE: ${p.title}\nHOOK TITLE: ${p.hook||''}\nMUSIC: ${p.music||''}\nCHARACTERS: ${JSON.stringify(p.chars.map(c=>({name:c.name,age:c.age,look_en:c.look_en,hair_en:c.hair_en,outfit_en:c.outfit_en})))}\nSTORY: ${p.synopsis||p.idea}\nSTORYBOARD:\n${JSON.stringify(v)}`;}
 export function applyPatch(s,o){let n=0;const x=Object.fromEntries(Object.entries(o||{}).filter(([k,v])=>PATCH.includes(k)&&v!=null));if(!Object.keys(x).length)return 0;
   const f=normScene({...raw(s),...x});for(const [k,to] of Object.entries(MAP))if(k in x&&JSON.stringify(s[to])!==JSON.stringify(f[to])){s[to]=f[to];n++;}
   if(('shot' in x)&&!('cam' in x)){s.cam=G.steadyCam({...s.cam,end:G.defaultEnd(s.shot),framing:G.defaultFraming(s.shot,s.cam.movement)},s.shot,s.motion_prompt);}return n;}
@@ -80,7 +82,7 @@ export function normScene(s,chars=[]){
     seed:null,vseed:null,stills:[],si:0,clips:[],ci:0,job:null,err:null};
 }
 // 예전에 저장한 작품: 새 칸을 채운다 (있는 값은 그대로)
-export function upgrade(p){if(!p)return p;p.script??='';p.hook??='';p.look??='';p.vlog??=true;p.scores??=null;p.notes??='';p.scenes.forEach(s=>{if(s.shot&&s.cam)return;const n=normScene({...s,characters:[]});for(const k of ['beat','purpose','night','shot','angle','lens','rel','cam','acting','keyword','trans','slow','vseed'])s[k]??=n[k];});p.chars.forEach(c=>{c.sheet??=null;});return p;}
+export function upgrade(p){if(!p)return p;p.script??='';p.hook??='';p.look??='';p.vlog??=true;p.scores??=null;p.music??='';p.opt??={};p.auto??=null;p.shotSec??=5;p.len??=p.scenes.length?String(p.target||5):'auto';p.oriSel??=p.scenes.length?p.ori:'auto';p.notes??='';p.scenes.forEach(s=>{if(s.shot&&s.cam)return;const n=normScene({...s,characters:[]});for(const k of ['beat','purpose','night','shot','angle','lens','rel','cam','acting','keyword','trans','slow','vseed'])s[k]??=n[k];});p.chars.forEach(c=>{c.sheet??=null;});return p;}
 
 // ── 스틸 = 화풍 + 장면 + 인물표(매 장면 똑같은 글) → 컷마다 얼굴·옷이 안 바뀌게
 const FACEY=/\b(face|facial|eyes?|eyed|lips?|lashes|eyelash\w*|eyebrows?|brows?|nose|cheek\w*|jaw\w*|chin|freckles?|makeup|dimples?|beautiful|pretty|gorgeous)\b/i;
@@ -116,15 +118,15 @@ const CALM=[
 ];
 export function calmMotion(t){let s=String(t||'');const hit=[];for(const [re,to] of CALM)s=s.replace(re,m=>{hit.push(m);return to;});return {text:s.replace(/\bslowly slowly\b/gi,'slowly'),hit};}
 // 3겹: ① 인물·장소·화풍 잠금 ② 초 단위 연기 + 카메라 4요소 ③ 소리·대사·금지 반응·마지막 프레임
-export function motionPrompt(sc,p,{calm=true,speak=true,minor=false,sheet=false}={}){
+export function motionPrompt(sc,p,{calm=true,speak=true,nar=false,scored=false,minor=false,sheet=false}={}){
   const cast=castOf(sc,p.chars),night=isNight(sc,p);let m=G.dropCam(G.fixBanned(sc.motion_prompt).text)||'soft breathing, a small gaze shift, hair and fabric moving in a light breeze';if(calm)m=calmMotion(m).text;m=showEmotion(m).text;
   const act=sc.acting&&ACTING[sc.acting]&&!m.includes(ACTING[sc.acting][1])?` Visible acting: ${ACTING[sc.acting][1]}.`:'';
   const line=sc.dialogue_ko.replace(/^[^:：\n]{1,20}[:：]\s*/gm,'').replace(/\s+/g,' ').slice(0,200),lock=sheet?SHEET_LOCK:peopleLock(cast.length);
-  const look=LOOKS[lookOf(p)].video;
+  const look=LOOKS[lookOf(p)].video,told=nar?sc.narrator_ko.replace(/\s+/g,' ').slice(0,200):'',talk=speak&&line;
   return [
     `${lock?lock+' ':''}Animate this exact picture in one continuous take. Same faces, hair, outfits and art style from the first frame to the last.${sc.location?` Location: ${sc.location}, one fixed set.`:''}${look?` Look: ${look}.`:''}`,
     `${dot(m)}${act}${calm?' Small, natural movement; limbs keep their shape; hands stay simple and away from the face.':''}${night?' '+nightFall(sc):''} Camera — ${G.cameraBlock(sc.cam,{vlog:p.vlog!==false})}`,
-    `${speak&&line?`The person on screen says in Korean, lips in sync: "${line}". Everyone else keeps the mouth closed.`:'Nobody speaks, mouths stay closed.'} Forbidden: looking into the lens, sudden gestures, new people, extra limbs, cuts, captions.${minor?' Family-friendly.':''} Audio: ${sc.sfx_bgm_mood||'natural ambient sound that fits the scene'}. Final frame: the camera has stopped, pose and face hold still.`].join('\n');
+    `${told?`An unseen off-screen narrator says in Korean, calm and close: "${told}". `:''}${talk?`The person on screen says in Korean, lips in sync: "${line}". Everyone else keeps the mouth closed.`:told?'Nobody on screen speaks, mouths stay closed.':'Nobody speaks, mouths stay closed.'} Forbidden: looking into the lens, sudden gestures, new people, extra limbs, cuts, captions.${minor?' Family-friendly.':''} Audio: ${sc.sfx_bgm_mood||'natural ambient sound that fits the scene'}${scored?'; ambience and sound effects only, the music is added later':''}. Final frame: the camera has stopped, pose and face hold still.`].join('\n');
 }
 
 // ── 안전선: 미성년이 나오는 장면은 성인물 불가 + 검열 있는 엔진으로만

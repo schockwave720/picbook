@@ -155,3 +155,12 @@ test('자막 토막·금색·제목·J/L컷',()=>{assert.ok(chunkText('그날 �
   assert.deepEqual(A.frames,[120,100,120]);assert.equal(A.skip[1],10);assert.ok(Math.abs(A.audio[1].at-(120-10)/FPS)<1e-9,'J: 소리가 0.4초 먼저');assert.ok(Math.abs(A.audio[1].at+A.audio[1].dur-(A.starts[2]+10)/FPS)<1e-9,'L: 앞 소리가 0.4초 남는다');assert.equal(A.total,340);});
 test('침묵 줄이기와 덕킹',()=>{const r=8000,tone=s=>Array.from({length:s*r},(_,i)=>.3*Math.sin(i)),x=Float32Array.from([...Array(r/2).fill(0),...tone(1),...Array(r).fill(0),...tone(1),...Array(r*.2).fill(0),...tone(1),...Array(r).fill(0)]),[y]=squeeze([x],r);
   const sec=y.length/r;assert.ok(sec>3.2&&sec<3.6,'침묵 1초는 줄고 0.2초는 남는다: '+sec);assert.equal(squeeze([new Float32Array(r)],r)[0].length,r);assert.ok(Math.abs(20*Math.log10(duckLevel(.1,.2,.8,24)*.2/.1)+24)<.01);assert.ok(duckLevel(.1,.1,1,3)<=10**(-15/20)+1e-9,'최소 15dB');});
+
+import * as AU from '../assets/drama-auto.js';
+test('글에서 길이와 비율을 읽는다',()=>{
+  for(const [t,n] of [['편의점. 1분, 내레이션은 여자',60],['90초짜리 드라마',90],['2분 30초로 만들어',150],['1분 반짜리',90],['15초 쇼츠',15],['길이: 40초',40],['5초 뒤에 터지는 20초 영상',20],['그는 10분 뒤에 온다',null],['[0~2초] 문이 열린다. 3초 뒤 비',null]])assert.equal(AU.parseLen(t),n,t);
+  assert.equal(AU.parseOri('유튜브용 가로 영상'),'landscape');assert.equal(AU.parseOri('릴스로'),'portrait');assert.equal(AU.parseOri('문이 열린다'),null);
+  assert.deepEqual(AU.settle({idea:'고양이 7초',len:'auto',oriSel:'auto'}),{sec:7,target:0,shotSec:7,ori:'portrait',cuts:1});assert.equal(AU.settle({idea:'3분 드라마',len:'60',oriSel:'landscape'}).target,60,'고른 값이 먼저다');});
+test('컷 길이 합이 목표에 맞는다',()=>{for(const t of [15,20,45,90,120,300]){const n=D.sceneCount(t),l=Array.from({length:n},(_,i)=>D.normScene({purpose:['insert','talk','action','setting'][i%4],duration_sec:3+i%8,still_prompt:'x'},[]));AU.fitTotal(l,t);const sum=l.reduce((a,s)=>a+s.duration_sec,0);assert.ok(Math.abs(sum-t)<=1,t+'초인데 '+sum);assert.ok(l.every(s=>s.duration_sec>=3&&s.duration_sec<=10));}});
+test('고친 말이 어디까지 다시 만들게 하나',()=>{const s=D.normScene({still_prompt:'a',motion_prompt:'b',narrator_ko:'말'},[]),w=AU.snap(s);assert.deepEqual(AU.needs(w,s),{still:false,clip:false});assert.deepEqual(AU.needs(w,{...s,narrator_ko:'다른 말'}),{still:false,clip:false});assert.equal(AU.needs(w,{...s,narrator_ko:'다른 말'},{nar:true}).clip,true);assert.deepEqual(AU.needs(w,{...s,motion_prompt:'c'}),{still:false,clip:true});assert.deepEqual(AU.needs(w,{...s,shot:'ecu'}),{still:true,clip:true});});
+test('AI가 읽은 설정은 아는 값만 받는다',()=>assert.deepEqual(AU.readSettings({subtitles:false,music:'no',transition:'warp',title_card:true}),{subs:false,title:true}));
