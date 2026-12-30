@@ -205,12 +205,12 @@ async function loadPlan(){ // 연결 파일은 pb-relay.mjs만 받아 오므로,
   try{PLAN=await import(pathToFileURL(f));}catch{}return PLAN;
 }
 const CUTS=new Map();const CUT_FILE=/^[a-z0-9_]{1,40}\.(mp4|webm|png|wav)$/;
-function ff(args,dir,job){return new Promise((res,rej)=>{const p=spawn('ffmpeg',['-hide_banner','-loglevel','error','-nostdin',...args],{cwd:dir,windowsHide:true});job.kill=()=>p.kill();
-  let err='';p.stderr.on('data',d=>err=(err+d).slice(-1500));p.on('error',rej);p.on('close',c=>c===0?res():rej(new Error('ffmpeg: '+err.trim().slice(-300))));});}
+function ff(args,dir,job,info){return new Promise((res,rej)=>{const p=spawn('ffmpeg',['-hide_banner','-loglevel',info?'info':'error','-nostdin',...args],{cwd:dir,windowsHide:true});job.kill=()=>p.kill();
+  let err='';p.stderr.on('data',d=>err=(err+d).slice(-4000));p.on('error',rej);p.on('close',c=>c===0?res(err):rej(new Error('ffmpeg: '+err.trim().slice(-300))));});}
 async function cutRun(job,spec){
   const {steps}=PLAN.buildPlan({...spec,preset:'veryfast',crf:18});
-  for(let i=0;i<steps.length;i++){if(job.gone)return;const s=steps[i];job.label=s.label;job.pct=i/steps.length;
-    for(const [n,t] of Object.entries(s.files||{}))fs.writeFileSync(path.join(job.dir,n),t);await ff(s.args,job.dir,job);}
+  let log='';for(let i=0;i<steps.length;i++){if(job.gone)return;const s=steps[i];job.label=s.label;job.pct=i/steps.length;
+    for(const [n,t] of Object.entries(s.files||{}))fs.writeFileSync(path.join(job.dir,n),t);const o=await ff(log?PLAN.fillLoud(s.args,log):s.args,job.dir,job,s.measure);if(s.measure)log=o||' ';}
   job.status='done';job.pct=1;console.log(`← 🎞️ 드라마 완성 ${((Date.now()-job.t)/1000).toFixed(0)}초`);
 }
 async function stitch(req,res){

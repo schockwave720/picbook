@@ -3,9 +3,10 @@ import test from 'node:test';import assert from 'node:assert/strict';
 import {spawn,spawnSync,execFileSync} from 'node:child_process';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import http from 'node:http';
 import * as R from '../assets/runpod-client.js';import * as D from '../assets/drama-prompts.js';
+import * as G from '../assets/camera-grammar.js';import * as K from '../assets/drama-director.js';import * as L from '../assets/cine-lint.js';
 import {GATE,podInput,podEstimate,POD} from '../assets/runpod-pod.js';
-import {speechLines,layoutCues,arrange,toSrt,pcmToWav} from '../assets/drama-stitcher.js';
-import {buildPlan,checkSpec,outSize,overlap,timeline,FPS} from '../relay/stitch-plan.mjs';
+import {speechLines,layoutCues,arrange,toSrt,pcmToWav,chunkText,squeeze,duckLevel,wrapRows} from '../assets/drama-stitcher.js';
+import {buildPlan,checkSpec,fillLoud,loudFilter,outSize,overlap,timeline,FPS} from '../relay/stitch-plan.mjs';
 import worker from '../relay/cf-worker.js';
 const HAS=b=>spawnSync(b,['-version']).status===0||spawnSync(b,['--version']).status===0;
 const listen=(h,p=0)=>new Promise(r=>{const s=http.createServer(h).listen(p,'127.0.0.1',()=>r(s));});
@@ -46,7 +47,7 @@ test('움직임 안정화',()=>{const r=D.calmMotion('She quickly spins, jumps a
   const ok='slow push-in, soft breathing, hair moving, rain running down the glass';assert.equal(D.calmMotion(ok).text,ok);});
 test('인물표가 모든 스틸에 똑같이 들어가고 시드가 고정된다',()=>{
   const c=D.normChar({name:'민수',gender:'m',age:41,look_en:'sharp jaw',hair_en:'grey crop',outfit_en:'navy coat'}),p={chars:[c],style_en:'35mm film',seed:7};const s=[1,2].map(i=>D.normScene({still_prompt:'shot '+i,characters:['민수'],duration_sec:99},[c]));
-  assert.equal(s[0].duration_sec,8);for(const x of s){assert.ok(D.stillPrompt(x,p).includes(D.charLine(c)));assert.equal(D.sceneSeed(x,p),c.seed);}s[0].seed=5;assert.equal(D.sceneSeed(s[0],p),5);assert.equal(D.sceneSeed(D.normScene({}),p),7);});
+  assert.equal(s[0].duration_sec,10);for(const x of s){assert.ok(D.stillPrompt(x,p).includes(D.charLine(c)));assert.equal(D.sceneSeed(x,p),c.seed);}s[0].seed=5;assert.equal(D.sceneSeed(s[0],p),5);assert.equal(D.sceneSeed(D.normScene({}),p),7);});
 test('안전선',()=>{const mkp=(age,t)=>{const c=D.normChar({name:'수',age});return D.safety(D.normScene({still_prompt:t,characters:['수']},[c]),{chars:[c],style_en:''});};
   assert.equal(mkp(30,'nude in bath').block,false);assert.equal(mkp(16,'nude in bath').block,true);assert.equal(mkp(30,'a schoolgirl, erotic').block,true);assert.deepEqual([mkp(12,'eating rice').minor,mkp(12,'eating rice').block],[true,false]);assert.equal(mkp(41,'drinks tea').minor,false);});
 test('장면 수',()=>{assert.equal(D.sceneCount(0),1);assert.ok(D.sceneCount(30)>=5&&D.sceneCount(300)<=60);});
@@ -54,21 +55,31 @@ test('장면 수',()=>{assert.equal(D.sceneCount(0),1);assert.ok(D.sceneCount(30
 test('대사·자막 시각',()=>{const c={id:'a',name:'민수'},L=speechLines({dialogue_ko:'민수: "가자"\n안 가',narrator_ko:'밤이었다',characters:['a']},[c]);assert.deepEqual(L,[{who:'narrator',text:'밤이었다'},{who:'a',text:'가자'},{who:'a',text:'안 가'}]);
   const q=layoutCues(L,5).cues;assert.ok(q.every((x,i)=>x.to>x.from&&(!i||x.from>=q[i-1].to))&&q.at(-1).to<=5);
   assert.ok(layoutCues([{text:'긴 말',dur:7}],5).need>7);
-  const A=arrange([{sec:5,lines:L},{sec:5,lines:[{who:null,text:'둘째',dur:6}]},{sec:4}],.3);assert.equal(A.T,7);assert.ok(A.frames[1]>120);assert.ok(A.cues.every(x=>x.to*FPS<=A.total+1));assert.equal(A.total,A.frames.reduce((a,b)=>a+b)-14);
+  const A=arrange([{sec:5,lines:L},{sec:5,lines:[{who:null,text:'둘째',dur:6}],trans:'dissolve'},{sec:4,trans:'dissolve'}]);assert.deepEqual(A.xf,[0,7,7]);assert.ok(A.frames[1]>120);assert.ok(A.cues.every(x=>x.to*FPS<=A.total+1));assert.equal(A.total,A.frames.reduce((a,b)=>a+b)-14);
   assert.match(toSrt([{from:3661.5,to:3662,text:'가'}]),/^1\n01:01:01,500 --> 01:01:02,000\n가\n/);});
-test('합치기 계획: 겹침·크기·이름 검사',()=>{assert.equal(overlap([120,12],.3),4);assert.equal(overlap([120],.3),0);assert.deepEqual(timeline([100,100],7),{starts:[0,93],total:193});for(const o of ['portrait','landscape'])for(const s of Object.values(R.SIZES))assert.ok(outSize(...s[o],o).every(x=>x%2===0));
+test('합치기 계획: 겹침·크기·이름 검사',()=>{assert.equal(overlap(120,12,.3),4);assert.equal(overlap(120,120,0),0);assert.deepEqual(timeline([100,100,50],[0,7,0]),{starts:[0,93,193],total:243});for(const o of ['portrait','landscape'])for(const s of Object.values(R.SIZES))assert.ok(outSize(...s[o],o).every(x=>x%2===0));
   const ok={w:608,h:1080,clips:[{file:'a.mp4',frames:48}]};checkSpec(ok);for(const f of ['../a.mp4','a.mp4;rm','/etc/passwd','-i.mp4'])assert.throws(()=>checkSpec({...ok,clips:[{file:f,frames:48}]}));assert.throws(()=>checkSpec({...ok,w:'1;x'}));});
 
 // 실제 ffmpeg로: 크기·비율이 다른 세 컷 + 자막 + 소리
 const FF=HAS('ffmpeg');const mkClips=d=>{const g=(f,src,size,r,sec)=>execFileSync('ffmpeg',['-y','-loglevel','error','-f','lavfi','-i',`${src}s=${size}:r=${r}:d=${sec}`,'-c:v','libx264','-pix_fmt','yuv420p',path.join(d,f)]);
   g('clip0.mp4','testsrc=','304x448',24,2);g('clip1.mp4','color=c=red:','304x448',16,2);g('clip2.mp4','color=c=blue:','448x304',24,2);execFileSync('ffmpeg',['-y','-loglevel','error','-f','lavfi','-i','color=c=white:s=304x60:d=0.04','-frames:v','1',path.join(d,'sub0.png')]);execFileSync('ffmpeg',['-y','-loglevel','error','-f','lavfi','-i','sine=d=8',path.join(d,'mix.wav')]);};
-const SPEC={w:304,h:540,xf:7,clips:[{file:'clip0.mp4',frames:48},{file:'clip1.mp4',frames:60},{file:'clip2.mp4',frames:48}],subs:[{file:'sub0.png',clip:1,from:20,to:40}],audio:'mix.wav',preset:'ultrafast'};
+const SPEC={w:304,h:540,clips:[{file:'clip0.mp4',frames:48},{file:'clip1.mp4',frames:60,xf:7},{file:'clip2.mp4',frames:48,xf:7}],subs:[{file:'sub0.png',clip:1,from:20,to:40,y:480}],audio:'mix.wav',loud:true,preset:'ultrafast'};
 const probe=f=>JSON.parse(execFileSync('ffprobe',['-v','error','-count_frames','-show_entries','stream=codec_name,width,height,nb_read_frames','-of','json',f])).streams;
 const rgb=(f,n,x,y)=>[...execFileSync('ffmpeg',['-loglevel','error','-i',f,'-vf',`select=eq(n\\,${n}),crop=2:2:${x}:${y},scale=1:1`,'-frames:v','1','-f','rawvideo','-pix_fmt','rgb24','-'])];
 function verify(out){const [v,a]=probe(out);assert.deepEqual([v.codec_name,v.width,v.height,+v.nb_read_frames],['h264',304,540,48+60+48-14]);assert.equal(a.codec_name,'aac');
   const red=rgb(out,41+30,150,270);assert.ok(red[0]>200&&red[2]<60,'둘째 장면은 빨강 '+red);const sub=rgb(out,41+30,150,520);assert.ok(sub[1]>200,'자막 '+sub);const nosub=rgb(out,41+50,150,520);assert.ok(nosub[1]<90,'자막은 사라진다 '+nosub);
   const mid=rgb(out,41+53+3,150,270);assert.ok(mid[0]>40&&mid[2]>40,'겹치는 순간엔 두 색이 섞인다 '+mid);const blue=rgb(out,41+53+30,150,270);assert.ok(blue[2]>200&&blue[0]<60,'셋째 장면은 파랑 '+blue);}
-test('합치기: 실제 ffmpeg',{skip:!FF},()=>{const d=fs.mkdtempSync(path.join(os.tmpdir(),'cut-'));mkClips(d);const p=buildPlan(SPEC);assert.equal(p.total,142);for(const s of p.steps){for(const [n,t] of Object.entries(s.files||{}))fs.writeFileSync(path.join(d,n),t);execFileSync('ffmpeg',['-loglevel','error',...s.args],{cwd:d});}verify(path.join(d,'out.mp4'));fs.rmSync(d,{recursive:true});});
+function runPlan(p,d){let log='';for(const s of p.steps){for(const [n,t] of Object.entries(s.files||{}))fs.writeFileSync(path.join(d,n),t);const r=spawnSync('ffmpeg',['-loglevel',s.measure?'info':'error',...(log?fillLoud(s.args,log):s.args)],{cwd:d});assert.equal(r.status,0,s.label+r.stderr);if(s.measure)log=String(r.stderr);}}
+const loudOf=f=>{const t=String(spawnSync('ffmpeg',['-hide_banner','-i',f,'-af','ebur128=peak=true','-f','null','-']).stderr).split('Summary:')[1];return {I:+/I:\s+(-?[\d.]+)/.exec(t)[1],TP:+/Peak:\s+(-?[\d.]+)/.exec(t)[1]};};
+test('합치기: 스틸 켄번스·2배 느리게·밤 마무리·J컷, 들쭉날쭉한 소리도 -14 LUFS',{skip:!FF},()=>{const d=fs.mkdtempSync(path.join(os.tmpdir(),'cut2-'));mkClips(d);const g=(...a)=>execFileSync('ffmpeg',['-y','-loglevel','error',...a],{cwd:d});
+  g('-f','lavfi','-i','testsrc=s=304x540:d=0.04','-frames:v','1','clip3.png');g('-f','lavfi','-i','color=c=0x808080:s=304x540:r=24:d=2','-pix_fmt','yuv420p','clip4.mp4');
+  g('-f','lavfi','-i',"aevalsrc='0.05*sin(440*2*PI*t)*(1+18*lt(mod(t,1.5),0.02))':d=8:s=48000",'mix.wav');
+  runPlan(buildPlan({w:304,h:540,preset:'ultrafast',loud:true,audio:'mix.wav',clips:[{file:'clip3.png',still:true,frames:48,fill:true},{file:'clip0.mp4',slow:true,frames:86,skip:10},{file:'clip4.mp4',frames:48,fill:true,grade:'night'}]}),d);
+  const o=path.join(d,'out.mp4'),[v]=probe(o);assert.equal(+v.nb_read_frames,48+86+48);const l=loudOf(o);assert.ok(Math.abs(l.I+14)<=1&&l.TP<=-1,JSON.stringify(l));
+  const thumb=n=>execFileSync('ffmpeg',['-loglevel','error','-i',o,'-vf',`select=eq(n\\,${n}),scale=32:32`,'-frames:v','1','-f','rawvideo','-pix_fmt','gray','-']),a=thumb(2),b=thumb(46),mid=rgb(o,48+86+20,150,270),edge=rgb(o,48+86+20,4,4);assert.ok(a.some((x,i)=>Math.abs(x-b[i])>12),'그림이 움직여야 한다');assert.ok(mid[0]<110&&mid[0]>40,'밤은 어두워진다 '+mid);assert.ok(edge[0]<mid[0]-10,'가장자리가 더 어둡다 '+edge);
+  fs.rmSync(d,{recursive:true});});
+test('소리가 없으면 크기 맞추기를 건너뛴다',()=>{assert.equal(loudFilter('{"input_i" : "-inf","input_tp" : "-inf"}'),null);assert.deepEqual(fillLoud(['-af','{LOUD}'],'x'),['-af','anull']);assert.throws(()=>checkSpec({w:608,h:1080,clips:[{file:'a.png',frames:48}]}));});
+test('합치기: 실제 ffmpeg',{skip:!FF},()=>{const d=fs.mkdtempSync(path.join(os.tmpdir(),'cut-'));mkClips(d);const p=buildPlan(SPEC);assert.equal(p.total,142);runPlan(p,d);const l=loudOf(path.join(d,'out.mp4'));assert.ok(Math.abs(l.I+14)<=1&&l.TP<=-1,JSON.stringify(l));verify(path.join(d,'out.mp4'));fs.rmSync(d,{recursive:true});});
 
 const ORG='https://schockwave720.github.io';
 test('중계: /runpod 프록시와 /stitch',{skip:!FF},async()=>{
@@ -120,3 +131,27 @@ test('Pod 켜고 끄기: 프록시 없으면 요청 0건, 키를 못 알아보�
     pods=[{id:'a',name:'picbook-drama'},{id:'b',name:'other'}];assert.equal(await p.stop(),true);assert.deepEqual(killed,['a']);assert.equal(p.pod,null);
   }finally{globalThis.fetch=f0;delete globalThis.localStorage;}
 });
+
+const pair=()=>[D.normChar({name:'수연',gender:'f',age:34,look_en:'oval face, slim build, sad eyes, freckles',hair_en:'black bob',outfit_en:'red coat'}),D.normChar({name:'민수',gender:'m',age:41,look_en:'sharp jaw, tall',outfit_en:'navy coat'})];
+const badFilm=n=>{const c=pair();return {chars:c,style_en:'film',look:'',style:'',scenes:Array.from({length:n},()=>D.normScene({shot:'cu',lens:85,angle:'front',purpose:'talk',duration_sec:8,characters:['수연','민수'],location:'밤 골목',still_prompt:"수연 in a dark alley at night, a bird's-eye view, no people behind, she looks sad.",motion_prompt:'slow push-in, she is angry and spins',cam:{movement:'orbit'}},c))};};
+test('카메라 문법: 금칙어, 4요소, 얼굴 컷은 고정, 따라가기는 걸을 때만',()=>{
+  assert.equal(G.fixBanned("a bird's-eye view, worm’s-eye view, hero shot").hit.length,3);assert.ok(!/bird|worm|hero/i.test(G.fixBanned("bird's eye view, worm's-eye view, hero view").text));assert.equal(G.fixBanned('a bird on a wire, a war hero').hit.length,0);
+  const b=G.cameraBlock(G.normCam({movement:'crane up'},'ms'));for(const k of ['Movement:','Speed:','Framing:','End:','handheld','vlog'])assert.ok(b.toLowerCase().includes(k.toLowerCase()),k);assert.ok(!/vlog/i.test(G.cameraBlock(G.normCam({},'ms'),{vlog:false})));
+  assert.equal(G.steadyCam(G.normCam({movement:'orbit',speed:'fast'},'cu'),'cu').movement,'static');assert.equal(G.steadyCam(G.normCam({movement:'track'},'full'),'full','she sits').movement,'push');assert.equal(G.steadyCam(G.normCam({movement:'track'},'full'),'full','she walks home').movement,'track');
+  assert.deepEqual(G.movesIn('slow push-in then pan left'),['pan','push']);assert.deepEqual(G.movesIn('a frying pan, she pushes the door'),[]);assert.ok(!/cowboy/.test(G.shotLine({shot:'cowboy',angle:'front',lens:50})));assert.ok(/cowboy/.test(G.shotLine({shot:'cowboy',angle:'front',lens:50},{tags:true})));});
+test('30° 규칙: 무엇이 와도 첫 컷은 넓고, 끝은 정면 얼굴이 아니고, 옆 컷과 안 겹친다',()=>{const S=Object.keys(G.SHOTS),A=Object.keys(G.ANGLES),pick=a=>a[Math.floor(Math.random()*a.length)];
+  for(let k=0;k<3000;k++){const l=Array.from({length:2+k%9},()=>({shot:k%3?pick(S):'cu',lens:k%3?pick([24,35,50,85]):85,angle:pick(A),rel:''}));G.sequence(l);const at=JSON.stringify(l);assert.ok(G.isWide(l[0]),at);assert.ok(!G.badLast(l.at(-1)),at);l.forEach((x,i)=>assert.ok(!i||!G.same(l[i-1],x),at));}});
+test('감정은 근육으로, 부정문은 네거티브로, 인물표에 표정 없음',()=>{const e=K.showEmotion('She looks sad. 그가 화나게 본다');assert.equal(K.emotionsIn(e.text).length,0);assert.match(e.text,/brows/);assert.ok(Object.keys(K.ACTING).length>=20);for(const [k,v] of Object.entries(K.ACTING))assert.equal(K.emotionsIn(v[1]).length+D.calmMotion(v[1]).hit.length,0,k);
+  const n=K.splitNeg('a room with no people, without any text, warm light');assert.deepEqual(n.neg,['people','text']);assert.ok(!/\b(no|without)\b/.test(n.text));assert.equal(K.splitNeg('a snowy window, a note on the desk').neg.length,0);assert.ok(!/sad/.test(D.charLine(pair()[0])));assert.ok(!/freckles|oval/.test(D.charLine(pair()[0],{wide:true})));});
+test('밤: 스틸은 밝고, 어둠은 영상에서',()=>{const p=badFilm(1),s=p.scenes[0],t=D.stillPrompt(s,p);assert.ok(K.isNight(s,p));assert.ok(t.includes(K.BRIGHT));assert.ok(!/\b(dark|night)\b|밤/i.test(t),t);assert.match(D.motionPrompt(s,p),/night falls and the ambient light dims/);assert.equal(K.isNight({location:'밤나무 숲',still_prompt:''}),false);s.night=false;assert.ok(!D.stillPrompt(s,p).includes(K.BRIGHT));assert.match(K.brighten('dark hair, a dark room'),/dark hair, a room/);});
+test('영상 글 3겹과 사람 수 잠금',()=>{const p=badFilm(1),m=D.motionPrompt(p.scenes[0],p).split('\n');assert.equal(m.length,3);assert.match(m[0],/^EXACTLY 2 PEOPLE AND NO ONE ELSE, exactly 4 hands\. Only what is written happens in this take\./);assert.match(m[1],/Movement:.*Speed:.*Framing:.*End:/);assert.ok(!/push-in, she|angry|spin/.test(m[1]),m[1]);assert.match(m[2],/Final frame/);
+  const q={...p,scenes:[{...p.scenes[0],characters:[p.chars[0].id]}]};assert.ok(D.motionPrompt(q.scenes[0],q,{sheet:true}).startsWith(K.SHEET_LOCK));const h=R.buildH3({prompt:'x',w:608,h:896,frames:124,seed:1,sheet:'sheet.png'});assert.deepEqual(h[6].inputs['ref_images.ref_image_1'],['7',0]);assert.equal(R.buildH3({prompt:'x',w:608,h:896,frames:124,seed:1})[7],undefined);});
+test('린트: 다 잡고, 자동 보정하면 0건',()=>{for(const n of [2,3,5,8]){const p=badFilm(n);p.scenes[1].cam.end='';p.scenes[0].frames=97;const c=new Set(L.lint(p,{size:[600,896]}).map(x=>x.code));for(const k of ['size','frames','cam','moves','neg','night','emotion','ban','first','last','axis','wild'])assert.ok(c.has(k),k);L.autofix(p);assert.deepEqual(L.lint(p,{size:[608,896]}),[]);}
+  const p=badFilm(3),shots=p.scenes.map(s=>s.shot);L.autofix(p,{kind:'video'});assert.deepEqual(p.scenes.map(s=>s.shot),shots,'영상만 찍을 때 스틸 구도는 안 건드린다');assert.deepEqual(L.lint(p,{kind:'video'}),[]);});
+test('컷 길이와 감독의 수정',()=>{assert.equal(K.fitSec(20,'insert'),4);assert.equal(K.fitSec(3,'talk'),7);const p=badFilm(2),s=p.scenes[0];assert.ok(D.applyPatch(s,{shot:'ecu',emotion:'fear',evil:1,id:'x'})>=2);assert.equal(s.shot,'ecu');assert.equal(s.acting,'fear');assert.equal(s.evil,undefined);assert.notEqual(s.id,'x');assert.equal(D.applyPatch(s,{}),0);assert.equal(D.applyPatch(s,null),0);assert.deepEqual(K.normScores({hook:4,tone:'9',subs:'3'}),{hook:4,subs:3});
+  const old={chars:[],scenes:[{id:'a',characters:[],still_prompt:'x',motion_prompt:'y',camera_move:'slow pan left',duration_sec:5,dialogue_ko:'',stills:[{k:1}]}]};D.upgrade(old);assert.equal(old.scenes[0].cam.movement,'panl');assert.equal(old.scenes[0].id,'a');assert.equal(old.scenes[0].stills.length,1);});
+test('자막 토막·금색·제목·J/L컷',()=>{assert.ok(chunkText('그날 밤 우리는 아무 말도 없이 비를 맞으며 서 있었다. 그리고 그가 먼저 입을 열었다').every(x=>x.length<=24));assert.equal(chunkText('가'.repeat(60)).join(''),'가'.repeat(60));assert.equal(wrapRows('가 나 다 라',2,t=>t.length),null);
+  const A=arrange([{sec:5,lines:[{text:'비가 오네요 정말'}],keyword:'정말'},{sec:5,trans:'j',lines:[{text:'늦었네'}]},{sec:5,trans:'l'}],{title:true});assert.equal(A.cues[0].from,1.2);assert.equal(A.subs[0].gold,'정말');assert.equal(A.subs.filter(c=>c.scene===0&&c.gold).length,1);
+  assert.deepEqual(A.frames,[120,100,120]);assert.equal(A.skip[1],10);assert.ok(Math.abs(A.audio[1].at-(120-10)/FPS)<1e-9,'J: 소리가 0.4초 먼저');assert.ok(Math.abs(A.audio[1].at+A.audio[1].dur-(A.starts[2]+10)/FPS)<1e-9,'L: 앞 소리가 0.4초 남는다');assert.equal(A.total,340);});
+test('침묵 줄이기와 덕킹',()=>{const r=8000,tone=s=>Array.from({length:s*r},(_,i)=>.3*Math.sin(i)),x=Float32Array.from([...Array(r/2).fill(0),...tone(1),...Array(r).fill(0),...tone(1),...Array(r*.2).fill(0),...tone(1),...Array(r).fill(0)]),[y]=squeeze([x],r);
+  const sec=y.length/r;assert.ok(sec>3.2&&sec<3.6,'침묵 1초는 줄고 0.2초는 남는다: '+sec);assert.equal(squeeze([new Float32Array(r)],r)[0].length,r);assert.ok(Math.abs(20*Math.log10(duckLevel(.1,.2,.8,24)*.2/.1)+24)<.01);assert.ok(duckLevel(.1,.1,1,3)<=10**(-15/20)+1e-9,'최소 15dB');});

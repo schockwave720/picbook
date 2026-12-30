@@ -27,7 +27,7 @@ export const STILL_MODELS={
   yogi:{unet:'yogi_moss_v2_int8_convrot.safetensors',cfg:3.5},
   primelust:{unet:'PrimeLustXL_v3_MOSS_NSFWmax_sft_fp16.safetensors',cfg:3.5},
 };
-export const NEG_BASE='lowres, bad anatomy, bad hands, extra fingers, worst quality, jpeg artifacts, watermark, text, signature';
+export const NEG_BASE='lowres, bad anatomy, bad hands, extra fingers, worst quality, jpeg artifacts, watermark, text, caption, logo, signature';
 export const NEG_NO_MINOR='child, loli, teen, underage';
 export function buildMossStill({model='dirtymoss',prompt,negative='',w,h,seed}){
   const m=STILL_MODELS[model]||STILL_MODELS.dirtymoss;
@@ -35,7 +35,7 @@ export function buildMossStill({model='dirtymoss',prompt,negative='',w,h,seed}){
     "1":{class_type:"UNETLoader",inputs:{unet_name:m.unet,weight_dtype:"default"}},
     "2":{class_type:"CLIPLoader",inputs:{clip_name:"qwen3.5_9b_int8_convrot.safetensors",type:"moss_image",device:"default"}},
     "3":{class_type:"VAELoader",inputs:{vae_name:"flux2-vae_small.safetensors"}},
-    "5":{class_type:"CLIPTextEncode",inputs:{clip:["2",0],text:prompt+' No text, no watermark.'}},
+    "5":{class_type:"CLIPTextEncode",inputs:{clip:["2",0],text:prompt}},
     "6":{class_type:"CLIPTextEncode",inputs:{clip:["2",0],text:[NEG_BASE,negative].filter(Boolean).join(', ')}},
     "7":{class_type:"EmptyFlux2LatentImage",inputs:{width:w,height:h,batch_size:1}},
     "8":{class_type:"KSampler",inputs:{model:["1",0],seed,steps:25,cfg:m.cfg,sampler_name:"er_sde",scheduler:"simple",positive:["5",0],negative:["6",0],latent_image:["7",0],denoise:1}},
@@ -47,7 +47,7 @@ export function buildZImage({prompt,w,h,seed}){return {
     "2":{class_type:"CLIPLoader",inputs:{clip_name:"qwen_3_4b.safetensors",type:"lumina2",device:"default"}},
     "3":{class_type:"VAELoader",inputs:{vae_name:"ae.safetensors"}},
     "4":{class_type:"ModelSamplingAuraFlow",inputs:{model:["1",0],shift:3}},
-    "5":{class_type:"CLIPTextEncode",inputs:{clip:["2",0],text:prompt+' Clean image: no watermark, no signature, no logo, no text.'}},
+    "5":{class_type:"CLIPTextEncode",inputs:{clip:["2",0],text:prompt+' Clean unmarked photograph.'}},
     "6":{class_type:"ConditioningZeroOut",inputs:{conditioning:["5",0]}},
     "7":{class_type:"EmptySD3LatentImage",inputs:{width:w,height:h,batch_size:1}},
     "8":{class_type:"KSampler",inputs:{model:["4",0],positive:["5",0],negative:["6",0],latent_image:["7",0],seed,steps:8,cfg:1,sampler_name:"res_multistep",scheduler:"simple",denoise:1}},
@@ -58,7 +58,7 @@ export const H3_MODELS={
   merge:{unet:'Minimax-H3-Sulphur3-10Erosmax-Merge_int8_convrot.safetensors',sampler:'lcm',scheduler:'simple',steps:6},
 };
 // CFGGuider·네거티브·ModelSamplingSD3은 일부러 없다 (H3 증류 모델은 BasicGuider만)
-export function buildH3({model='prism',prompt,w,h,frames,seed,image='src.png'}){
+export function buildH3({model='prism',prompt,w,h,frames,seed,image='src.png',sheet=null}){
   const m=H3_MODELS[model]||H3_MODELS.prism;[w,h]=fixSize(w,h);
   return {
     "1":{class_type:"UNETLoader",inputs:{unet_name:m.unet,weight_dtype:"default"}},
@@ -66,7 +66,8 @@ export function buildH3({model='prism',prompt,w,h,frames,seed,image='src.png'}){
     "3":{class_type:"VAELoader",inputs:{vae_name:"minimax_h3_video_vae_int8_convrot.safetensors"}},
     "4":{class_type:"VAELoader",inputs:{vae_name:"minimax_h3_audio_vae_fp32.safetensors"}},
     "5":{class_type:"LoadImage",inputs:{image}},
-    "6":{class_type:"MiniMaxH3ReferenceToVideo",inputs:{clip:["2",0],vae:["3",0],audio_vae:["4",0],"ref_images.ref_image_0":["5",0],prompt:'<Picture 1> as the exact first frame and character reference. '+prompt,width:w,height:h,length:fixFrames(frames),ref_image_size:"match"}},
+    ...(sheet?{"7":{class_type:"LoadImage",inputs:{image:sheet}}}:{}), // 인물 시트 = 둘째 참조 그림
+    "6":{class_type:"MiniMaxH3ReferenceToVideo",inputs:{clip:["2",0],vae:["3",0],audio_vae:["4",0],"ref_images.ref_image_0":["5",0],...(sheet?{"ref_images.ref_image_1":["7",0]}:{}),prompt:'<Picture 1> as the exact first frame and character reference. '+(sheet?'<Picture 2> is the reference sheet. ':'')+prompt,width:w,height:h,length:fixFrames(frames),ref_image_size:"match"}},
     "8":{class_type:"KSamplerSelect",inputs:{sampler_name:m.sampler}},
     "9":{class_type:"BasicScheduler",inputs:{model:["1",0],scheduler:m.scheduler,steps:m.steps,denoise:1}},
     "10":{class_type:"RandomNoise",inputs:{noise_seed:seed}},
