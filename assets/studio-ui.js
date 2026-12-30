@@ -151,7 +151,7 @@ function gsCurators(){
   const g3=document.createElement('optgroup');g3.label='전체';labs.filter(l=>!isRec(l)).forEach(l=>g3.appendChild(opt(l)));
   const g0=typeof gmFreeOptions==='function'?gmFreeOptions():document.createElement('optgroup');
   [g0,g1,g2,g3].forEach(g=>g.children.length&&sel.appendChild(g));
-  const fk='pb_freedef_'+(typeof pbMode==='function'?pbMode():'');if(!localStorage.getItem(fk)&&typeof GM_FREE_CUR!=='undefined'){localStorage.setItem(fk,'1');GSLS.set('curator',GM_FREE_CUR);}
+  const fk='pb_freedef_'+(typeof pbMode==='function'?(pbMode()==='mag'?'mag':'book'):'');if(!localStorage.getItem(fk)&&typeof GM_FREE_CUR!=='undefined'){localStorage.setItem(fk,'1');GSLS.set('curator',GM_FREE_CUR);}
   const keep=GSLS.get('curator','');const vals=[...sel.options].map(o=>o.value);
   sel.value=vals.includes(keep)&&keep!=='sub|setup'?keep:(typeof DESK_DEF_CUR!=='undefined'&&vals.includes(DESK_DEF_CUR)?DESK_DEF_CUR:(vals.find(v=>v.startsWith('openrouter|'))||vals.find(v=>v!=='web|web')||vals[0]));
   sel.onchange=()=>{if(sel.value==='sub|setup'){gmSubSetup();return;}GSLS.set('curator',sel.value);if(typeof GM_FREE_CUR!=='undefined'&&sel.value===GM_FREE_CUR&&!getKey('gemini'))gmFreeSetup();};

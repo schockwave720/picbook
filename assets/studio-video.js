@@ -178,7 +178,7 @@ function pvMount(slot,c){
 // 그림이 걸릴 때마다 단추를 단다 (그림책 모드만)
 {const base=mountImage;window.mountImage=mountImage=function(slot,url,c){
   if(!('vidHeat' in c)){c.vidHeat=heatMode();c.vidRef=!!((typeof gmRefList==='function'&&gmRefList().length)||(typeof mimic!=='undefined'&&mimic.b64));} // 그릴 때의 수위·참조를 기억
-  const r=base.apply(this,arguments);if(pbMode()==='book')pvMount(slot,c);return r;};}
+  const r=base.apply(this,arguments);if(pbMode()!=='mag'){pvMount(slot,c);(window.PB_PICS=window.PB_PICS||[]).push({slot,c,url});}return r;};} // PB_PICS: 드라마로 가져갈 그림 목록
 // 새로고침 뒤: 돈은 냈는데 못 받은 영상이 있으면 알려 준다
 function pvResume(){
   const list=pvPend();if(!list.length||pbMode()!=='book')return;
