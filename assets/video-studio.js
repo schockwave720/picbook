@@ -1,14 +1,14 @@
 /* 🎬 비디오·드라마 스튜디오 — 이야기 → 콘티 → 스틸 확정 → 영상 → 한 편.
    그림책 본체의 텍스트 AI(llmRaw·구독 중계), 화가(genNAI), 영상 엔진(pvStartWS·pvStartGK), 키 금고(getKey)를 그대로 빌려 쓴다.
    돈 낸 결과물은 받자마자 IndexedDB에 넣고, 작업 번호도 적어 둔다 → 새로고침해도 이어받는다. */
-import * as R from './runpod-client.js?v=20261230d';
-import * as D from './drama-prompts.js?v=20261230d';
-import * as G from './camera-grammar.js?v=20261230d';
-import * as K from './drama-director.js?v=20261230d';
-import * as L from './cine-lint.js?v=20261230d';
-import * as A from './drama-auto.js?v=20261230d';
-import {POD,PodRunner,podEstimate,NEED_PROXY} from './runpod-pod.js?v=20261230d';
-import {speechLines,arrange,stitch,ttsGemini,ttsEleven,musicGemini,musicEleven,MUSIC_USD,voiceFor,toSrt} from './drama-stitcher.js?v=20261230d';
+import * as R from './runpod-client.js?v=20261230e';
+import * as D from './drama-prompts.js?v=20261230e';
+import * as G from './camera-grammar.js?v=20261230e';
+import * as K from './drama-director.js?v=20261230e';
+import * as L from './cine-lint.js?v=20261230e';
+import * as A from './drama-auto.js?v=20261230e';
+import {POD,PodRunner,podEstimate,NEED_PROXY} from './runpod-pod.js?v=20261230e';
+import {speechLines,arrange,stitch,ttsGemini,ttsEleven,musicGemini,musicEleven,MUSIC_USD,voiceFor,toSrt} from './drama-stitcher.js?v=20261230e';
 
 const $=(s,r=document)=>r.querySelector(s),root=$('#vsRoot');
 const mk=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
@@ -16,16 +16,19 @@ const btn=(cls,text,fn,title)=>{const b=mk('button',cls,text);b.type='button';if
 const toast=t=>showToast(t);
 
 // ── 설정 (키는 여기 없다 — 금고에만)
-const CFG='pb_vs_cfg',DEF={still:'dirtymoss',video:'prism',size:'base',lanes:1,perRun:.3,perSession:2,proxy:'',ep:{},calm:true,trans:'cut',title:true,subs:true,native:true,tts:'auto',pro:false,bgmVol:.25,duck:24,tight:true,grade:true,sheetRef:false,usePc:true};
-{const o=JSON.parse(localStorage.getItem(CFG)||'{}');if(!o.rpFirst)localStorage.setItem(CFG,JSON.stringify({...o,rpFirst:1,...(o.video==='ws'?{video:DEF.video}:{})}));} // 예전 WaveSpeed 선택은 한 번만 RunPod으로
-const cfg=()=>{try{return {...DEF,...JSON.parse(localStorage.getItem(CFG)||'{}')};}catch(e){return {...DEF};}};
-const setCfg=o=>localStorage.setItem(CFG,JSON.stringify({...cfg(),...o}));
+const CFG='pb_vs_cfg',DEF={still:'auto',video:'prism',size:'base',lanes:1,perRun:.3,perSession:2,proxy:'',ep:{},calm:true,trans:'cut',title:true,subs:true,native:true,tts:'auto',pro:false,bgmVol:.25,duck:24,tight:true,grade:true,sheetRef:false,usePc:true};
+{const o=JSON.parse(localStorage.getItem(CFG)||'{}');if(!o.rpFirst)localStorage.setItem(CFG,JSON.stringify({...o,rpFirst:1,...(o.video==='ws'?{video:DEF.video}:{})}));}
+{const o=JSON.parse(localStorage.getItem(CFG)||'{}');if(!o.autoStill)localStorage.setItem(CFG,JSON.stringify({...o,autoStill:1,...(o.still==='dirtymoss'?{still:'auto'}:{})}));} // 예전 WaveSpeed 선택은 한 번만 RunPod으로
+const rawCfg=()=>{try{return {...DEF,...JSON.parse(localStorage.getItem(CFG)||'{}')};}catch(e){return {...DEF};}};
+// 스틸 '알아서': 그림체 작품은 NovelAI(키가 있으면), 실사는 RunPod
+const cfg=()=>{const c=rawCfg();if(c.still==='auto')c.still=P?.drawn&&getKey('novelai')?'nai':'dirtymoss';return c;};
+const setCfg=o=>localStorage.setItem(CFG,JSON.stringify({...rawCfg(),...o}));
 const epOf=k=>cfg().ep?.[k]||R.DEFAULT_EP[k];
 const auth=()=>({key:getKey('runpod'),pass:getKey('rpproxy')});
 const rp=new R.RunpodClient({auth,proxy:()=>cfg().proxy,pollMs:window.VS_POLL_MS||3000});
 const pod=new PodRunner({auth,proxy:()=>cfg().proxy,relay:async()=>{try{const d=await (await fetch(PB_RELAY+'/status',{signal:AbortSignal.timeout(1500),cache:'no-store'})).json();return d.runpod?PB_RELAY:'';}catch(e){return '';}},onState:()=>podBadge(),...(window.VS_POD||{})});
 const guard=()=>new R.SpendGuard({perRun:cfg().perRun,perSession:cfg().perSession,load:()=>sessionStorage.getItem('pb_vs_spent'),save:v=>sessionStorage.setItem('pb_vs_spent',v)});
-const STILLS={dirtymoss:'🏃 Dirty-Moss V2 — 실사·영화',zimage:'🏃 Z-Image — 제일 빠르고 쌈',yogi:'🏃 Yogi MOSS — 실사',primelust:'🏃 PrimeLust MOSS — 화보',nai:'🎨 NovelAI V5 — 그림체'};
+const STILLS={auto:'알아서 — 그림체는 NovelAI, 실사는 RunPod',dirtymoss:'🏃 Dirty-Moss V2 — 실사·영화',zimage:'🏃 Z-Image — 제일 빠르고 쌈',yogi:'🏃 Yogi MOSS — 실사',primelust:'🏃 PrimeLust MOSS — 화보',nai:'🎨 NovelAI V5 — 그림체'};
 const VIDEOS={prism:'🏃 H3 PRISM — 고화질·소리',merge:'🏃 H3 Merge — 빠름·소리',wan:'🏃 Wan 2.2 — 소리 없음·5초까지',gk:'💻 내 Grok 구독 (0원)',xai:'🤖 Grok 영상 API',ws:'🌊 WaveSpeed H3 — 비상용'};
 const needKey={nai:'novelai',ws:'wavespeed',xai:'xai',gk:null};
 const isRp=e=>!(e in needKey);
@@ -43,7 +46,7 @@ async function dropBlobs(keys){for(const k of keys){if(URLS.has(k)){URL.revokeOb
 const blobsOf=p=>[...p.scenes.flatMap(s=>[...s.stills,...s.clips].map(x=>x.k)),...Object.values(p.tts||{}),...p.chars.map(c=>c.sheet),...(p.refs?.imgs||[]).map(x=>x.k),p.bgm?.k,p.film?.k].filter(Boolean);
 
 let P=null,saveT=null;
-const blank=()=>({v:1,id:D.uid()+Date.now().toString(36),title:'',ori:'portrait',target:0,idea:'',script:'',hook:'',len:'auto',oriSel:'auto',shotSec:5,music:'',refs:{imgs:[],texts:[]},opt:{},auto:null,look:'',vlog:true,scores:null,notes:'',style:'',style_en:'',synopsis:'',seed:D.newSeed(),chars:[],scenes:[],tts:{},bgm:null,film:null,planLeft:null,updated:Date.now()});
+const blank=()=>({v:1,id:D.uid()+Date.now().toString(36),title:'',ori:'portrait',target:0,idea:'',script:'',hook:'',len:'auto',oriSel:'auto',shotSec:5,music:'',refs:{imgs:[],texts:[]},opt:{},auto:null,drawn:false,look:'',vlog:true,scores:null,notes:'',style:'',style_en:'',synopsis:'',seed:D.newSeed(),chars:[],scenes:[],tts:{},bgm:null,film:null,planLeft:null,updated:Date.now()});
 async function saveNow(){clearTimeout(saveT);saveT=null;if(!P)return;P.updated=Date.now();localStorage.setItem('pb_vs_cur',P.id);const st=$('#vsSaved');
   try{await tx('proj','readwrite',s=>s.put(JSON.parse(JSON.stringify(P))));if(st)st.textContent='💾 저장됨 '+new Date().toLocaleTimeString('ko-KR',{hour:'2-digit',minute:'2-digit'});}catch(e){if(st)st.textContent='⚠️ 저장 실패: '+e.message;}}
 const save=()=>{clearTimeout(saveT);saveT=setTimeout(saveNow,400);};
@@ -252,7 +255,7 @@ async function plan(cont,signal,say){
     const q=D.storyboardAsk({refs:P.refs,idea:P.idea,script:P.script,look:K.lookOf(P),style:P.style,target:P.target,shotSec:P.shotSec,from,to,total,chars:P.chars,done:{synopsis:P.synopsis,scenes:P.scenes.map((s,i)=>({...s,scene_no:i+1}))}});
     let j;try{j=parse(await ask(sys,q,signal,pics));}catch(e){if(signal.aborted||!/형식을 안/.test(e.message))throw e;j=parse(await ask(sys,q+'\n\nYour last answer was not valid JSON. Answer again, JSON only.',signal,pics));}
     if(signal.aborted)throw new Error('멈췄다');
-    if(from===1){P.title=String(j.title||P.title||'무제').slice(0,60);P.synopsis=String(j.synopsis||'').slice(0,1500);P.hook=P.target?String(j.hook_title_ko||j.title||'').slice(0,40):'';P.music=String(j.music_en||'').slice(0,600);P.opt=A.readSettings(j.settings);
+    if(from===1){P.title=String(j.title||P.title||'무제').slice(0,60);P.synopsis=String(j.synopsis||'').slice(0,1500);P.hook=P.target?String(j.hook_title_ko||j.title||'').slice(0,40):'';P.music=String(j.music_en||'').slice(0,600);P.opt=A.readSettings(j.settings);P.drawn=j.settings?.medium==='drawn';if(P.drawn&&!P.look){P.look='none';P.lookAi=true;}
       if(!P.look&&!P.style.trim()){P.look=A.readLook(j.settings);P.lookAi=!!P.look;}
       P.picSaid=j.pictures;P.scores=null;P.notes='';P.style_en=String(j.style_en||P.style||'').slice(0,600);P.chars=(Array.isArray(j.characters)?j.characters:[]).slice(0,4).map(D.normChar);}
     P.scenes.push(...j.scenes.slice(0,to-from+1).map(s=>D.normScene(s,P.chars)));P.planLeft=P.scenes.length<total?{total}:null;await saveNow();paint();
@@ -405,7 +408,7 @@ async function exportProj(){await saveNow();const parts=['{"picbook_drama":1,"pr
 async function importProj(f){
   try{const j=JSON.parse(await f.text());if(!j.picbook_drama||!Array.isArray(j.project?.scenes))throw new Error('드라마 작품 파일이 아니다');
     const map={};for(const [k,u] of Object.entries(j.blobs||{}))if(/^data:(image|video|audio)\/[\w.+-]+;base64,/.test(u))map[k]=await putBlob(await (await fetch(u)).blob());
-    const q=j.project,p=blank();for(const k of ['title','idea','script','hook','notes','style','style_en','synopsis'])p[k]=String(q[k]||'').slice(0,20000);p.ori=q.ori==='landscape'?'landscape':'portrait';p.target=q.target>10&&q.target<=600?Math.round(q.target):0;p.shotSec=Math.max(4,Math.min(10,+q.shotSec||5));p.len=String(p.target||p.shotSec);p.oriSel=p.ori;p.music=String(q.music||'').slice(0,600);if(q.opt&&typeof q.opt==='object')for(const k of ['subs','title','music'])if(typeof q.opt[k]==='boolean')p.opt[k]=q.opt[k];if(D.TRANS[q.opt?.trans])p.opt.trans=q.opt.trans;if(Number.isInteger(q.seed))p.seed=q.seed;p.look=K.LOOKS[q.look]?q.look:'';p.vlog=q.vlog!==false;p.scores=q.scores?K.normScores(q.scores):null;
+    const q=j.project,p=blank();for(const k of ['title','idea','script','hook','notes','style','style_en','synopsis'])p[k]=String(q[k]||'').slice(0,20000);p.ori=q.ori==='landscape'?'landscape':'portrait';p.target=q.target>10&&q.target<=600?Math.round(q.target):0;p.shotSec=Math.max(4,Math.min(10,+q.shotSec||5));p.len=String(p.target||p.shotSec);p.oriSel=p.ori;p.music=String(q.music||'').slice(0,600);if(q.opt&&typeof q.opt==='object')for(const k of ['subs','title','music'])if(typeof q.opt[k]==='boolean')p.opt[k]=q.opt[k];if(D.TRANS[q.opt?.trans])p.opt.trans=q.opt.trans;if(Number.isInteger(q.seed))p.seed=q.seed;p.look=K.LOOKS[q.look]?q.look:'';p.drawn=q.drawn===true;p.vlog=q.vlog!==false;p.scores=q.scores?K.normScores(q.scores):null;
     const ids={};p.chars=(q.chars||[]).slice(0,8).map(c=>{const n=D.normChar(c);if(Number.isInteger(c.seed))n.seed=c.seed;n.sheet=map[c.sheet]||null;ids[c.id]=n.id;return n;});
     const take=(l,ex)=>(Array.isArray(l)?l:[]).filter(x=>map[x.k]).map(x=>({k:map[x.k],engine:String(x.engine||''),seed:x.seed,...ex(x)}));
     p.scenes=q.scenes.slice(0,200).map(s=>{const n=D.normScene({...s,characters:(s.characters||[]).map(i=>ids[i])},p.chars);n.seed=Number.isInteger(s.seed)?s.seed:null;n.stills=take(s.stills,x=>({up:!!x.up}));n.clips=take(s.clips,x=>({sec:+x.sec||5,w:+x.w||608,h:+x.h||896,luma:+x.luma||null,black:!!x.black,nar:!!x.nar,up:!!x.up,star:!!x.star,meta:x.meta&&typeof x.meta==='object'?x.meta:null,strip:(Array.isArray(x.strip)?x.strip:[]).slice(0,5).filter(y=>/^data:image\/jpeg;base64,/.test(y?.src)).map(y=>({t:+y.t||0,src:y.src,luma:+y.luma||0}))}));n.si=Math.min(s.si|0,Math.max(0,n.stills.length-1));n.ci=Math.min(s.ci|0,Math.max(0,n.clips.length-1));return n;});
@@ -622,7 +625,7 @@ function finishBox(){
   const go=btn('gs-go','🎬 한 편으로 합치기',makeFilm);go.id='vsCut';const p=mk('div','gs-prog'),i=mk('i');i.id='vsCutBar';p.append(i);const st=mk('div','vs-st');st.id='vsCutSt';w.append(r,r2,go,p,st);return w;}
 function setBox(c){
   const d=mk('details','gs-more');d.append(mk('summary','','⚙️ 세부 설정'));const g=mk('div','vs-set');
-  const s=(k,o)=>{const e=opts(mk('select','gs-in'),o,cfg()[k]);e.onchange=()=>{setCfg({[k]:e.value});P.scenes.forEach(paintMedia);bars();};return e;};
+  const s=(k,o)=>{const e=opts(mk('select','gs-in'),o,rawCfg()[k]);e.onchange=()=>{setCfg({[k]:e.value});P.scenes.forEach(paintMedia);bars();};return e;};
   const n=(k)=>{const e=mk('input','gs-in');e.type='number';e.min=0;e.step=.1;e.value=cfg()[k];e.style.width='80px';e.onchange=()=>{setCfg({[k]:Math.max(0,+e.value||0)});spentLine();};return e;};
   g.append(field('스틸 엔진',s('still',STILLS)),field('영상 엔진',s('video',VIDEOS)),field('영상 크기',s('size',Object.fromEntries(Object.entries(R.SIZES).map(([k,v])=>[k,`${v.name} ${v.portrait.join('×')}`])))),field('동시에',s('lanes',{1:'1개씩',2:'2개씩'})),field('한 번 상한 $',n('perRun')),field('이 창 전체 상한 $',n('perSession')),chk('움직임 안정화 (뛰기·회전을 잔잔한 동작으로)','calm'),chk('인물 시트를 영상에도 참조 (H3, 아직 실전 시험 전)','sheetRef'),chk('PC 연결 창이 켜져 있으면 PC ffmpeg로 합치기','usePc'));d.append(g);return d;}
 
@@ -644,4 +647,4 @@ rpBox();podBadge();
 if(pod.pod)toast('🖥️ 지난번에 켠 Pod 기록이 있다 — 위에서 꺼라');
 addEventListener('pbmode',e=>{if(e.detail==='video')boot().then(()=>{syncCur();});});
 if(document.body.classList.contains('mode-video'))boot();
-window.VS={pick,get AUTO(){return !!AUTO;},A,get P(){return P;},R,D,L,saveNow}; // 시험·점검용
+window.VS={pick,cfg,get AUTO(){return !!AUTO;},A,get P(){return P;},R,D,L,saveNow}; // 시험·점검용
