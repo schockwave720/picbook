@@ -97,15 +97,25 @@ async function gmDocx(f){
   if(!x)throw new Error('docx 본문이 없다');return gmXmlText(await x.async('string'));
 }
 let gmPdfLib=null;
-async function gmPdf(f){
+async function gmPdf(f,max=GM_MAT_MAX_TXT){
   if(!gmPdfLib){
     await new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';s.onload=res;s.onerror=()=>rej(new Error('PDF 해독기 로드 실패 — txt로 저장해서 올려라'));document.head.appendChild(s);});
     gmPdfLib=window.pdfjsLib;gmPdfLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
   }
   const doc=await gmPdfLib.getDocument({data:await f.arrayBuffer()}).promise;let out='';
-  for(let p=1;p<=doc.numPages&&out.length<GM_MAT_MAX_TXT*1.2;p++){const c=await(await doc.getPage(p)).getTextContent();out+=c.items.map(i=>i.str+(i.hasEOL?'\n':' ')).join('')+'\n';}
+  for(let p=1;p<=doc.numPages&&out.length<max*1.2;p++){const c=await(await doc.getPage(p)).getTextContent();out+=c.items.map(i=>i.str+(i.hasEOL?'\n':' ')).join('')+'\n';}
   if(!out.trim())throw new Error('PDF에 글자가 없다 (스캔본?) — 그림으로 올려라');
   return out;
+}
+// 문서 → 글. 잡지책·그림책·드라마 공통
+async function gmFileText(f,max=GM_MAT_MAX_TXT){
+  const ext=((f.name||'').split('.').pop()||'').toLowerCase();let text;
+  if(ext==='docx')text=await gmDocx(f);
+  else if(ext==='pdf'||f.type==='application/pdf')text=await gmPdf(f,max);
+  else if(/^(txt|md|markdown|csv|json|srt|html?|xml)$/.test(ext)||f.type.startsWith('text/')){text=await f.text();if(/^html?$/.test(ext))text=new DOMParser().parseFromString(text,'text/html').body.innerText;}
+  else throw new Error('못 읽는 형식 — 그림, txt, md, docx, pdf, html만');
+  text=text.replace(/\r/g,'').replace(/\n{3,}/g,'\n\n').trim();
+  if(!text)throw new Error('빈 문서');return text;
 }
 async function gsMatAdd(files){
   for(const f of files){
@@ -116,13 +126,7 @@ async function gsMatAdd(files){
         const url=await gmReadAsDataURL(f);const sm=await gmShrink(url);
         GS.mat.imgs.push({name:nm,url,base64:sm.base64,mimeType:sm.mimeType,w:sm.w,h:sm.h});
       } else {
-        let text;
-        if(ext==='docx')text=await gmDocx(f);
-        else if(ext==='pdf'||f.type==='application/pdf')text=await gmPdf(f);
-        else if(/^(txt|md|markdown|csv|json|srt|html?|xml)$/.test(ext)||f.type.startsWith('text/')){text=await f.text();if(/^html?$/.test(ext))text=new DOMParser().parseFromString(text,'text/html').body.innerText;}
-        else throw new Error('못 읽는 형식 — 그림, txt, md, docx, pdf, html만');
-        text=text.replace(/\r/g,'').replace(/\n{3,}/g,'\n\n').trim();
-        if(!text)throw new Error('빈 문서');
+        const text=await gmFileText(f);
         GS.mat.texts.push({name:nm,text});
       }
     }catch(e){showToast('❌ '+(f.name||'파일')+': '+e.message);}
