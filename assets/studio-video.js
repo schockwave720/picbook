@@ -138,7 +138,7 @@ async function pvLocal(url){ // 저장하기 쉽게 브라우저 안으로 가�
 function pvPlayer(src,p){
   const box=el('div','pv-done');const v=document.createElement('video');v.src=src;v.controls=true;v.loop=true;v.playsInline=true;v.autoplay=true;v.muted=true;
   PV_SRC.add(src);
-  const bar=el('div','pv-bar');bar.appendChild(el('span','','🎬 '+p.sec+'초 · '+PV_ENG[p.eng].name));
+  const bar=el('div','pv-bar');bar.appendChild(el('span','','🎥 '+({gk:'Grok Imagine (구독)',rp:'MiniMax H3 PRISM (RunPod)',ws:'MiniMax H3 (WaveSpeed)'}[p.eng]||p.eng)+' · '+p.sec+'초'));
   const snd=el('button','btn-sm','🔊 소리 켜기');snd.addEventListener('click',()=>{v.muted=!v.muted;v.play().catch(()=>{});});
   v.addEventListener('volumechange',()=>{snd.textContent=v.muted?'🔊 소리 켜기':'🔇 소리 끄기';});
   const sv=el('button','btn-sm','💾 영상 저장');sv.addEventListener('click',()=>{if(/^https:/.test(src)){window.open(src,'_blank','noopener');showToast('새 창의 영상에서 오른쪽 클릭 → 저장');}else askSave(src,p.fname);});

@@ -91,6 +91,7 @@ const RATE={ // 영상은 초당, 그림은 장당
   nai:{lo:0,hi:0,t:15},
   prism:{lo:.011,hi:.023,t:16},merge:{lo:.008,hi:.017,t:12},wan:{lo:.008,hi:.015,t:18},
   ws:{lo:.04,hi:.08,t:20,flat:1},xai:{lo:.02,hi:.05,t:15,flat:1},gk:{lo:0,hi:0,t:18,flat:1},
+  subgrok:{lo:0,hi:0,t:40,flat:1},subgemini:{lo:0,hi:0,t:50,flat:1},subgpt:{lo:0,hi:0,t:70,flat:1},
 };
 const COLD=150; // 잠든 GPU 깨우는 시간(초)
 export const VIDEO_ENGINES=['prism','merge','wan','ws','xai','gk'];
