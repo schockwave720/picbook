@@ -141,11 +141,11 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="assets/studio.css?v=20261228b">
-<link rel="stylesheet" href="assets/textfit.css?v=20261228b">
+<link rel="stylesheet" href="assets/studio.css?v=20261230a">
+<link rel="stylesheet" href="assets/textfit.css?v=20261230a">
 </head>
 <body>
-<nav class="pb-modes" id="pbModes"><button data-m="book" class="on">📖 그림책 <small>그림과 글 따로</small></button><button data-m="mag">📰 잡지책 <small>글씨가 그림 안에</small></button></nav>
+<nav class="pb-modes" id="pbModes"><button data-m="book" class="on">📖 그림책 <small>그림과 글 따로</small></button><button data-m="mag">📰 잡지책 <small>글씨가 그림 안에</small></button><button data-m="video">🎬 비디오·드라마 <small>그림이 움직인다</small></button></nav>
 <header class="gs-bar">
   <a class="gs-logo" href="../gitclaudeMag/" data-tbook="📖 그림책" data-hbook="./?mode=book">📰 잡지책</a>
   <span class="gs-sp"></span>
@@ -154,6 +154,7 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
   <button class="gs-btn" id="gsEngine" title="API 키 · 모델 붙여넣기 · NAI 세부 설정 · 화풍 사전 (picbook 엔진실)">⚙️ 엔진실</button>
 </header>
 
+<main id="vsRoot" class="vs" hidden></main>
 <main class="gs-main">
   <section class="gs-desk">
     <div class="gs-field">
@@ -310,6 +311,7 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
       <div style="display:flex;gap:5px;margin-top:4px;align-items:center;flex-wrap:wrap"><button class="btn-sm" id="ledgerPick">📂 파일 고르기</button><button class="btn-sm" id="ledgerClip">📋 클립보드에서 붙여넣기</button><input type="file" id="ledgerFile" style="display:none"><button class="btn-sm" id="ledgerGo" disabled>🔐 고른 키 금고에 잠그기</button></div>
       <div id="ledgerPreview" style="display:flex;flex-direction:column;gap:2px;margin-top:6px"></div>
     </div>
+    <div id="rpBox"></div>
     <div class="grid" id="apiWrap"></div>
   </div>
 </details>
@@ -650,7 +652,8 @@ const API_KEYS_CONFIG=[
   {id:'elevenlabs',label:'🔊 ElevenLabs (논평 읽어주기)',placeholder:'sk_...'},
   {id:'github',label:'🐙 GitHub (잡지책 🚀 발행 · contents:write 토큰)',placeholder:'github_pat_...'},
   {id:'venice',label:'🎭 Venice.ai (무검열 화가 · Lustify·Flux Uncensored)',placeholder:'키'},
-  {id:'runpod',label:'🏃 RunPod (서버리스 Z-Image · 성인 가능)',placeholder:'rpa_...'},
+  {id:'runpod',label:'🏃 RunPod (그림 + 비디오·드라마)',placeholder:'rpa_...'},
+  {id:'rpproxy',label:'🚪 RunPod 프록시 패스코드 (Cloudflare 쓸 때만)',placeholder:'PB_AUTH에 넣은 값'},
   {id:'poe',label:'🅿️ Poe (화가 · FLUX 2·Seedream·Ideogram 등)',placeholder:'키'},
   {id:'jev',label:'⚖️ TypeSafe Jev (보관만)',placeholder:'apikey...'},
   {id:'nari',label:'🗣️ Nari TTS (보관만)',placeholder:'sk-...'},
@@ -845,11 +848,17 @@ const SFW_RETRY='\nRETRY NOTE: your previous answer was refused or broken. Keep 
 
 async function callCurator(provKey,modelInfo,seed,signal,retryNote){
   const heat=heatMode();seed=(heat==='soft'?softenSeed(seed).text:seed)+(retryNote?(heat==='raw'?RAW_RETRY:retryNote):'');
-  const prov=PROVIDERS[provKey],key=getKey(prov.keyId);
-  if(!key)throw new Error(prov.name+' API 키 없음');
+  const prov=PROVIDERS[provKey];
+  if(!getKey(prov.keyId))throw new Error(prov.name+' API 키 없음');
   const sys=(typeof pbMode==='function'&&pbMode()==='mag')?buildMagPrompt():((typeof pbRefLaw==='function'?pbRefLaw(seed):'')+buildCuratorPrompt());
   const REFS=(typeof gmRefList==='function'?gmRefList():(refImage?[refImage]:[]));const useImg=REFS.length&&(modelInfo.vision||prov.vision);
   const userMsg=`SEED:\n${seed||'(reference image only)'}${REFS.length&&!useImg?'\n(A reference image was attached but this model cannot see images — interpret the text only.)':''}`;
+  return parseCuratorJSON(await llmRaw(provKey,modelInfo,sys,userMsg,useImg?REFS:[],signal));
+}
+// 텍스트 AI 한 번 부르기 — 지시문(sys)과 질문을 주면 답을 글자 그대로 돌려준다. 큐레이터와 드라마 콘티가 같이 쓴다
+async function llmRaw(provKey,modelInfo,sys,userMsg,REFS,signal){
+  const prov=PROVIDERS[provKey],key=getKey(prov.keyId),useImg=REFS.length>0;
+  if(!key)throw new Error(prov.name+' API 키 없음');
   let raw='';
   if(prov.apiType==='anthropic'){
     const content=[];if(useImg)REFS.forEach(R=>content.push({type:'image',source:{type:'base64',media_type:R.mimeType,data:R.base64}}));
@@ -891,7 +900,7 @@ async function callCurator(provKey,modelInfo,seed,signal,retryNote){
       if(d.error)throw new Error(d.error.message||JSON.stringify(d.error));raw=pick(d);}
     if(!raw.trim())throw new Error('빈 응답 (finish_reason: '+(d.choices?.[0]?.finish_reason||'?')+(d.choices?.[0]?.message?.refusal?' · refusal':'')+')');
   }
-  return parseCuratorJSON(raw);
+  return raw;
 }
 // 약한 모델(Mercury 등)이 흘리는 흔한 JSON 흠집 수선: 문자열 속 생 개행/탭, 후행 쉼표, 스마트 따옴표, 잘린 끝
 function repairJSON(t){
@@ -1102,7 +1111,7 @@ async function _genNAI(scene,model,wh,signal){
   if(!/very aesthetic|masterpiece|best quality/i.test(pos))pos=pos+', '+NAI_QUALITY;
   const learned=cfg.taste?tasteLearnedNeg():[];
   const negative=naiNegative(scene,cfg,learned);
-  const seed=Math.floor(Math.random()*4294967295),[width,height]=wh;
+  const seed=Number.isInteger(scene._seed)?scene._seed:Math.floor(Math.random()*4294967295),[width,height]=wh; // _seed: 드라마 인물 고정 시드
   let steps=Math.max(1,Math.min(50,parseInt(cfg.steps)||28));if(cfg.free)steps=Math.min(steps,28); // Opus 무료: 28스텝·1MP·1장
   const eco=model==='nai-diffusion-5-full-medium'; // V5 절약(Effort Medium): 14스텝·euler_a 고정, UC는 Heavy 고정이라 negative 무시됨
   if(eco)steps=14;
@@ -2228,18 +2237,19 @@ function init(){
 }
 init();
 </script>
-<script src="assets/modes.js?v=20261228b"></script>
-<script src="assets/desk.js?v=20261228b"></script>
-<script src="assets/book-ui.js?v=20261228b"></script>
-<script src="assets/textfit.js?v=20261228b"></script>
-<script src="assets/runpod-workflows.js?v=20261228b"></script>
-<script src="assets/studio-engines.js?v=20261228b"></script>
-<script src="assets/studio-mag.js?v=20261228b"></script>
-<script src="assets/studio-ui.js?v=20261228b"></script>
-<script src="assets/studio-mat.js?v=20261228b"></script>
-<script src="assets/studio-web.js?v=20261228b"></script>
-<script src="assets/studio-sub.js?v=20261228b"></script>
-<script src="assets/studio-link.js?v=20261228b"></script>
-<script src="assets/studio-video.js?v=20261228b"></script>
+<script src="assets/modes.js?v=20261230a"></script>
+<script src="assets/desk.js?v=20261230a"></script>
+<script src="assets/book-ui.js?v=20261230a"></script>
+<script src="assets/textfit.js?v=20261230a"></script>
+<script src="assets/runpod-workflows.js?v=20261230a"></script>
+<script src="assets/studio-engines.js?v=20261230a"></script>
+<script src="assets/studio-mag.js?v=20261230a"></script>
+<script src="assets/studio-ui.js?v=20261230a"></script>
+<script src="assets/studio-mat.js?v=20261230a"></script>
+<script src="assets/studio-web.js?v=20261230a"></script>
+<script src="assets/studio-sub.js?v=20261230a"></script>
+<script src="assets/studio-link.js?v=20261230a"></script>
+<script src="assets/studio-video.js?v=20261230a"></script>
+<script type="module" src="assets/video-studio.js?v=20261230a"></script>
 </body>
 </html>

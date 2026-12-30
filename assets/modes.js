@@ -1,9 +1,9 @@
-/* 📖 그림책 / 📰 잡지책 — 한 앱, 두 모드.
+/* 📖 그림책 / 📰 잡지책 / 🎬 비디오·드라마 — 한 앱, 세 모드. 비디오 화면은 assets/video-studio.js가 #vsRoot에 그린다.
    같은 엔진(편집장·화가·키 금고)을 쓰고, 화면과 편집장 지시문만 바뀐다.
    잡지책 모드가 엔진실 설정(수위·말투·씨앗)을 빌려 쓰면, 그림책으로 돌아올 때 원래 값으로 돌려놓는다. */
 const GM_SITE='../gitclaudeMag/'; // 걸림 잡지 리더·발행 호 (같은 origin)
 const PB_MODE_KEY='pb_mode';
-function pbMode(){return document.body.classList.contains('mode-mag')?'mag':'book';}
+function pbMode(){const c=document.body.classList;return c.contains('mode-mag')?'mag':c.contains('mode-video')?'video':'book';}
 const PB_SAVED={};
 const pbEngs=()=>[...document.querySelectorAll('#engineRoom input[name="imgEng"]:checked')].map(i=>i.value);
 function pbSetEngs(list){const w=new Set(list);document.querySelectorAll('#engineRoom input[name="imgEng"]').forEach(i=>{i.checked=w.has(i.value);i.closest('.opt')?.classList.toggle('sel',i.checked);});}
@@ -25,19 +25,20 @@ function pbLeaveMag(){
   document.body.classList.remove('gs-bare');
 }
 function pbSetMode(m,first){
-  m=m==='mag'?'mag':'book';const was=first?null:pbMode();if(was===m)return;
+  m=m==='mag'||m==='video'?m:'book';const was=first?null:pbMode();if(was===m)return;
   if(was==='book'&&typeof bkLeave==='function')bkLeave();
   if(was==='mag')pbLeaveMag();
-  document.body.classList.toggle('mode-mag',m==='mag');document.body.classList.toggle('mode-book',m==='book');
+  document.body.classList.toggle('mode-mag',m==='mag');document.body.classList.toggle('mode-book',m==='book');document.body.classList.toggle('mode-video',m==='video');
+  {const v=document.getElementById('vsRoot');if(v)v.hidden=m!=='video';}
   const er=document.getElementById('engineRoom');if(er)er.hidden=true;
   if(m==='mag')pbEnterMag();else if(first&&PB_SAVED.eng)pbSetEngs(PB_SAVED.eng);
-  document.title=m==='mag'?'📰 잡지책':'📖 그림책';
+  document.title=m==='mag'?'📰 잡지책':m==='video'?'🎬 비디오·드라마':'📖 그림책';
   document.querySelectorAll('#pbModes button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
   localStorage.setItem(PB_MODE_KEY,m);
   const u=new URL(location.href);if(u.searchParams.get('mode')!==m){u.searchParams.set('mode',m);history.replaceState(null,'',u);}
   if(typeof bkMode==='function')bkMode(m==='book');
   if(typeof gsEngines==='function'){gsEngines();gsCurators();}
-  scrollTo(0,0);
+  dispatchEvent(new CustomEvent('pbmode',{detail:m}));scrollTo(0,0);
 }
 const PB_BOOK_TITLE=document.title;
 function pbModesInit(){

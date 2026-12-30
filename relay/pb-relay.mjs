@@ -8,8 +8,9 @@ import http from 'node:http';
 import {spawn,execSync,execFile} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
+import {fileURLToPath,pathToFileURL} from 'node:url';
 
-const VERSION=4; // 2: Grok 영상 (/video) · 3: AI 5개 + 구독으로 그림 (/image) · 4: 먼저 켜진 옛 창을 밀어낸다
+const VERSION=5; // 2: Grok 영상 (/video) · 3: AI 5개 + 구독으로 그림 (/image) · 4: 먼저 켜진 옛 창을 밀어낸다 · 5: RunPod 중계 (/runpod) + 드라마 합치기 (/stitch)
 const PORT=Number(process.env.PB_RELAY_PORT||8787);
 const ORIGINS=new Set(['https://schockwave720.github.io',...(process.env.PB_RELAY_DEV_ORIGIN?[process.env.PB_RELAY_DEV_ORIGIN]:[])]);
 const WIN=process.platform==='win32';
@@ -178,14 +179,60 @@ Do not create new images and do not use other tools. If the tool refuses or fail
   console.log(`→ 🎬 Grok 영상 ${sec===10?10:6}초`);return id;
 }
 const dropJob=j=>{try{fs.rmSync(j.dir,{recursive:true,force:true});}catch{}};
-setInterval(()=>{for(const [k,j] of JOBS)if(j.status!=='running'&&Date.now()-j.t>12*3600e3){dropJob(j);JOBS.delete(k);}for(const [k,j] of PICS)if(Date.now()-j.t>3600e3)PICS.delete(k);},600e3).unref();
-for(const s of ['SIGINT','SIGTERM'])process.on(s,()=>{JOBS.forEach(dropJob);process.exit();});
+setInterval(()=>{for(const [k,j] of JOBS)if(j.status!=='running'&&Date.now()-j.t>12*3600e3){dropJob(j);JOBS.delete(k);}for(const [k,j] of CUTS)if(j.status!=='running'&&Date.now()-j.t>3*3600e3){wipe(j.dir);CUTS.delete(k);}for(const [k,j] of PICS)if(Date.now()-j.t>3600e3)PICS.delete(k);},600e3).unref();
+for(const s of ['SIGINT','SIGTERM'])process.on(s,()=>{JOBS.forEach(dropJob);CUTS.forEach(j=>{j.kill?.();wipe(j.dir);});process.exit();});
+
+// 🏃 RunPod 중계 — 브라우저 직통이 막힐 때만 쓴다. 키는 페이지가 보낸 헤더를 그대로 넘기고, 적지도 찍지도 않는다
+const RP_PATH=/^\/runpod(\/v2\/[a-z0-9-]{6,40}\/(?:run|status\/[\w-]{1,80}|cancel\/[\w-]{1,80}|health))$/i;
+const RP_API=process.env.PB_RUNPOD_API||'https://api.runpod.ai',RP_GQL=process.env.PB_RUNPOD_GQL||'https://api.runpod.io/graphql'; // 환경변수는 시험용
+async function runpod(req,res){
+  const m=RP_PATH.exec(req.url),url=m?RP_API+m[1]:req.url==='/runpod-gql'&&req.method==='POST'?RP_GQL:null;
+  if(!url)return json(res,404,{error:'없는 길'});
+  const auth=req.headers.authorization;if(!auth)return json(res,401,{error:'RunPod 키가 없다'});
+  try{
+    const body=req.method==='POST'?await readBody(req,60e6):undefined;
+    const r=await fetch(url,{method:req.method,headers:{Authorization:auth,'Content-Type':'application/json'},body,signal:AbortSignal.timeout(150e3)});
+    const b=Buffer.from(await r.arrayBuffer());res.writeHead(r.status,{'Content-Type':r.headers.get('content-type')||'application/json','Cache-Control':'no-store'});res.end(b);
+  }catch(e){json(res,502,{error:'RunPod에 연결이 안 된다'});}
+}
+function readBody(req,max){return new Promise((res,rej)=>{const a=[];let n=0;req.on('data',d=>{n+=d.length;if(n>max){req.destroy();rej(new Error('너무 크다'));}else a.push(d);});req.on('end',()=>res(Buffer.concat(a)));req.on('error',rej);});}
+
+// 🎞️ 드라마 합치기 — 이 PC의 ffmpeg로. 명령은 페이지가 보내지 않는다: 숫자와 파일 이름만 받아 여기서 짠다 (stitch-plan.mjs)
+const FFMPEG=has('ffmpeg');let PLAN=null;
+async function loadPlan(){ // 연결 파일은 pb-relay.mjs만 받아 오므로, 짝 파일은 여기서 받는다
+  if(PLAN||!FFMPEG)return PLAN;const here=path.dirname(fileURLToPath(import.meta.url)),f=path.join(here,'stitch-plan.mjs');
+  if(!process.env.PB_RELAY_DEV_ORIGIN)try{const r=await fetch('https://schockwave720.github.io/picbook/relay/stitch-plan.mjs',{signal:AbortSignal.timeout(8000)});if(r.ok){const t=await r.text();if(t.includes('export function buildPlan'))fs.writeFileSync(f,t);}}catch{}
+  try{PLAN=await import(pathToFileURL(f));}catch{}return PLAN;
+}
+const CUTS=new Map();const CUT_FILE=/^[a-z0-9_]{1,40}\.(mp4|webm|png|wav)$/;
+function ff(args,dir,job){return new Promise((res,rej)=>{const p=spawn('ffmpeg',['-hide_banner','-loglevel','error','-nostdin',...args],{cwd:dir,windowsHide:true});job.kill=()=>p.kill();
+  let err='';p.stderr.on('data',d=>err=(err+d).slice(-1500));p.on('error',rej);p.on('close',c=>c===0?res():rej(new Error('ffmpeg: '+err.trim().slice(-300))));});}
+async function cutRun(job,spec){
+  const {steps}=PLAN.buildPlan({...spec,preset:'veryfast',crf:18});
+  for(let i=0;i<steps.length;i++){if(job.gone)return;const s=steps[i];job.label=s.label;job.pct=i/steps.length;
+    for(const [n,t] of Object.entries(s.files||{}))fs.writeFileSync(path.join(job.dir,n),t);await ff(s.args,job.dir,job);}
+  job.status='done';job.pct=1;console.log(`← 🎞️ 드라마 완성 ${((Date.now()-job.t)/1000).toFixed(0)}초`);
+}
+async function stitch(req,res){
+  if(!await loadPlan())return json(res,501,{ok:false,error:'이 PC에 ffmpeg가 없다'});
+  if(req.method==='POST'&&req.url==='/stitch'){const id=randomUUID();CUTS.set(id,{status:'open',t:Date.now(),dir:tmp('pbcut-')});return json(res,200,{ok:true,id});}
+  const m=/^\/stitch\/([0-9a-f-]{36})(?:\/(run|stop|out\.mp4|file\/([a-z0-9_.]+)))?$/.exec(req.url),job=m&&CUTS.get(m[1]);if(!job)return json(res,404,{ok:false,error:'그 합치기 기록이 없다'});
+  const act=m[2]||'';
+  if(req.method==='POST'&&m[3]&&job.status==='open'){if(!CUT_FILE.test(m[3]))return json(res,400,{ok:false,error:'파일 이름이 이상하다'});
+    fs.writeFileSync(path.join(job.dir,m[3]),await readBody(req,600e6));return json(res,200,{ok:true});}
+  if(req.method==='POST'&&act==='run'&&job.status==='open'){const spec=JSON.parse(await readBody(req,5e6)||'{}');PLAN.checkSpec(spec);job.status='running';console.log(`→ 🎞️ 드라마 합치기 (${spec.clips.length}컷)`);
+    cutRun(job,spec).catch(e=>{if(job.gone)return;job.status='failed';job.error=e.message;console.log('✗ 🎞️ '+e.message.slice(0,200));});return json(res,200,{ok:true});}
+  if(req.method==='POST'&&act==='stop'){job.gone=true;job.kill?.();CUTS.delete(m[1]);setTimeout(()=>wipe(job.dir),500);return json(res,200,{ok:true});}
+  if(req.method==='GET'&&act==='out.mp4'&&job.status==='done'){const f=path.join(job.dir,'out.mp4');res.writeHead(200,{'Content-Type':'video/mp4','Content-Length':fs.statSync(f).size});return fs.createReadStream(f).pipe(res);}
+  if(req.method==='GET'&&!act)return json(res,200,{ok:true,status:job.status,label:job.label,pct:job.pct||0,error:job.error});
+  json(res,404,{ok:false,error:'없는 길'});
+}
 
 function cors(req,res){
   const o=req.headers.origin||'';
   if(!ORIGINS.has(o)){res.writeHead(403,{'Content-Type':'text/plain; charset=utf-8'});res.end('picbook 페이지에서 온 요청만 받는다');return false;}
   res.setHeader('Access-Control-Allow-Origin',o);res.setHeader('Vary','Origin');
-  res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');res.setHeader('Access-Control-Allow-Headers','Content-Type');
+  res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization, X-PB-Auth');
   res.setHeader('Access-Control-Allow-Private-Network','true');
   return true;
 }
@@ -205,7 +252,9 @@ const server=http.createServer((req,res)=>{
   if(!cors(req,res))return;
   if(req.method==='OPTIONS'){res.writeHead(204);return res.end();}
   if(req.method==='GET'&&req.url.startsWith('/status')){INST=installed();if(Date.now()-loginAt>60e3)checkLogins();
-    return json(res,200,{ok:true,v:VERSION,video:!!INST.grok,clis:Object.fromEntries(Object.entries(CLIS).map(([k,c])=>[k,{name:c.name,installed:INST[k],ok:INST[k]&&LOGIN[k]!==false,vision:c.vision,image:!!c.image}]))});}
+    return json(res,200,{ok:true,v:VERSION,video:!!INST.grok,runpod:true,stitch:!!PLAN,clis:Object.fromEntries(Object.entries(CLIS).map(([k,c])=>[k,{name:c.name,installed:INST[k],ok:INST[k]&&LOGIN[k]!==false,vision:c.vision,image:!!c.image}]))});}
+  if(req.url.startsWith('/runpod'))return void runpod(req,res);
+  if(req.url==='/stitch'||req.url.startsWith('/stitch/'))return void stitch(req,res).catch(e=>json(res,400,{ok:false,error:e.message}));
   if(req.method==='POST'&&req.url.startsWith('/ask')){
     let body='';req.on('data',d=>{body+=d;if(body.length>40e6)req.destroy();});
     req.on('end',async()=>{let killer=null;res.on('close',()=>{if(!res.writableEnded&&killer)killer();});
@@ -235,8 +284,9 @@ const server=http.createServer((req,res)=>{
 });
 server.listen(PORT,'127.0.0.1').on('listening',async()=>{
   console.log(`\n  📖 picbook 구독 중계 v${VERSION} — http://127.0.0.1:${PORT}\n`);
-  await checkLogins();
+  await Promise.all([checkLogins(),loadPlan()]);
   for(const [k,c] of Object.entries(CLIS))console.log(`   ${INST[k]&&LOGIN[k]!==false?'✅':'—'} ${c.name}${!INST[k]?'  (안 깔림)':LOGIN[k]===false?'  (로그인 안 됨)':''}`);
+  console.log(`   ${PLAN?'✅ 드라마 합치기 (이 PC의 ffmpeg)':'— 드라마 합치기: ffmpeg 없음 (브라우저가 대신 합친다)'}`);
   console.log('\n  이 창을 켜 둔 채로 그림책·잡지책에서 "💻 내 구독"을 고르면 된다. 끄려면 이 창을 닫아라.\n');
   openPage();
 }).on('error',async e=>{
