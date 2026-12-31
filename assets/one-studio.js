@@ -26,7 +26,8 @@ function oneInit(){
   const pages=document.createElement('select');pages.id='onePages';pages.className='gs-in';pages.onchange=oneLine;
   const look=document.createElement('select');look.id='oneLook';look.className='gs-in';look.append(new Option('그림체 알아서','auto'),new Option('그림','drawn'),new Option('실사','photo'));look.onchange=oneLine;
   const line=document.createElement('small');line.className='vs-cost';line.id='oneLine';const go=one$('gsGo');
-  row.append(clip,pages,look,line,go);box.append(one$('seed2'),one$('gsMat'),row,document.querySelector('.gs-desk .gs-prog'));
+  const neu=document.createElement('button');neu.type='button';neu.className='gs-btn';neu.id='oneNew';neu.textContent='🆕 새 작품';neu.title='적은 글과 올린 자료를 비우고 처음부터';neu.onclick=oneNew;
+  row.append(neu,clip,pages,look,line,go);box.append(one$('seed2'),one$('gsMat'),row,document.querySelector('.gs-desk .gs-prog'));
   one$('deskStash').append(...desk.children);desk.append(box); // 안 쓰는 칸도 버리지 않는다. 엔진이 값을 읽는다
 one$('deskFold')?.remove();
   box.ondragover=e=>{if([...e.dataTransfer.types].includes('Files')){e.preventDefault();box.classList.add('over');}};box.ondragleave=e=>{if(!box.contains(e.relatedTarget))box.classList.remove('over');};
@@ -34,6 +35,12 @@ one$('deskFold')?.remove();
   one$('seed2').addEventListener('input',oneLine);
   const base=go.onclick;go.onclick=async()=>{const run=pbMode()==='book'?isRunning:!!GS.run;if(run)return base();if(go._w)return;go._w=1;try{await oneGo(base);}finally{go._w=0;}};
   addEventListener('pbkind',e=>oneKind(e.detail));setInterval(()=>{if(pbMode()!=='video'&&!document.hidden)oneLine();},2500);
+}
+// 🆕 새 작품: 적는 칸과 올린 자료를 비운다. 나온 그림은 다음 것을 만들 때까지 남는다
+function oneNew(){
+  if(pbMode()==='book'?isRunning:GS.run){showToast('⏳ 만드는 중이다 — 끝나거나 멈춘 뒤에 눌러라');return;}
+  const ta=one$('seed2'),out=one$(pbMode()==='book'?'gallery':'gsOut');GS.mat.imgs.length=0;GS.mat.texts.length=0;gsMatRender();ta.value=one$('seed').value='';oneKind.text='';if('seed' in PB_SAVED)PB_SAVED.seed='';if('mag' in ta.dataset)ta.dataset.mag='';ta.dispatchEvent(new Event('input',{bubbles:true}));
+  one$('onePages').value='auto';one$('oneLook').value='auto';oneLine();ta.focus();showToast(out?.querySelector('img')?'🆕 새 종이다 — 밑의 그림은 다음 것을 만들 때까지 남는다':'🆕 새 종이다');
 }
 async function oneGo(base){
   if(!one$('seed2').value.trim()&&!gsMatHas()){showToast('무엇을 만들지 적거나 📎 자료를 올려라');one$('seed2').focus();return;}
