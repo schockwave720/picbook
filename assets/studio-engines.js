@@ -1,4 +1,4 @@
-/* 걸림 편집국 — 추가 화가 (RunPod Z-Image · Poe · Gemini 3.1 Flash Image)
+/* 걸림 편집국 — 추가 화가 (RunPod Z-Image · Gemini 3.1 Flash Image)
    picbook 본체의 xFetch / xJSON / findImg / getKey 를 그대로 쓴다. 키는 금고에서만 꺼낸다. */
 'use strict';
 // RunPod 서버리스 Z-Image Turbo (ComfyUI) — /run 넣고 /status 4초마다. 성인 가능
@@ -61,14 +61,6 @@ async function genRunpodVol(modelId,scene,ori,signal){
   return rpRun(RP_VOL_EP,wf,key,signal);
 }
 
-// Poe — 채팅 응답 속 그림 주소를 뽑는다. SFW 전용
-async function genPoe(scene,model,signal){
-  const key=getKey('poe');if(!key)throw new Error('Poe 키 필요 — 🔑 API 키 칸');
-  const d=await xJSON(await xFetch('https://api.poe.com/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({model,messages:[{role:'user',content:(scene.prompt_natural||scene.prompt_tags||'').slice(0,4000)}],stream:false})},'Poe',signal),'Poe');
-  const c=d?.choices?.[0]?.message?.content;const txt=Array.isArray(c)?c.map(p=>p.text||p.image_url?.url||'').join(' '):String(c||'');
-  const m=/(https?:\/\/[^\s)"'\]]+\.(?:png|jpe?g|webp)[^\s)"'\]]*)|(https?:\/\/[^\s)"'\]]+)|(data:image\/[^\s)"']+)/i.exec(txt);
-  const u=findImg(d)||(m&&(m[1]||m[3]||m[2]));if(!u)throw new Error('Poe: 응답에 그림이 없다 '+txt.slice(0,100));return u;
-}
 // 🔞 노골(상반신 노출)일 때는 성인 가능 화가로만 보낸다. 나머지는 그 카드만 건너뜀
 const GM_ADULT_OK=new Set(['nai','nai5c','nai45','nai45c','rpzimage','rpsemireal','rpprimelust','rpyogi','rpdirtymoss']); // 성인 = NovelAI·RunPod만
 function gmAdultOk(eng){if(GM_ADULT_OK.has(eng))return true;const x=(typeof xEngs==='function'?xEngs():[]).find(y=>y.id===eng);return !!(x&&x.kind==='nai');}

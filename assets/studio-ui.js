@@ -122,9 +122,10 @@ function gsPresets(){
   GS_PRESETS.forEach(p=>{if(seen.has(p.id))return;seen.add(p.id);if(!have.find(x=>x.id===p.id)){have.push({...p});add++;}});
   GSLS.set('presetsSeen',[...seen]);if(add){localStorage.setItem(XENG_KEY,JSON.stringify(have));xEngRender();}
 }
-function gsEngKey(v){if(v==='webpaint')return '';if(/^rp/.test(v))return 'runpod';if(/^poe/.test(v))return 'poe';if(v==='gemflash')return 'gemini';if(/^gm_venice/.test(v))return 'venice';if(/^nai/.test(v))return 'novelai';if(/^nanobana/.test(v))return 'gemini';if(/^gpt/.test(v))return 'openai';if(/^grok/.test(v))return 'xai';if(/^civ/.test(v))return 'civitai';if(v==='krea3')return 'krea';const x=(typeof xEngs==='function'?xEngs():[]).find(y=>y.id===v);return x?.keyId||'';}
+function gsEngKey(v){if(v==='webpaint')return '';if(/^rp/.test(v))return 'runpod';if(v==='gemflash')return 'gemini';if(/^gm_venice/.test(v))return 'venice';if(/^nai/.test(v))return 'novelai';if(/^nanobana/.test(v))return 'gemini';if(/^gpt/.test(v))return 'openai';if(/^grok/.test(v))return 'xai';if(/^civ/.test(v))return 'civitai';if(v==='krea3')return 'krea';const x=(typeof xEngs==='function'?xEngs():[]).find(y=>y.id===v);return x?.keyId||'';}
 function gsEngines(){
   const box=gs$('gsEngines');box.replaceChildren();const MAG=pbMode()==='mag';const want=new Set(GSLS.get('engines',['nai']));let last='';
+  if(want.size&&![...document.querySelectorAll('#engineRoom input[name="imgEng"]')].some(i=>want.has(i.value)))want.add('nai'); // 저장해 둔 화가가 전부 없어진 화가면 NovelAI로
   document.querySelectorAll('#engineRoom input[name="imgEng"]').forEach(inp=>{
     if(inp.value==='webpaint'){inp.checked=false;return;}
     const grid=inp.closest('.optgrid');const hd=(grid?.previousElementSibling?.textContent||'').replace(/\s+/g,' ').trim();
