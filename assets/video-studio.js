@@ -251,18 +251,19 @@ addEventListener('beforeunload',e=>{if(working()){e.preventDefault();e.returnVal
 
 // ── 콘티: 텍스트 AI에게 12장면씩
 let NOT=[];
-const cur=()=>{const c=$('#gsCurator')?.value==='auto'?dirCur(NOT):gsCurOf($('#gsCurator')?.value||'');if(!cfg().pay||c?.pid==='sub'&&c.cli!=='setup')return c;return gmSubCur(gmSubFirst()||'grok');};
+const subOnly=()=>(pbMode()==='video'||AUTO||planning||writing)&&cfg().pay; // '구독만'은 비디오 설정이다. 비디오가 뒤에서 돌 때도 지키고, 그림책·만화·잡지 글을 고칠 때만 안 따진다
+const cur=()=>{const c=$('#gsCurator')?.value==='auto'?dirCur(NOT):gsCurOf($('#gsCurator')?.value||'');if(!subOnly()||c?.pid==='sub'&&c.cli!=='setup')return c;return gmSubCur(gmSubFirst()||'grok');};
 const sees=c=>!!(c&&(c.model?.vision||c.prov?.vision));
 // 그림이 있는데 고른 텍스트 AI가 못 보면, 키가 있는 다른 AI를 빌린다
-function seer(c){if(sees(c))return c;const o=[...($('#gsCurator')?.options||[])].map(x=>gsCurOf(x.value)).find(x=>sees(x)&&x.pid!=='web'&&(!cfg().pay||x.pid==='sub')&&(x.pid==='sub'?GM_SUB.ok&&GM_SUB.clis[x.cli]?.ok:!!getKey(x.prov.keyId||x.pid)));
-  if(!o&&cfg().pay)throw new Error('연결된 구독 중에 그림을 볼 줄 아는 AI가 없다 — ChatGPT나 Claude 구독을 연결해라');
+function seer(c){if(sees(c))return c;const o=[...($('#gsCurator')?.options||[])].map(x=>gsCurOf(x.value)).find(x=>sees(x)&&x.pid!=='web'&&(!subOnly()||x.pid==='sub')&&(x.pid==='sub'?GM_SUB.ok&&GM_SUB.clis[x.cli]?.ok:!!getKey(x.prov.keyId||x.pid)));
+  if(!o&&subOnly())throw new Error('연결된 구독 중에 그림을 볼 줄 아는 AI가 없다 — ChatGPT나 Claude 구독을 연결해라');
   if(!o)throw new Error('지금 텍스트 AI는 그림을 못 본다 — Gemini나 OpenRouter 키를 넣어라');toast(`👁️ 그림은 ${o.model.name}가 본다`);return o;}
 async function refPics(){const out=[];for(const x of P.refs.imgs){const u=await urlOf(x.k);if(u)out.push(await gmShrink(u,1280));}return out;}
 let WHO='',LASTC=null;
 async function ask(sys,user,signal,pics=[]){
   const viaSub=async cli=>{if(!GM_SUB.clis[cli]?.ok)await gmSubStatus();if(!GM_SUB.ok||!GM_SUB.clis[cli]?.ok){gmSubSetup();throw new Error('💻 구독 연결이 꺼져 있다');}
     const r=await fetch(PB_RELAY+'/ask',{method:'POST',headers:{'Content-Type':'application/json'},signal,body:JSON.stringify({cli,prompt:sys+'\n\n'+user+'\n\nReply with the JSON object ONLY. Do not run commands or edit files.',images:pics.map(x=>`data:${x.mimeType};base64,${x.base64}`)})});const d=await r.json().catch(()=>({}));if(!d.ok)throw new Error(d.error||'구독 AI가 답을 안 했다');WHO=(GM_SUB_NAMES[cli]||cli)+' (구독)';return d.text;};
-  if($('#gsCurator')?.value==='auto'&&!cfg().pay)await vaultEnsure('감독을 뽑으려면 키 금고를 열어라');let c=cur();if(!c){deskKeys();throw new Error('글 쓰는 AI가 없다 — 키를 하나 넣어라');}if(pics.length&&!sees(c)){if(!cfg().pay)await vaultEnsure('그림을 보려면 키 금고를 열어라');c=seer(c);}
+  if($('#gsCurator')?.value==='auto'&&!subOnly())await vaultEnsure('감독을 뽑으려면 키 금고를 열어라');let c=cur();if(!c){deskKeys();throw new Error('글 쓰는 AI가 없다 — 키를 하나 넣어라');}if(pics.length&&!sees(c)){if(!subOnly())await vaultEnsure('그림을 보려면 키 금고를 열어라');c=seer(c);}
   LASTC=c;if(c.pid==='sub'){if(c.cli==='setup'){gmSubSetup();throw new Error('구독을 먼저 연결해라');}return viaSub(c.cli);}
   if(!await vaultEnsure('콘티를 짜려면 키 금고를 열어라'))throw new Error('금고가 잠겨 있다');
   if(!getKey(c.prov.keyId||c.pid)){if(c.pid==='gemini')gmFreeSetup();else deskKeys();throw new Error(c.prov.name+' 키가 없다');}

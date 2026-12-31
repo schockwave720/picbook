@@ -120,7 +120,7 @@ function oneEdit({title,pic,err,fields,text,draw,undo}){
 async function oneRewrite(scene,note){
   if(!note)return scene;if(!window.VS?.ask)throw new Error('아직 켜는 중이다 — 잠깐 뒤에 다시');
   const raw=await VS.ask('You edit one image prompt. Change exactly what the owner asks and keep everything else word for word: people, clothes, place, light, style. If the owner names an action, describe it happening, as body mechanics, first in prompt_natural. Everyone is a fictional adult; if the request sexualizes anyone who could read as a minor or a real named person, answer {"no":"이유"} instead. The text for the page is added later by the app, so no letters in the picture. Return JSON only: {"prompt_natural":"","prompt_tags":"","negative":"","characters":[]} with "characters" in the same shape as given.',
-    'CURRENT:\n'+JSON.stringify({prompt_natural:scene.prompt_natural,prompt_tags:scene.prompt_tags,negative:scene.negative||'',characters:scene.characters||[]})+'\n\nOWNER WANTS:\n'+note);
+    'CURRENT:\n'+JSON.stringify({prompt_natural:scene.prompt_natural,prompt_tags:scene.prompt_tags,negative:scene.negative||'',characters:scene.characters||[]})+'\n\nOWNER WANTS:\n'+note,new AbortController().signal);
   const a=raw.indexOf('{'),z=raw.lastIndexOf('}');let j;try{j=JSON.parse(repairJSON(raw.slice(a,z+1)));}catch(e){throw new Error('글 AI가 형식을 깼다 — 다시 눌러라');}
   if(j.no)throw new Error(j.no);if(!j.prompt_natural&&!j.prompt_tags)throw new Error('글 AI가 지시문을 안 줬다 — 다시 눌러라');
   const o={...scene};for(const k of ['prompt_natural','prompt_tags','negative'])if(typeof j[k]==='string'&&(j[k]||k==='negative'))o[k]=j[k];if(Array.isArray(j.characters)&&j.characters.length===(scene.characters||[]).length)o.characters=j.characters;return o;}
