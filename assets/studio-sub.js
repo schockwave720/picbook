@@ -111,5 +111,9 @@ function gmSubSetup(){
   m.hidden=false;
 }
 // 켜질 때 · 창으로 돌아올 때 중계 확인
-async function gmSubRefresh(){const was=JSON.stringify(GM_SUB);await gmSubStatus();if(JSON.stringify(GM_SUB)!==was){if(typeof gsCurators==='function')gsCurators();if(typeof gsEngines==='function'&&gs$('gsEngines'))gsEngines();}}
+async function gmSubRefresh(){const was=JSON.stringify(GM_SUB);await gmSubStatus();if(JSON.stringify(GM_SUB)!==was){if(typeof gsCurators==='function')gsCurators();if(typeof gsEngines==='function'&&gs$('gsEngines'))gsEngines();}gmSubOffNote();}
+// 구독 AI를 골라 뒀는데 중계가 꺼져 있으면, 다른 AI로 바뀐 걸 말없이 넘기지 않는다
+function gmSubOffNote(){const k=/^sub\|(\w+)$/.exec(GSLS.get('curator','')||'')?.[1],sel=gs$('gsCurator');if(!k||k==='setup'||!sel)return;
+  if(GM_SUB.clis[k]?.ok){gmSubOffNote.said=0;return;}if(gmSubOffNote.said)return;gmSubOffNote.said=1;
+  showToast(`💻 ${GM_SUB_NAMES[k]||k} 구독 연결이 꺼져 있다 — 지금은 ${sel.selectedOptions[0]?.textContent.trim()||'다른 AI'}가 쓴다. 구독으로 쓰려면 PC에서 연결 파일을 켜라`);}
 (function(){const go=()=>{gmSubRefresh();window.addEventListener('focus',()=>gmSubRefresh());};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',()=>setTimeout(go,200)):setTimeout(go,200);})();

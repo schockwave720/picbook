@@ -133,7 +133,8 @@ function deskDefaults(){
 function deskHidden(){try{return new Set(JSON.parse(localStorage.getItem('pb_cur_hidden')||'[]'));}catch(e){return new Set();}}
 // 📡 실제로 말이 오가는 텍스트 AI만 — OpenRouter·Cerebras(기본) 모델마다 1토큰짜리 인사
 const DESK_PROV=['openrouter','cerebras'];
-function deskAlive(){try{return JSON.parse(localStorage.getItem('pb_cur_alive')||'null')||{ts:0,bad:[],ok:[]};}catch(e){return {ts:0,bad:[],ok:[]};}}
+const DESK_ALIVE_V=2; // 판정법이 바뀌면 올린다 — 옛 방식이 억울하게 숨긴 모델을 풀어 준다
+function deskAlive(){try{const a=JSON.parse(localStorage.getItem('pb_cur_alive')||'null');if(a?.v===DESK_ALIVE_V)return a;}catch(e){}return {ts:0,bad:[],ok:[]};}
 function deskBad(){return new Set(deskAlive().bad||[]);}
 function deskCurStatus(){const st=dk$('deskCurSt');if(!st)return;const a=deskAlive();
   st.textContent=a.ts?`📶 ${new Date(a.ts).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})} 확인 · 응답 ${a.ok.length} · 먹통 숨김 ${a.bad.length}`:'📶 아직 연결 확인 전 — 📡를 눌러라';}
@@ -144,15 +145,16 @@ async function deskPing0(quiet){
     const key=getKey(P.keyId||pid);if(!key)continue;P.models.forEach(mm=>jobs.push({pid,m:mm.m,key,url:P.baseUrl}));}
   if(!jobs.length){if(!quiet)showToast('🔑 OpenRouter·Cerebras 키가 없거나 금고가 잠겼다');return null;}
   const res=[];let i=0;
-  const one=async j=>{try{const r=await fetchWithTimeout(j.url+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+j.key},body:JSON.stringify({model:j.m,messages:[{role:'user',content:'hi'}],max_tokens:1})},25000,undefined,0);
-      res.push({...j,st:r.status});}catch(e){res.push({...j,st:0});}};
+  const one=async j=>{try{const r=await fetchWithTimeout(j.url+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+j.key},body:JSON.stringify({model:j.m,messages:[{role:'user',content:'hi'}],...(j.pid==='cerebras'?{max_completion_tokens:64,reasoning_effort:'low'}:{max_tokens:1})})},25000,undefined,0);
+      let st=r.status;if(st===400){const d=await llmJson(r),m=String(d.error?.message||d.error||'');if(!/model/i.test(m)||!/not (a )?(valid|found|exist)|does not exist|invalid model|unknown model|no longer|deprecat/i.test(m)){st=299;console.warn('[연결 확인] '+j.m+': '+m.slice(0,200));}} // 400은 대개 인사말 모양 탓이지 모델이 죽은 게 아니다
+      res.push({...j,st});}catch(e){res.push({...j,st:0});}};
   await Promise.all(Array.from({length:5},async()=>{while(i<jobs.length){await one(jobs[i++]);}}));
   const auth=r=>[401,402,403].includes(r.st);
   // 한 회사가 전부 키·잔액 문제면 모델 탓이 아니다 — 숨기지 않고 알려만 준다
   const keyBad=new Set();Object.keys(PROVIDERS).forEach(pid=>{const rs=res.filter(r=>r.pid===pid);if(rs.length&&rs.every(auth))keyBad.add(pid);});
   const ok=res.filter(r=>r.st>=200&&r.st<300).map(r=>r.pid+'|'+r.m);
   const bad=res.filter(r=>!(r.st>=200&&r.st<300)&&!keyBad.has(r.pid)).map(r=>r.pid+'|'+r.m);
-  localStorage.setItem('pb_cur_alive',JSON.stringify({ts:Date.now(),ok,bad}));
+  localStorage.setItem('pb_cur_alive',JSON.stringify({v:DESK_ALIVE_V,ts:Date.now(),ok,bad}));
   if(typeof gsCurators==='function')gsCurators();deskCurStatus();
   if(!quiet||keyBad.size)showToast(`📡 응답 ${ok.length} · 먹통 숨김 ${bad.length}`+(keyBad.size?` · ⚠️ ${[...keyBad].map(p=>PROVIDERS[p].name).join(', ')} 키·잔액 문제`:''));
   return {ok,bad,keyBad:[...keyBad]};

@@ -1,7 +1,7 @@
 /* 🖥️ RunPod Pod 대량 모드 — GPU 한 대를 빌려 여러 컷을 연달아 찍고 반드시 끈다.
    브라우저는 SSH를 못 하므로, Pod 안에 작은 문지기(파이썬)를 띄운다. ComfyUI는 127.0.0.1에만 있고, 문지기는 이번에만 쓰는 암호를 아는 요청만 통과시킨다.
    끄는 장치는 셋: ① 일이 끝나면 이 페이지가 끈다 ② 시간 상한이 되면 문지기가 스스로 끈다 ③ 페이지가 닫혀 5분 동안 소식이 없으면 문지기가 스스로 끈다. */
-import {RpError,scrub,cleanProxy} from './runpod-client.js?v=20261231i';
+import {RpError,scrub,cleanProxy} from './runpod-client.js?v=20261231j';
 
 export const POD={name:'picbook-drama',image:'runpod/comfyui:4.1.0-comfyuiv0.46.0-cuda12.8',gpu:'NVIDIA RTX PRO 4500 Blackwell',dc:'EU-RO-1',volume:'6fzuhafjs2',rate:.72,boot:9*60,per:{prism:246,merge:144}}; // per = 5초 컷 하나의 실측 평균(초)
 export function podEstimate(n,engine,capMin){const need=POD.boot+n*(POD.per[engine]||246),cap=capMin*60,sec=Math.min(need,cap);return {need,sec,usd:sec/3600*POD.rate,fit:Math.max(0,Math.min(n,Math.floor((cap-POD.boot)/(POD.per[engine]||246))))};}
