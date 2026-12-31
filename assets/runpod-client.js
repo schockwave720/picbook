@@ -1,7 +1,7 @@
 /* 🏃 RunPod 클라이언트 — 서버리스 /run·/status·/cancel, H3 규격 보정, ComfyUI 작업표, 비용 추정·상한, 검정 프레임 검사.
    화면(DOM)을 모르는 순수 모듈이다. 키는 부를 때마다 밖에서 받아 헤더에만 싣는다 — 주소·로그·오류문에는 절대 안 남긴다. */
 
-export const DEFAULT_EP={h3:'gm0bxfxd4tm84l',wan:'axy40p82tp0921',zimage:'yz8615vlq4z14c'};
+export const DEFAULT_EP={h3:'gm0bxfxd4tm84l',wan:'axy40p82tp0921',zimage:'yz8615vlq4z14c',pvideo:'p-video'}; // p-video = RunPod이 돌리는 공용 모델 (내 GPU를 안 깨운다)
 export const RP_API='https://api.runpod.ai';
 
 // ── H3 규격: 가로·세로 32의 배수, 프레임 수 (n-5)%17==0, 24fps
@@ -20,7 +20,7 @@ export const SIZES={
 };
 export function sizeOf(size,ori){return (SIZES[size]||SIZES.base)[ori==='landscape'?'landscape':'portrait'];}
 // 모델이 실제로 내놓을 길이(초)
-export function realSec(engine,sec){return engine==='wan'?wanFrames(sec)/WAN_FPS:engine==='prism'||engine==='merge'?framesFor(sec)/H3_FPS:+sec||5;}
+export function realSec(engine,sec){return isPV(engine)?pvSeconds(sec):engine==='wan'?wanFrames(sec)/WAN_FPS:engine==='prism'||engine==='merge'?framesFor(sec)/H3_FPS:+sec||5;}
 
 // ── ComfyUI 작업표
 export const STILL_MODELS={
@@ -79,6 +79,10 @@ export function buildH3({model='prism',prompt,w,h,frames,seed,image='src.png',sh
     "15":{class_type:"CreateVideo",inputs:{images:["13",0],audio:["14",0],fps:H3_FPS}},
     "16":{class_type:"SaveVideo",inputs:{video:["15",0],filename_prefix:"video/picbook",format:"auto",codec:"auto"}}};
 }
+// ⚡ P-Video: 1~10초 정수, 720p, 소리 포함. 프롬프트를 제멋대로 부풀리면 자막을 박으니 끈다
+export const isPV=e=>e==='pvideo'||e==='pdraft';
+export function pvSeconds(sec){return Math.max(1,Math.min(10,Math.round(+sec||5)));}
+export function buildPVideo({image,prompt,sec,seed,draft=false}){return {prompt,image,duration:pvSeconds(sec),resolution:'720p',fps:24,draft:!!draft,save_audio:true,prompt_upsampling:false,...(Number.isInteger(seed)?{seed}:{})};}
 export function buildWanInput({imageB64,prompt,negative='',w,h,sec,seed}){ // gen2-wan22는 작업표가 아니라 전용 칸을 받는다. 소리 없음
   return {image_path:imageB64,prompt,negative_prompt:['text, watermark, static, blurry face, deformed hands, extra limbs',negative].filter(Boolean).join(', '),
     seed,cfg:2.0,width:snap32(w),height:snap32(h),length:wanFrames(sec),steps:10};
@@ -90,11 +94,11 @@ const RATE={ // 영상은 초당, 그림은 장당
   dirtymoss:{lo:.01,hi:.02,t:35},yogi:{lo:.01,hi:.02,t:35},primelust:{lo:.01,hi:.02,t:40},zimage:{lo:.004,hi:.01,t:12},
   nai:{lo:0,hi:0,t:15},
   prism:{lo:.011,hi:.023,t:16},merge:{lo:.008,hi:.017,t:12},wan:{lo:.008,hi:.015,t:18},
-  ws:{lo:.04,hi:.08,t:20,flat:1},xai:{lo:.02,hi:.05,t:15,flat:1},gk:{lo:0,hi:0,t:18,flat:1},
+  pvideo:{lo:.02,hi:.02,t:4,flat:1},pdraft:{lo:.005,hi:.005,t:3,flat:1},ws:{lo:.04,hi:.08,t:20,flat:1},xai:{lo:.02,hi:.05,t:15,flat:1},gk:{lo:0,hi:0,t:18,flat:1},
   subgrok:{lo:0,hi:0,t:40,flat:1},subgemini:{lo:0,hi:0,t:50,flat:1},subgpt:{lo:0,hi:0,t:70,flat:1},
 };
 const COLD=150; // 잠든 GPU 깨우는 시간(초)
-export const VIDEO_ENGINES=['prism','merge','wan','ws','xai','gk'];
+export const VIDEO_ENGINES=['prism','merge','wan','pvideo','pdraft','ws','xai','gk'];
 export function isVideo(engine){return VIDEO_ENGINES.includes(engine);}
 export function estimate(items,{lanes=1,cold=true}={}){ // items: [{engine,sec,w,h}]
   let lo=0,hi=0,t=0,rp=false;
@@ -167,9 +171,11 @@ export function pickOutput(o,kind){
   if(!o)return null;
   if(typeof o==='string'){const s=o.trim();if(/^https:\/\//.test(s)||/^data:(image|video)\//.test(s))return s;return s.length>1000?`data:${kind==='video'?'video/mp4':'image/png'};base64,`+s:null;}
   const lists=kind==='video'?[o.videos,o.gifs,o.images]:[o.images];
-  for(const v of [kind==='video'?o.video:o.image,o.video_url,o.image_url,o.url,o.data,...lists.flatMap(a=>Array.isArray(a)?a:[])]){const r=v&&pickOutput(v,kind);if(r)return r;}
+  for(const v of [kind==='video'?o.video:o.image,o.result,o.video_url,o.image_url,o.url,o.data,...lists.flatMap(a=>Array.isArray(a)?a:[])]){const r=v&&pickOutput(v,kind);if(r)return r;}
   return null;
 }
+// P-Video 완성본은 브라우저가 바로 못 받는다(CORS) → 중계가 받아 줄 길. 다른 주소면 null
+export function pvFile(url){const m=/^https:\/\/image\.runpod\.ai(\/p-video\/[\w-]{1,80}\/result\.mp4)(?:\?.*)?$/.exec(String(url||''));return m?'/rpfile'+m[1]:null;}
 export async function toBlob(src,mime){const b=await (await fetch(src)).blob();
   const h=new Uint8Array(await b.slice(0,12).arrayBuffer());const mp4=String.fromCharCode(...h.slice(4,8))==='ftyp';
   if(mime==='video/mp4'&&!mp4&&!(h[0]===0x1a&&h[1]===0x45))throw new RpError('failed','받은 파일이 영상이 아니다');
