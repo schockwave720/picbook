@@ -1,10 +1,13 @@
 // picbook → RunPod 중계 (Cloudflare Worker, 무료 플랜). 이 파일을 통째로 복사해 붙이고 Deploy.
+//   /rpfile/p-video/…/result.mp4 → https://image.runpod.ai/… (P-Video 완성본)
 //   /runpod/v2/…  → https://api.runpod.ai/v2/…      /runpod-gql → https://api.runpod.io/graphql
 // 비밀값(선택, Settings → Variables and Secrets):
 //   PB_AUTH        = 내가 정한 패스코드. 넣으면 이 패스코드를 아는 브라우저만 쓸 수 있다
 //   RUNPOD_API_KEY = RunPod 키를 브라우저 대신 여기 둘 때. PB_AUTH가 있어야만 쓰인다 (없으면 남이 내 돈을 쓴다)
 const ORIGINS = ['https://schockwave720.github.io'];
 const PATH = /^\/runpod(\/v2\/[a-z0-9-]{6,40}\/(?:run|status\/[\w-]{1,80}|cancel\/[\w-]{1,80}|health))$/i;
+
+const FILE = /^\/rpfile(\/p-video\/[\w-]{1,80}\/result\.mp4)$/;
 
 const same = (a, b) => { // 글자를 끝까지 비교 — 시간차로 패스코드를 못 맞히게
   const x = new TextEncoder().encode(a), y = new TextEncoder().encode(b);
@@ -29,6 +32,13 @@ export default {
     if (env.PB_AUTH && !same(req.headers.get('X-PB-Auth') || '', env.PB_AUTH)) return say(401, '프록시 패스코드가 틀렸다');
 
     const path = new URL(req.url).pathname, m = PATH.exec(path);
+    const file = req.method === 'GET' && FILE.exec(path);
+    if (file) {
+      try {
+        const r = await fetch('https://image.runpod.ai' + file[1], { redirect: 'manual', headers: {} });
+        return new Response(r.body, { status: r.status, headers: { ...cors, 'Content-Type': 'video/mp4', 'Cache-Control': 'no-store' } });
+      } catch (e) { return say(502, 'RunPod에서 영상을 못 받았다'); }
+    }
     const target = m ? 'https://api.runpod.ai' + m[1] : path === '/runpod-gql' && req.method === 'POST' ? 'https://api.runpod.io/graphql' : null;
     if (!target) return say(404, '없는 길');
 

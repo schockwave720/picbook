@@ -1,14 +1,14 @@
 /* 🎬 비디오·드라마 스튜디오 — 이야기 → 콘티 → 스틸 확정 → 영상 → 한 편.
    그림책 본체의 텍스트 AI(llmRaw·구독 중계), 화가(genNAI), 영상 엔진(pvStartWS·pvStartGK), 키 금고(getKey)를 그대로 빌려 쓴다.
    돈 낸 결과물은 받자마자 IndexedDB에 넣고, 작업 번호도 적어 둔다 → 새로고침해도 이어받는다. */
-import * as R from './runpod-client.js?v=20261231e';
-import * as D from './drama-prompts.js?v=20261231e';
-import * as G from './camera-grammar.js?v=20261231e';
-import * as K from './drama-director.js?v=20261231e';
-import * as L from './cine-lint.js?v=20261231e';
-import * as A from './drama-auto.js?v=20261231e';
-import {POD,PodRunner,podEstimate,NEED_PROXY} from './runpod-pod.js?v=20261231e';
-import {speechLines,arrange,stitch,ttsGemini,ttsEleven,musicGemini,musicEleven,MUSIC_USD,voiceFor,toSrt} from './drama-stitcher.js?v=20261231e';
+import * as R from './runpod-client.js?v=20261231f';
+import * as D from './drama-prompts.js?v=20261231f';
+import * as G from './camera-grammar.js?v=20261231f';
+import * as K from './drama-director.js?v=20261231f';
+import * as L from './cine-lint.js?v=20261231f';
+import * as A from './drama-auto.js?v=20261231f';
+import {POD,PodRunner,podEstimate,NEED_PROXY} from './runpod-pod.js?v=20261231f';
+import {speechLines,arrange,stitch,ttsGemini,ttsEleven,musicGemini,musicEleven,MUSIC_USD,voiceFor,toSrt} from './drama-stitcher.js?v=20261231f';
 
 const $=(s,r=document)=>r.querySelector(s),root=$('#vsRoot');
 const mk=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
@@ -35,9 +35,9 @@ const rp=new R.RunpodClient({auth,proxy:()=>cfg().proxy,pollMs:window.VS_POLL_MS
 const pod=new PodRunner({auth,proxy:()=>cfg().proxy,relay:async()=>{try{const d=await (await fetch(PB_RELAY+'/status',{signal:AbortSignal.timeout(1500),cache:'no-store'})).json();return d.runpod?PB_RELAY:'';}catch(e){return '';}},onState:()=>podBadge(),...(window.VS_POD||{})});
 const guard=()=>new R.SpendGuard({perRun:cfg().perRun,perSession:cfg().perSession,load:()=>sessionStorage.getItem('pb_vs_spent'),save:v=>sessionStorage.setItem('pb_vs_spent',v)});
 const STILLS={auto:'알아서 — 그림체는 NovelAI, 실사는 RunPod',dirtymoss:'🏃 Dirty-Moss V2 — 실사·영화',zimage:'🏃 Z-Image — 제일 빠르고 쌈',yogi:'🏃 Yogi MOSS — 실사',primelust:'🏃 PrimeLust MOSS — 화보',nai:'🎨 NovelAI V5 — 그림체',subgrok:'💻 내 Grok 구독 (0원)',subgemini:'💻 내 Gemini 구독 (0원)',subgpt:'💻 내 ChatGPT 구독 (0원)'};
-const VIDEOS={merge:'🏃 H3 Merge — 빠르고 쌈·소리 (기본)',prism:'🏃 H3 PRISM — 느리고 비쌈·소리',gk:'💻 내 Grok 구독 (0원)',flow:'💻 Google Flow (손으로 옮긴다)',xai:'🤖 Grok 영상 API',ws:'🌊 WaveSpeed H3 — 비상용'};
+const VIDEOS={merge:'🏃 H3 Merge — 빠르고 쌈·소리 (기본)',pvideo:'⚡ P-Video — 20초면 나온다·대사 없는 컷용',pdraft:'⚡ P-Video 초벌 — 제일 싸다·움직임 확인용',prism:'🏃 H3 PRISM — 느리고 비쌈·소리',gk:'💻 내 Grok 구독 (0원)',flow:'💻 Google Flow (손으로 옮긴다)',xai:'🤖 Grok 영상 API',ws:'🌊 WaveSpeed H3 — 비상용'};
 // 결과물 아래에 작게 적는 이름: 글 AI → 그림 모델 → 영상 모델
-const MADE={dirtymoss:'Dirty-Moss V2',zimage:'Z-Image Turbo',yogi:'Yogi MOSS',primelust:'PrimeLust MOSS',nai:'NovelAI V5',subgrok:'Grok Imagine',subgemini:'Gemini',subgpt:'ChatGPT',prism:'MiniMax H3 PRISM',merge:'MiniMax H3 Merge',wan:'Wan 2.2',gk:'Grok Imagine',flow:'Google Flow',xai:'Grok Imagine API',ws:'MiniMax H3 (WaveSpeed)',upload:'직접 올림'};
+const MADE={dirtymoss:'Dirty-Moss V2',zimage:'Z-Image Turbo',yogi:'Yogi MOSS',primelust:'PrimeLust MOSS',nai:'NovelAI V5',subgrok:'Grok Imagine',subgemini:'Gemini',subgpt:'ChatGPT',prism:'MiniMax H3 PRISM',merge:'MiniMax H3 Merge',pvideo:'P-Video',pdraft:'P-Video 초벌',wan:'Wan 2.2',gk:'Grok Imagine',flow:'Google Flow',xai:'Grok Imagine API',ws:'MiniMax H3 (WaveSpeed)',upload:'직접 올림'};
 const nameOf=e=>MADE[e]||(typeof engLabel==='function'?engLabel(e):e);
 const uniq=l=>[...new Set(l.filter(Boolean))].join(', ');
 function madeBy(list){const st=uniq(list.map(s=>still(s)&&nameOf(still(s).engine))),cl=uniq(list.map(s=>clip(s)&&nameOf(clip(s).engine)));return [P.by&&`✍️ ${P.by}`,P.byDir&&P.byDir!==P.by&&`🎬 감독 ${P.byDir}`,st&&`🖼️ ${st}`,cl&&`🎥 ${cl}`].filter(Boolean).join(' · ');}
@@ -82,6 +82,7 @@ async function ready(engine){
   if(SUBS.includes(engine)){await gmSubStatus();if(!subOn(engine)){gmSubSetup();throw new Error(`${STILLS[engine].split(' (')[0].slice(3)} 연결이 꺼져 있다 — 열린 창대로 켜라`);}if(GM_SUB.v<6){gmSubSetup();throw new Error('연결 창이 옛 버전이다 — 검은 창을 닫고 연결 파일을 다시 더블클릭해라');}return;}
   if(engine==='gk'){const s=await gmSubStatus();if(!s.ok||!s.clis.grok?.ok){gmSubSetup();throw new Error('Grok 구독 연결이 꺼져 있다 — 열린 창대로 켜라');}return;}
   if(!await vaultEnsure('만들려면 키 금고를 열어라'))throw new Error('금고가 잠겨 있다');
+  if(R.isPV(engine)&&!await pvHost()){gmSubSetup();throw new Error(PV_NEED());}
   const id=isRp(engine)?'runpod':needKey[engine];
   if(!getKey(id)&&!(id==='runpod'&&cfg().proxy&&getKey('rpproxy'))){deskKeys();throw new Error((API_KEYS_CONFIG.find(k=>k.id===id)?.label.split('(')[0].trim()||id)+' 키가 없다 — 열린 창에 넣고 다시 눌러라');}
 }
@@ -96,6 +97,7 @@ function pick(kind,s,engine){
   if((sf.minor||up&&sf.adult)&&isRp(engine)){const alt=filtered();
     if(!alt)throw new Error(`${sf.minor?`미성년이 나오는 장면("${sf.word}")`:'올린 사진의 야한 장면'}은 검열 있는 엔진으로만 만든다 — Grok 구독이나 xAI 키가 필요하다`);
     return {engine:alt,minor:sf.minor,moved:true};}
+  if(R.isPV(engine)&&sf.adult)return {engine:'merge',minor:false,h3:true}; // 남의 서버로는 야한 장면을 안 보낸다 → 내 RunPod의 H3
   return {engine,minor:sf.minor||up}; // 올린 사진은 옷차림 그대로
 }
 const estItem=(kind,s,engine)=>{const [w,h]=R.sizeOf(cfg().size,P.ori);return {engine,sec:s.duration_sec+(kind==='video'?leadOf(s,engine):0),w,h};};
@@ -104,6 +106,7 @@ function costOf(kind,list){return R.estimate(list.map(s=>{let e=cfg()[kind==='st
 
 // ── 만들기
 async function cropPng(blob,w,h){const i=await createImageBitmap(blob),c=document.createElement('canvas');c.width=w;c.height=h;const k=Math.max(w/i.width,h/i.height),x=c.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(i,(w-i.width*k)/2,(h-i.height*k)/2,i.width*k,i.height*k);i.close();return new Promise(r=>c.toBlob(r,'image/png'));}
+const jpgUrl=async(b,w,h)=>{const i=await createImageBitmap(await cropPng(b,w,h)),c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(i,0,0);i.close();return c.toDataURL('image/jpeg',.92);};
 const b64=async b=>(await pvB64(b)).replace(/^data:[^,]+,/,'');
 const jobSet=async(s,j)=>{s.job=j;await saveNow();};
 // 얼굴 기준 그림: 그 사람 혼자 나온 스틸 중 얼굴이 제일 잘 보이는 것. 새로 사지 않고 이미 뽑은 것을 쓴다. 올린 사진은 안 쓴다
@@ -128,10 +131,10 @@ async function takeStill(s,signal,tick){const j=s.job,d=await rp.wait(j.ep,j.id,
 const paid=e=>{guard().add((e.lo+e.hi)/2);spentLine();};
 const native=()=>['off','web','auto'].includes(cfg().tts); // 대사를 영상 AI가 직접 말한다
 // 내레이션: Gemini 목소리로 따로 읽을 수 있으면 그쪽, 아니거나 대사와 섞인 컷이면 영상 AI가 읽는다
-const bakeNar=(s,e)=>native()&&e!=='wan'&&!!s.narrator_ko&&!(cfg().tts==='auto'&&getKey('gemini')&&!s.dialogue_ko);
+const bakeNar=(s,e)=>native()&&e!=='wan'&&!R.isPV(e)&&!!s.narrator_ko&&!(cfg().tts==='auto'&&getKey('gemini')&&!s.dialogue_ko);
 const musicKey=()=>!cfg().pay&&!!(getKey('gemini')||getKey('elevenlabs'));
 const scored=()=>P.opt?.music!==false&&!!(P.bgm||P.auto&&P.target&&musicKey());
-function clipPrompt(s,minor,sheet=false,engine=cfg().video){return D.motionPrompt(s,P,{calm:cfg().calm,minor,sheet,speak:native(),nar:bakeNar(s,engine),scored:scored(),h3:isH3(engine)});}
+function clipPrompt(s,minor,sheet=false,engine=cfg().video){return D.motionPrompt(s,P,{calm:cfg().calm,minor,sheet,speak:native()&&!R.isPV(engine),nar:bakeNar(s,engine),scored:scored(),h3:isH3(engine)});}
 const META=['action_en','still_prompt','motion_prompt','shot','angle','lens','rel','cam','acting'];
 const metaOf=s=>({...JSON.parse(JSON.stringify(Object.fromEntries(META.map(k=>[k,s[k]])))),stillSeed:still(s)?.seed??null});
 async function makeClip(s,{engine,minor,plain},signal,tick){
@@ -140,7 +143,9 @@ async function makeClip(s,{engine,minor,plain},signal,tick){
   const [w,h]=R.sizeOf(cfg().size,P.ori),png=await cropPng(src,w,h),cast=D.castOf(s,P.chars),solo1=isH3(engine)&&cast.length===1&&!plain,sheet0=solo1&&cfg().sheetRef?cast[0].sheet:null,near=!sheet0&&solo1&&['cowboy','mfs','full','est'].includes(s.shot)&&s.angle!=='behind'?anchorOf(s,{close:true}):null,sheetK=sheet0||(near?still(near).k:null),lead=leadOf(s,engine), // 멀리 찍은 컷은 얼굴이 뭉개진다 → 가까운 컷의 얼굴을 같이 보여 준다
     prompt=clipPrompt(s,minor,!!sheetK,engine),seed=Number.isInteger(s.vseed)?s.vseed:D.newSeed(),est=R.estimate([estItem('video',s,engine)],{cold:false});
   const job={kind:'video',engine,seed,sec:s.duration_sec,w,h,ts:Date.now(),nar:bakeNar(s,engine),lead,meta:metaOf(s)};tick('그림 보내는 중');s.vseed=null;
-  if(isRp(engine)){job.ep=epOf(engine==='wan'?'wan':'h3');const image=await b64(png);
+  if(R.isPV(engine)){job.ep=R.DEFAULT_EP.pvideo;const [W,H]=P.ori==='landscape'?[1280,720]:[720,1280];job.w=W;job.h=H;
+    job.id=await rp.run(job.ep,R.buildPVideo({image:await jpgUrl(src,W,H),prompt,sec:s.duration_sec,seed,draft:engine==='pdraft'}));}
+  else if(isRp(engine)){job.ep=epOf(engine==='wan'?'wan':'h3');const image=await b64(png);
     job.id=await rp.run(job.ep,engine==='wan'?R.buildWanInput({imageB64:image,prompt,negative:minor?'nsfw':R.NEG_NO_MINOR,w,h,sec:s.duration_sec,seed}):{workflow:R.buildH3({model:engine,prompt,w,h,frames:R.framesFor(s.duration_sec+lead),seed,sheet:sheetK?'sheet.png':null,...(near?{sheetNote:'shows the same person up close, for face and outfit only'}:{})}),images:[{name:'src.png',image},...(sheetK?[{name:'sheet.png',image:await b64(await getBlob(sheetK))}]:[])]});}
   else if(engine==='ws'){job.id=await pvStartWS({src:await pvB64(png)},PV_WS_STD,prompt,Math.max(5,s.duration_sec),getKey('wavespeed'));}
   else if(engine==='gk'){job.id=await pvStartGK({src:await pvB64(png)},prompt,s.duration_sec>=7?10:6);}
@@ -148,9 +153,14 @@ async function makeClip(s,{engine,minor,plain},signal,tick){
   paid(est);await jobSet(s,job);return takeClip(s,signal,tick);
 }
 async function xaiCall(path,o={}){let r;try{r=await fetch('https://api.x.ai/v1/videos/'+path,{...o,headers:{Authorization:'Bearer '+getKey('xai'),'Content-Type':'application/json'}});}catch(e){throw new Error('Grok 영상 API에 연결이 안 된다 — 브라우저 직통이 막혔을 수 있다');}return xJSON(r,'Grok 영상');}
+// ⚡ P-Video 완성본을 받아 줄 중계 주소. 돈 내기 전에 먼저 확인한다
+async function pvHost(){let px='';try{px=R.cleanProxy(cfg().proxy);}catch(e){}if(px)return {base:px,h:getKey('rpproxy')?{'X-PB-Auth':getKey('rpproxy')}:{}};await gmSubStatus();return GM_SUB.ok&&GM_SUB.v>=7?{base:PB_RELAY,h:{}}:null;}
+const PV_NEED=()=>GM_SUB.ok&&GM_SUB.v<7?'연결 창이 옛 버전이다 — 검은 창을 닫고 연결 파일을 다시 더블클릭해라':'P-Video는 PC 연결 창이 켜져 있어야 영상을 받아 온다 — 연결 파일을 더블클릭해라';
+async function pvGrab(url){const f=R.pvFile(url);if(!f)return R.toBlob(url,'video/mp4');const h=await pvHost();if(!h)throw new Error(PV_NEED());
+  const r=await fetch(h.base+f,{headers:h.h,cache:'no-store'});if(r.status===404)throw new R.RpError('gone','영상이 지워졌다 (RunPod은 7일만 보관한다)');if(!r.ok)throw new Error('중계가 영상을 못 받았다');const b=await r.blob();if(b.size<1000)throw new Error('받은 영상이 비었다');return new Blob([b],{type:'video/mp4'});}
 async function takeClip(s,signal,tick){
-  const j=s.job;let url;
-  if(j.ep){const d=await rp.wait(j.ep,j.id,{signal,since:j.ts,onTick:t=>tick(`${t.state==='IN_QUEUE'?'GPU 깨우는 중':'찍는 중'} ${t.sec}초`)});url=R.pickOutput(d.output,'video');if(!url)throw new R.RpError('failed','끝났다는데 영상이 없다');}
+  const j=s.job;let url=j.url;
+  if(url);else if(j.ep){const d=await rp.wait(j.ep,j.id,{signal,since:j.ts,onTick:t=>tick(`${t.state==='IN_QUEUE'?'GPU 깨우는 중':'찍는 중'} ${t.sec}초`)});url=R.pickOutput(d.output,'video');if(!url)throw new R.RpError('failed','끝났다는데 영상이 없다');if(R.isPV(j.engine)){j.url=url;await saveNow();}}
   else{let miss=0;for(;;){
       if(signal.aborted){const e=new Error('기다리기를 멈췄다 — 이 회사는 취소를 안 받는다. 이어받기로 결과를 받을 수 있다');e.keep=1;throw e;}
       if(Date.now()-j.ts>25*60e3){const e=new Error('25분이 지나도 안 끝났다');e.keep=1;throw e;}
@@ -158,7 +168,7 @@ async function takeClip(s,signal,tick){
         else url=await pvOnce({id:j.id,eng:j.engine},getKey(needKey[j.engine]||''));miss=0;}
       catch(e){if(e instanceof PvDead)throw new R.RpError('failed',e.message);if(e.auth||++miss>=8){e.keep=1;throw e;}}
       if(url)break;tick(`찍는 중 ${Math.round((Date.now()-j.ts)/1000)}초`);await new Promise(r=>setTimeout(r,window.VS_POLL_MS||4000));}}
-  tick('받는 중');let blob;try{blob=await R.toBlob(url,'video/mp4');}catch(e){if(!(e instanceof R.RpError)){e=new Error('영상은 됐는데 내려받기가 막혔다 — 이어받기를 눌러라');e.keep=1;}throw e;}
+  tick('받는 중');let blob;try{blob=await pvGrab(url);}catch(e){if(!(e instanceof R.RpError)){e=new Error('영상은 됐는데 내려받기가 막혔다 — '+(R.isPV(j.engine)?e.message+'. 그다음 ':'')+'이어받기를 눌러라');e.keep=1;}throw e;}
   return {blob,engine:j.engine,seed:j.seed,meta:j.meta,nar:j.nar,lead:j.lead||0};
 }
 async function addStill(s,r,extra={}){const k=await putBlob(r.blob);s.stills.push({k,engine:r.engine,seed:r.seed,...(r.ref?{ref:true}:{}),...extra});s.si=s.stills.length-1;s.dirty=s.clips.length?{clip:true}:null;s.job=null;s.err=null;await saveNow();paintMedia(s);bars();}
@@ -209,7 +219,7 @@ async function order(kind,list,{engine,reseed}={}){
     const est=R.estimate(plan.map(p=>estItem(kind,p.s,p.engine)),{lanes:R.lanesFor(plan.length,cfg().lanes)});
     if(kind==='video'&&list.length>=15&&['prism','merge'].includes(e)&&plan.every(p=>p.engine===e)){const how=await askPod(list.length,e,est);if(!how)return;if(how.pod)return void podBatch(list,e,how.cap);}
     if(!await okSpend(est,`${kind==='still'?'스틸':'영상'} ${list.length}개`))return;
-    if(plan.some(p=>p.moved))toast('↪️ 올린 사진·미성년 장면은 검열 있는 엔진으로 보낸다');
+    if(plan.some(p=>p.moved||p.h3))toast(plan.some(p=>p.moved)?'↪️ 올린 사진·미성년 장면은 검열 있는 엔진으로 보낸다':'↪️ 야한 장면은 P-Video 대신 내 RunPod의 H3로 찍는다');
     if(reseed)list.forEach(s=>{s.seed=D.newSeed();});
     enqueue(list.map(s=>({s,kind,engine:e})));
   }catch(e){toast('❌ '+e.message);}
@@ -351,7 +361,7 @@ async function makeFilm({auto=null,say:tell}={}){
   try{
     const scenes=[];const paidVoice=['gemini','eleven'].includes(c.tts);if(paidVoice&&!await vaultEnsure('목소리를 만들려면 금고를 열어라'))throw new Error('금고가 잠겨 있다');
     for(const [i,s] of list.entries()){const k=clip(s)||still(s),pic=!clip(s);let blob=await getBlob(k.k);if(!blob)throw new Error(`${P.scenes.indexOf(s)+1}번 파일이 사라졌다`);const [sw,sh]=P.ori==='landscape'?[1280,720]:[720,1280];if(pic)blob=await cropPng(blob,sw,sh);const lines=speechLines(s,P.chars);
-      if(c.tts==='auto'&&!k.nar&&getKey('gemini')&&!lost)for(const l of lines)if(l.who==='narrator'||pic)try{say(`목소리 만드는 중 ${i+1}/${list.length}`,0);l.audio=await voiceBlob(l,ac.signal);}catch(e){if(ac.signal.aborted)throw e;lost='목소리를 못 만들어 자막으로만 넣은 말이 있다 ('+R.scrub(e.message).slice(0,90)+')';break;}
+      if(c.tts==='auto'&&!k.nar&&getKey('gemini')&&!lost)for(const l of lines)if(l.who==='narrator'||pic||R.isPV(k.engine))try{say(`목소리 만드는 중 ${i+1}/${list.length}`,0);l.audio=await voiceBlob(l,ac.signal);}catch(e){if(ac.signal.aborted)throw e;lost='목소리를 못 만들어 자막으로만 넣은 말이 있다 ('+R.scrub(e.message).slice(0,90)+')';break;}
       if(paidVoice)for(const l of lines){say(`목소리 만드는 중 ${i+1}/${list.length}`,0);l.audio=await voiceBlob(l,ac.signal);if(ac.signal.aborted)throw new Error('멈췄다');}
       scenes.push({blob,still:pic,w:pic?sw:k.w,h:pic?sh:k.h,sec:pic?s.duration_sec:k.sec,plan:!pic&&(isH3(k.engine)||['gk','flow'].includes(k.engine))?s.duration_sec:0,lead:pic?0:k.lead||0,slow:s.slow,keyword:s.keyword,trans:s.trans||c.trans,lines,
         grade:!pic&&c.grade&&K.isNight(s,P)&&!(k.luma<40)?(K.lookOf(P)==='noir'?'noir':'night'):null});}
@@ -661,7 +671,7 @@ async function paintMedia(s){
   if(cl?.strip?.length){const q=mk('div','vs-strip');cl.strip.forEach((f,i)=>{const b=mk('figure',f.luma<R.BLACK_LUMA?'bad':''),im=mk('img');im.src=f.src;im.alt=f.t+'초';im.onclick=()=>showModal(f.src,fname());b.append(im,mk('figcaption','',i===4?'끝':f.t+'초'));q.append(b);});q.title='얼굴이 바뀌거나 손이 뭉개졌으면 🔄 다시 — 이 컷만 새로 찍는다';c.media.append(q);}
   if(busy(s))return;c.msg.className='vs-st';c.msg.replaceChildren();
   if(s.err){c.msg.className='vs-st bad';c.msg.append('❌ '+s.err.msg);
-    const alt=cfg().pay?(s.err.kind==='still'?SUBS.filter(subOn):[]):s.err.kind==='still'?['zimage','dirtymoss','nai']:['merge','prism','gk','xai','ws'],now=cfg()[s.err.kind==='still'?'still':'video'],w=mk('div','vs-row');w.append(mk('small','','다른 엔진으로:'));
+    const alt=cfg().pay?(s.err.kind==='still'?SUBS.filter(subOn):[]):s.err.kind==='still'?['zimage','dirtymoss','nai']:['merge','prism','pvideo','gk','xai','ws'],now=cfg()[s.err.kind==='still'?'still':'video'],w=mk('div','vs-row');w.append(mk('small','','다른 엔진으로:'));
     alt.filter(e=>e!==now&&!(isRp(e)&&['credit','auth'].includes(s.err.why))).forEach(e=>w.append(btn('gs-btn',`${(s.err.kind==='still'?STILLS:VIDEOS)[e].split(' — ')[0]} ${est(s.err.kind,e)}`,()=>order(s.err.kind,[s],{engine:e}))));
     if(s.err.kind==='video'&&st)w.append(btn('gs-btn','🌐 Google Flow (손으로)',async()=>{dl(await getBlob(st.k),`still_${P.scenes.indexOf(s)+1}.png`);open('https://labs.google/flow','_blank','noopener');toast('받은 스틸을 Flow에 올려 만들고, 📎로 영상을 넣어라');}));c.msg.append(w);}
   if(s.job)c.msg.append(btn('gs-btn vs-hot','⏬ 돈 낸 결과 이어받기',()=>resume([s])));

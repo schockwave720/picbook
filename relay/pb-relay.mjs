@@ -10,7 +10,7 @@ import {randomUUID} from 'node:crypto';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 
-const VERSION=6; // 6: 드라마용 9:16·16:9 그림 + Grok 얼굴 참조 (image_edit) · 2: Grok 영상 (/video) · 3: AI 5개 + 구독으로 그림 (/image) · 4: 먼저 켜진 옛 창을 밀어낸다 · 5: RunPod 중계 (/runpod) + 드라마 합치기 (/stitch)
+const VERSION=7; // 7: P-Video 완성본 받아오기 (/rpfile) · 6: 드라마용 9:16·16:9 그림 + Grok 얼굴 참조 (image_edit) · 2: Grok 영상 (/video) · 3: AI 5개 + 구독으로 그림 (/image) · 4: 먼저 켜진 옛 창을 밀어낸다 · 5: RunPod 중계 (/runpod) + 드라마 합치기 (/stitch)
 const PORT=Number(process.env.PB_RELAY_PORT||8787);
 const ORIGINS=new Set(['https://schockwave720.github.io',...(process.env.PB_RELAY_DEV_ORIGIN?[process.env.PB_RELAY_DEV_ORIGIN]:[])]);
 const WIN=process.platform==='win32';
@@ -205,6 +205,14 @@ async function runpod(req,res){
     const b=Buffer.from(await r.arrayBuffer());res.writeHead(r.status,{'Content-Type':r.headers.get('content-type')||'application/json','Cache-Control':'no-store'});res.end(b);
   }catch(e){json(res,502,{error:'RunPod에 연결이 안 된다'});}
 }
+// ⚡ P-Video 완성본: image.runpod.ai가 RunPod 콘솔에만 문을 열어서(CORS) 여기서 대신 받는다. 이 한 가지 주소만 된다
+const FILE=/^\/rpfile\/p-video\/([\w-]{1,80})\/result\.mp4$/,RP_FILES=process.env.PB_RUNPOD_FILES||'https://image.runpod.ai';
+async function rpfile(req,res){
+  const m=FILE.exec(req.url);if(!m||req.method!=='GET')return json(res,404,{error:'없는 길'});
+  try{const r=await fetch(`${RP_FILES}/p-video/${m[1]}/result.mp4`,{redirect:'error',signal:AbortSignal.timeout(120e3)});if(!r.ok)return json(res,r.status===404?404:502,{error:'영상이 없다 (7일이 지나면 지워진다)'});
+    const b=Buffer.from(await r.arrayBuffer());res.writeHead(200,{'Content-Type':'video/mp4','Cache-Control':'no-store'});res.end(b);
+  }catch(e){json(res,502,{error:'RunPod에서 영상을 못 받았다'});}
+}
 function readBody(req,max){return new Promise((res,rej)=>{const a=[];let n=0;req.on('data',d=>{n+=d.length;if(n>max){req.destroy();rej(new Error('너무 크다'));}else a.push(d);});req.on('end',()=>res(Buffer.concat(a)));req.on('error',rej);});}
 
 // 🎞️ 드라마 합치기 — 이 PC의 ffmpeg로. 명령은 페이지가 보내지 않는다: 숫자와 파일 이름만 받아 여기서 짠다 (stitch-plan.mjs)
@@ -263,6 +271,7 @@ const server=http.createServer((req,res)=>{
   if(req.method==='OPTIONS'){res.writeHead(204);return res.end();}
   if(req.method==='GET'&&req.url.startsWith('/status')){INST=installed();if(Date.now()-loginAt>60e3)checkLogins();
     return json(res,200,{ok:true,v:VERSION,video:!!INST.grok,runpod:true,stitch:!!PLAN,clis:Object.fromEntries(Object.entries(CLIS).map(([k,c])=>[k,{name:c.name,installed:INST[k],ok:INST[k]&&LOGIN[k]!==false,vision:c.vision,image:!!c.image}]))});}
+  if(req.url.startsWith('/rpfile/'))return void rpfile(req,res);
   if(req.url.startsWith('/runpod'))return void runpod(req,res);
   if(req.url==='/stitch'||req.url.startsWith('/stitch/'))return void stitch(req,res).catch(e=>json(res,400,{ok:false,error:e.message}));
   if(req.method==='POST'&&req.url.startsWith('/ask')){
