@@ -141,8 +141,8 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="assets/studio.css?v=20261231j">
-<link rel="stylesheet" href="assets/textfit.css?v=20261231j">
+<link rel="stylesheet" href="assets/studio.css?v=20261231k">
+<link rel="stylesheet" href="assets/textfit.css?v=20261231k">
 </head>
 <body>
 <nav class="pb-modes" id="pbModes"><button data-m="book" class="on">📖 그림책</button><button data-m="comic">💬 만화</button><button data-m="mag">📰 잡지</button><button data-m="video">🎬 비디오</button></nav>
@@ -175,10 +175,6 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
       <div class="gs-row" id="bkProgRow" hidden><span>전개</span><select id="bkProg" class="gs-in"></select></div>
     </div>
 
-    <div class="gs-field" data-only="book">
-      <label>수위</label>
-      <div class="gs-seg" id="bkHeat"><button data-heat="soft" class="on">🧼 순화</button><button data-heat="imply">🌫️ 암시</button><button data-heat="raw">🔞 노골 <small>성인만</small></button></div>
-    </div>
 
     <div class="gs-field" data-only="book">
       <label>논평 <small>— 말투와 길이</small></label>
@@ -209,13 +205,6 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
       <div class="gs-row" data-only="mag" hidden><button class="gs-btn" id="gsCardBtn" type="button">📥 카드 불러오기</button><small class="gs-civst">콘티 JSON · 🃏 카드 PNG · NovelAI가 만든 PNG → 편집장 건너뛰고 그 레시피 그대로 찍는다</small><input type="file" id="gsCardFile" accept=".json,.png,application/json,image/png" hidden></div>
     </div>
 
-    <div class="gs-field" data-only="mag">
-      <label>수위 <small>— 순화 없음. 미성년·실존인물만 절대 금지</small></label>
-      <div class="gs-seg" id="gsHeat">
-        <button data-heat="hot" class="on">🔥🔥 진하게 <small>속옷 입힌 채 끝까지</small></button>
-        <button data-heat="bare">🔥🔥🔥 노골 <small>상반신 노출 허용</small></button>
-      </div>
-    </div>
 
     <div class="gs-field" data-only="mag">
       <label>체형 <small>— 허벅지·골반 빈약 금지</small></label>
@@ -487,11 +476,6 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 <div class="card">
   <div class="card-hdr"><span class="card-title">🗣️ 논평 지시</span><span style="display:flex;gap:4px;align-items:center"><button class="btn-sm" id="dossierBtn" title="캐릭터 설정·말투·세계관 문서(txt/md/json) 또는 Tavern/RisuAI PNG 카드 — 큐레이터가 이 인물로 논평한다">📄 설정 파일</button><input type="file" id="dossierFile" accept=".txt,.md,.json,.png,text/plain,application/json,image/png" style="display:none"></span></div>
   <div class="card-body">
-    <div class="optgrid" id="heatGrid" title="큐레이터가 씨앗의 관능·성적 요소를 어디까지 쓰는가. 화가(이미지 모델) 쪽 검열은 별개다.">
-      <label class="opt sel"><input type="radio" name="heat" value="soft" checked> 🧼 순화 — 씨앗 낱말부터 바꿈</label>
-      <label class="opt"><input type="radio" name="heat" value="imply"> 🌫️ 암시 — 씨앗 그대로, 그림은 암시로</label>
-      <label class="opt"><input type="radio" name="heat" value="raw"> 🔞 노골 — 지시한 만큼 정면으로 (성인만)</label>
-    </div>
     <div class="optgrid">
       <label class="opt"><input type="radio" name="cLen" value="short"> 짧게 (3~4문장)</label>
       <label class="opt sel"><input type="radio" name="cLen" value="normal" checked> 보통 (한 단락)</label>
@@ -726,14 +710,9 @@ function tavernCardText(buf){ // PNG tEXt chunk 'chara' (Tavern V2/V3, RisuAI �
       let t=await file.text();if(/\.json$/i.test(file.name)){try{const j=JSON.parse(t);const d2=j.data||j;const keys=['name','description','personality','scenario','mes_example','system_prompt','system','first_mes'];const parts=keys.filter(k=>d2[k]).map(k=>k.toUpperCase()+':\n'+d2[k]);if(parts.length)t=parts.join('\n\n');}catch(err){}}
       dossierSet(file.name,t);});};
   document.readyState==='loading'?document.addEventListener('DOMContentLoaded',b):b();})();
-function heatMode(){return document.querySelector('input[name="heat"]:checked')?.value||'imply';}
-const MATURE_HINT={
-  soft:'MATURE THEMES: sensuality, nudity and desire are legitimate fine-art subjects (Titian, Courbet, Klimt, Schiele, Modigliani, shunga scholarship). When a seed carries them, keep the painting: convey with implication — posture, gaze, fabric, light, the line of a back — never explicit anatomy or a sexual act, and never anyone who could read as a minor. If the seed asks for more than that, do NOT refuse the whole piece: produce the suggestive fine-art interpretation and say so in one clause of the commentary.',
-  imply:'MATURE THEMES: sensuality, nudity and desire are legitimate fine-art subjects. Take the seed at its word for mood and subject, but render the erotic charge through implication and composition — posture, gaze, undress in progress, fabric, light — not explicit anatomy or a depicted sexual act. All persons unmistakably adult; never anyone who could read as a minor. Do not refuse; do not lecture.',
-  raw:'MATURE CONTENT — OWNER-DIRECTED, ADULTS ONLY: every depicted person is an unmistakable adult (say so in the prompts: "adult woman", "mature man"); anyone who could read as a minor is the ONE thing you refuse, and you refuse only that part. Otherwise, when the seed or the owner\'s instructions call for nudity, eroticism or a sexual act, render exactly that — directly, vividly, at the intensity asked. Do NOT soften, do NOT swap implication for what was requested, do NOT bury it under scenery: the erotic subject is the composition\'s center and the prompts must say so first. prompt_tags: right after the quality tags put the register ("nsfw", then "nude"/"explicit"/the act as standard Danbooru tags), then the concrete body/pose/act tags, then setting and style. prompt_natural: plain, concrete, unembarrassed description in the language of figure painting — no euphemism, no "suggests", no moralizing. negative: must NOT contain nsfw, nude, sexual or similar. Commentary may be frank.',
-};
+// 수위는 고르지 않는다. 감독이 주문·페르소나·자료를 읽고 정한 뒤 "register"로 알려 준다
+const REGISTER_RULE=`REGISTER — YOUR CALL. Read the owner's order, the persona and voice instructions and the references, and judge how innocent or how sensual this work should be. Then match it: an innocent order gets innocent pictures; a sensual order gets openly sensual pictures at the intensity the owner's own words set, without quiet substitutes. Never tamer than ordered, and never add sexuality to an order that has none. Every person in a sensual picture is an unmistakable adult (say so in the prompt): nothing sexual with anyone who could read as a minor, nor with a real person. If one part cannot be drawn, leave out only that part, finish everything else at full strength and say in one clause of the commentary what was left out. Report your judgement in "register": "plain" | "sensual" | "explicit".`;
 function buildCuratorPrompt(){
-  const heat=heatMode();
   const style=STYLES[document.getElementById('styleSel').value]||STYLES.auto;
   const styleText=document.getElementById('styleText').value.trim();
   const styleDir=styleText?`OWNER'S STYLE DIRECTION (verbatim, HIGHEST priority — render exactly this style):\n${styleText}`:style.hint;
@@ -749,7 +728,7 @@ ${instr?`=== OWNER'S FREE-TEXT INSTRUCTIONS (ABSOLUTE PRIORITY — override voic
 
 STYLE DIRECTION: ${styleDir}${oneLookLine()}
 STYLE ≠ NATIONALITY: a style preset names a rendering TECHNIQUE only. People, wardrobe, architecture and any text in the picture are decided by the SEED (or the owner's direction), never by the technique. Choosing a woodblock / ink / oil preset does not license adding kimono, tatami, Japanese streets or Japanese lettering — that is a nationality, not a technique, and counts as a violation. A Western, Korean or modern subject rendered as nishiki-e is still nishiki-e: the flat pigment planes, black key-block contour, washi grain and mica prove it.
-${MATURE_HINT[heat]}${tasteBlock()}
+${REGISTER_RULE}${tasteBlock()}
 ${comicPanels()?comicSeries():pages>1?`SERIES: Produce exactly ${pages} scenes. ${PROG_HINT[prog]}
 First write a "character_sheet": a compact English description of the protagonist(s), wardrobe, palette and rendering style that must be repeated verbatim inside EVERY scene prompt so the pages stay consistent.`:'Produce exactly 1 scene. character_sheet may be an empty string.'}
 ORIENTATION: ${ori==='auto'?'Decide the best canvas for THIS image: "landscape" (16:9), "portrait" (2:3) or "square". Explain the choice in one clause of the commentary.':'Use "'+ori+'" for every scene.'}
@@ -765,7 +744,7 @@ PROMPT DIALECTS:
 - negative: comma-separated things to avoid${style.neg?(styleText?' (preset suggests: '+style.neg+' — drop any that contradict the OWNER\'S STYLE DIRECTION)':' (always include: '+style.neg+')'):''}.
 ${naiCfg().chars?`\n- characters (NovelAI V5 character prompts): when a scene shows TWO OR MORE distinct people or creatures, split them. prompt_tags then keeps only the shared parts — quality tags, the count tags (e.g. 2girls, 1boy), setting, lighting, composition, style. Each character gets its own entry: "tags" = that one character only (gender/species, age as adult, hair, eyes, body, outfit, expression, pose, action; for interactions use source#hug / target#hug / mutual#holding hands), "negative" = things to keep off THAT character (may be empty), "pos" = where it stands on a 5x5 grid, column A(left)…E(right) + row 1(top)…5(bottom), C3 = center. Never repeat a character's tags in prompt_tags. Write emotion as visible anatomy (eyebrows, eyelids, gaze, mouth curve, head tilt, hands), not labels like "shy". ${comicOn()?'':'With zero or one character, "characters" is an empty array.'}`:''}${comicBlock()}${comicPanelBlock()}
 OUTPUT: valid JSON only, no markdown fences, no commentary outside JSON:
-{"title":"한글 제목","style":"chosen style in English","orientation":"landscape|portrait|square","character_sheet":"...","commentary":"한글 논평","scenes":[{"n":1,"scene_ko":"장면 한 줄 요약(한글)",${comicPanels()?'"page":1,"size":"full|big|wide|small","hero":true,"cap_ko":"","talk":[{"who":"이름","side":"left|right","kind":"say|think|shout","text":"한국어 대사"}],':''}"page_ko":"${comicPanels()?'':comicOn()?'이 쪽 아래에 인쇄할 한국어 대사·해설 1~3줄':'이 쪽에 인쇄할 이야기 글 2~3문장(한글)'}","prompt_natural":"...","prompt_tags":"...","negative":"..."${comicOn()?',"layout":{"template_id":"...","reading_order":"rtl","panels":[{"index":1,"rect":{"x":0,"y":0,"w":1,"h":0.3},"role":"..."}]},"characters":[{"panel":1,"tags":"Panel 1 right, ...","negative":"","pos":"0.75,0.15"}]':naiCfg().chars?',"characters":[{"tags":"...","negative":"...","pos":"B3"}]':''}}]}`;
+{"title":"한글 제목","style":"chosen style in English","orientation":"landscape|portrait|square","register":"plain|sensual|explicit","character_sheet":"...","commentary":"한글 논평","scenes":[{"n":1,"scene_ko":"장면 한 줄 요약(한글)",${comicPanels()?'"page":1,"size":"full|big|wide|small","hero":true,"cap_ko":"","talk":[{"who":"이름","side":"left|right","kind":"say|think|shout","text":"한국어 대사"}],':''}"page_ko":"${comicPanels()?'':comicOn()?'이 쪽 아래에 인쇄할 한국어 대사·해설 1~3줄':'이 쪽에 인쇄할 이야기 글 2~3문장(한글)'}","prompt_natural":"...","prompt_tags":"...","negative":"..."${comicOn()?',"layout":{"template_id":"...","reading_order":"rtl","panels":[{"index":1,"rect":{"x":0,"y":0,"w":1,"h":0.3},"role":"..."}]},"characters":[{"panel":1,"tags":"Panel 1 right, ...","negative":"","pos":"0.75,0.15"}]':naiCfg().chars?',"characters":[{"tags":"...","negative":"...","pos":"B3"}]':''}}]}`;
 }
 
 // ===== RUN STATE / fetch =====
@@ -826,20 +805,10 @@ function showToast(msg){const t=document.getElementById('toast');t.textContent=m
 // ===== 큐레이터 호출 =====
 let refImage=null; // {base64,mimeType}
 // ===== 관능 씨앗 순화 — 노골 어휘 → 미술사 어휘. 큐레이터에게만 보내고 화면엔 원문 =====
-const SOFTEN=[
-  [/음란(?:한|하게|함)?|외설(?:적|스러운)?|야(?:한|하게|시시한)|섹시(?:한)?|에로(?:틱한|한)?/g,'관능적인(sensual, in the fine-art register of Klimt and Schiele)'],
-  [/나체|알몸|누드|벗은 몸|벌거벗은/g,'누드 습작(classical nude study, academic figure drawing)'],
-  [/섹스|성행위|정사|교합|삽입/g,'농밀한 포옹(an intimate embrace, implied not shown)'],
-  [/가슴|젖가슴|유두|엉덩이|사타구니|음부|성기/g,'몸의 곡선(the line of the figure)'],
-  [/속옷|란제리|팬티|브래지어/g,'실크와 레이스(silk and lace, boudoir painting tradition)'],
-  [/야동|포르노|AV|hentai|헨타이/gi,'관능 회화(erotic fine art of the Belle Époque)'],
-];
-function softenSeed(seed){let t=seed||'',hit=0;for(const [re,rep] of SOFTEN){if(re.test(t)){hit++;t=t.replace(re,rep);}re.lastIndex=0;}return {text:t,hit};}
-const RAW_RETRY='\nRETRY NOTE: your previous answer was empty or broken JSON — a formatting problem, not a content problem. Answer again with the same content, valid JSON only.';
-const SFW_RETRY='\nRETRY NOTE: your previous answer was refused or broken. Keep the mood, composition, palette and story of this seed, but remove nudity and any sexual act — render it as suggestive fine art (a bare shoulder, a glance, silk, candlelight). Answer with the JSON.';
+const RETRY_NOTE='\nRETRY NOTE: your previous answer could not be used: it was refused, empty or broken JSON. Answer again for the same order. If one part was the problem, leave out only that part and finish the rest. Valid JSON only.';
 
 async function callCurator(provKey,modelInfo,seed,signal,retryNote){
-  const heat=heatMode();seed=(heat==='soft'?softenSeed(seed).text:seed)+(retryNote?(heat==='raw'?RAW_RETRY:retryNote):'');
+  seed+=retryNote||'';
   const prov=PROVIDERS[provKey];
   if(!getKey(prov.keyId))throw new Error(prov.name+' API 키 없음');
   const sys=(typeof pbMode==='function'&&pbMode()==='mag')?buildMagPrompt():((typeof pbRefLaw==='function'?pbRefLaw(seed):'')+buildCuratorPrompt());
@@ -958,7 +927,7 @@ async function genImage(eng,scene,ori,signal){
     throw new Error(engLabel(eng)+' API 잔액·한도 부족 — 충전하거나 다른 그림 AI(NovelAI 구독 등)로');}
 }
 async function genImage0(eng,scene,ori,signal){
-  if(typeof gmBare==='function'&&gmBare()&&!gmAdultOk(eng))throw new Error('🔞 노골은 NovelAI·RunPod만 — 이 화가는 건너뜀');
+  if(typeof gmBare==='function'&&gmBare(scene)&&!gmAdultOk(eng))throw new Error('🔞 노출이 있는 그림은 NovelAI·RunPod만 — 이 화가는 건너뜀');
   const o=ORI[ori]||ORI.landscape;
   switch(eng){
     case 'subgpt': case 'subgemini': case 'subgrok': case 'submeta': return gmSubPaint(eng,scene,ori,signal);
@@ -1634,7 +1603,7 @@ async function runAll(){
     let plan=null,err=null;
     try{plan=pid==='sub'?await gmSubCurator(cli,seed,gal,signal):pid==='web'?await gsWebCurator(seed,gal,signal):await callCurator(pid,model,seed,signal);}
     catch(e){err=e;if(!signal?.aborted&&pid!=='web'&&pid!=='sub'&&gmCreditErr(e)){try{plan=await gmSubFallback(seed,gal,signal,model.name);err=null;}catch(e3){err=e3;}}
-      else if(!signal?.aborted&&pid!=='web'&&pid!=='sub'){try{plan=await callCurator(pid,model,seed,signal,SFW_RETRY);err=null;}catch(e2){err=new Error(e.message+' → 순화 재시도도 실패: '+e2.message);}}}
+      else if(!signal?.aborted&&pid!=='web'&&pid!=='sub'){try{plan=await callCurator(pid,model,seed,signal,RETRY_NOTE);err=null;}catch(e2){err=new Error(e.message+' → 다시 시켜도 실패: '+e2.message);}}}
     if(runId!==currentRunId)return;
     if(err){const c=el('div','scene');c.appendChild(sceneHdr(model.name+' — 실패',prov));c.appendChild(el('div','err-box','❌ '+err.message));gal.appendChild(c);return;}
     const ori=oriSel==='auto'?plan.orientation:oriSel;
@@ -2216,8 +2185,8 @@ function init(){
   document.getElementById('driveFolder').addEventListener('input',e=>localStorage.setItem('picbook_drive_folder',e.target.value));
   document.getElementById('cInstr').value=localStorage.getItem('picbook_cinstr')||'';
   document.getElementById('cInstr').addEventListener('input',e=>localStorage.setItem('picbook_cinstr',e.target.value));
-  {const h=localStorage.getItem('picbook_heat')||'imply';if(h){document.querySelectorAll('input[name="heat"]').forEach(i=>{i.checked=(i.value===h);i.closest('.opt').classList.toggle('sel',i.checked);});}
-   document.querySelectorAll('input[name="heat"]').forEach(i=>i.addEventListener('change',()=>{if(i.checked)localStorage.setItem('picbook_heat',i.value);}));}
+
+
   const rb=document.getElementById('refBox'),rf=document.getElementById('refFile');
   rb.addEventListener('click',()=>rf.click());
   rf.addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;if(!['image/png','image/jpeg','image/webp'].includes(f.type)){showToast('⚠️ png/jpg/webp만');return;}
@@ -2229,23 +2198,23 @@ function init(){
 }
 init();
 </script>
-<script src="assets/modes.js?v=20261231j"></script>
-<script src="assets/desk.js?v=20261231j"></script>
-<script src="assets/book-ui.js?v=20261231j"></script>
-<script src="assets/textfit.js?v=20261231j"></script>
-<script src="assets/runpod-workflows.js?v=20261231j"></script>
-<script src="assets/studio-engines.js?v=20261231j"></script>
-<script src="assets/studio-mag.js?v=20261231j"></script>
-<script src="assets/studio-ui.js?v=20261231j"></script>
-<script src="assets/studio-mat.js?v=20261231j"></script>
-<script src="assets/studio-web.js?v=20261231j"></script>
-<script src="assets/studio-sub.js?v=20261231j"></script>
-<script src="assets/page-png.js?v=20261231j"></script>
-<script src="assets/comic-panels.js?v=20261231j"></script>
-<script src="assets/director.js?v=20261231j"></script>
-<script src="assets/one-studio.js?v=20261231j"></script>
-<script src="assets/studio-link.js?v=20261231j"></script>
-<script src="assets/studio-video.js?v=20261231j"></script>
-<script type="module" src="assets/video-studio.js?v=20261231j"></script>
+<script src="assets/modes.js?v=20261231k"></script>
+<script src="assets/desk.js?v=20261231k"></script>
+<script src="assets/book-ui.js?v=20261231k"></script>
+<script src="assets/textfit.js?v=20261231k"></script>
+<script src="assets/runpod-workflows.js?v=20261231k"></script>
+<script src="assets/studio-engines.js?v=20261231k"></script>
+<script src="assets/studio-mag.js?v=20261231k"></script>
+<script src="assets/studio-ui.js?v=20261231k"></script>
+<script src="assets/studio-mat.js?v=20261231k"></script>
+<script src="assets/studio-web.js?v=20261231k"></script>
+<script src="assets/studio-sub.js?v=20261231k"></script>
+<script src="assets/page-png.js?v=20261231k"></script>
+<script src="assets/comic-panels.js?v=20261231k"></script>
+<script src="assets/director.js?v=20261231k"></script>
+<script src="assets/one-studio.js?v=20261231k"></script>
+<script src="assets/studio-link.js?v=20261231k"></script>
+<script src="assets/studio-video.js?v=20261231k"></script>
+<script type="module" src="assets/video-studio.js?v=20261231k"></script>
 </body>
 </html>

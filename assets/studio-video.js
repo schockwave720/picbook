@@ -40,8 +40,8 @@ function pvPrompt(c,motion){
     +kept+'What the picture shows: '+ctx+'\nAudio: ambient sound and effects that fit the scene.';
 }
 function pvPlan(c,motion){ // 엔진·모델 결정 → {eng, model} 또는 오류
-  const adult=c.vidHeat==='raw';
-  if(adult&&PV_MINOR.test(pvSceneText(c,motion)))throw new Error('🔞 노골 수위는 성인 인물만 — 미성년으로 읽히는 말이 있어 영상으로 안 만든다');
+  const adult=c.scene?._reg==='explicit'||PV_LEWD.test(pvSceneText(c,motion)); // 감독의 판단이나 지시문의 말로 안다
+  if((adult||c.scene?._reg==='sensual')&&PV_MINOR.test(pvSceneText(c,motion)))throw new Error('🔞 야한 장면은 성인 인물만 — 미성년으로 읽히는 말이 있어 영상으로 안 만든다');
   if(pvEngine()==='gk')return {eng:'gk',model:'grok'}; // Grok은 자체 검열이 있으니 올린 그림도 된다
   const eng=pvEngine(),t=pvSceneText(c,motion);
   if(c.vidRef){if((eng==='rp'||eng==='pv')&&!adult&&!PV_LEWD.test(t)&&!PV_MINOR.test(t))return {eng,model:eng==='pv'?'p-video':'merge'};
@@ -191,7 +191,7 @@ function pvMount(slot,c){
 }
 // 그림이 걸릴 때마다 단추를 단다 (그림책 모드만)
 {const base=mountImage;window.mountImage=mountImage=function(slot,url,c){
-  if(!('vidHeat' in c)){c.vidHeat=heatMode();c.vidRef=!!((typeof gmRefList==='function'&&gmRefList().length)||(typeof mimic!=='undefined'&&mimic.b64));} // 그릴 때의 수위·참조를 기억
+  if(!('vidRef' in c)){c.vidRef=!!((typeof gmRefList==='function'&&gmRefList().length)||(typeof mimic!=='undefined'&&mimic.b64));} // 그릴 때의 수위·참조를 기억
   const r=base.apply(this,arguments);if(pbMode()!=='mag'){pvMount(slot,c);(window.PB_PICS=window.PB_PICS||[]).push({slot,c,url});}return r;};} // PB_PICS: 드라마로 가져갈 그림 목록
 // 새로고침 뒤: 돈은 냈는데 못 받은 영상이 있으면 알려 준다
 function pvResume(){

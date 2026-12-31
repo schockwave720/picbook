@@ -33,17 +33,20 @@ function dirWhy(c,job){const d=dirCard(c),w=[];if(job.imgs)w.push('올린 그림
   if(d.n>=3)w.push(`여기서 ${Math.round(d.n)}번 중 ${Math.round(d.rate*100)}% 해냈다`);else if(c.pid==='sub')w.push('구독이라 공짜');else if(!w.length)w.push(d.tier===1?'빠르고 싸다':'이 분량에 알맞다');return w.slice(0,2).join(', ');}
 // 지금 화면의 일감
 function dirJob(){const V=window.VS?.P;if(pbMode()==='video'&&V)return {scenes:window.VS.A.settle(V).cuts,imgs:V.refs.imgs.length,texts:V.refs.texts.length,sub:!!window.VS.cfg().pay,adult:false};
-  const heat=pbMode()==='mag'?'raw':typeof heatMode==='function'?heatMode():'soft';return {scenes:typeof oneScenes==='function'?oneScenes():1,imgs:window.GS?.mat?.imgs.length||(typeof GS!=='undefined'?GS.mat.imgs.length:0),texts:typeof GS!=='undefined'?GS.mat.texts.length:0,adult:heat==='raw'};}
+  const order=['seed2','cInstr2','cInstr'].map(id=>document.getElementById(id)?.value||'').join(' ');return {scenes:typeof oneScenes==='function'?oneScenes():1,imgs:window.GS?.mat?.imgs.length||(typeof GS!=='undefined'?GS.mat.imgs.length:0),texts:typeof GS!=='undefined'?GS.mat.texts.length:0,adult:pbMode()==='mag'||typeof PV_LEWD!=='undefined'&&PV_LEWD.test(order)};}
 function dirIsAuto(){return document.getElementById('gsCurator')?.value===DIR_AUTO;}
 function dirCur(not){return dirPick({...dirJob(),not});}
-// 감독이 못 해내면(형식을 깨거나 거절하면) 다음 AI가 한 번 이어받는다
+// 감독이 못 해내면(형식을 깨거나 거절하면) 다음 AI가 같은 주문을 그대로 이어받는다. 많아야 둘까지
 {const wrap=()=>{if(typeof callCurator!=='function'||callCurator._dir)return;const f=callCurator;
   window.callCurator=callCurator=async function(pid,model,seed,signal,retry){const want=typeof oneScenes==='function'?oneScenes():0;
     const go=async c=>{const t=Date.now();try{const p=await f(c.pid,c.model,seed,signal,retry);dirNote(c,{ok:true,want,got:p?.scenes?.length||0,ms:Date.now()-t});return p;}
       catch(e){if(!signal?.aborted&&!gmCreditErr(e)&&!/fetch|network|키 없음/i.test(e.message))dirNote(c,{ok:false});throw e;}};
     const c={pid,prov:PROVIDERS[pid],model};try{return await go(c);}
-    catch(e){if(signal?.aborted||!dirIsAuto())throw e;const n=dirPick({...dirJob(),not:[dirKey(c)]});if(!n||n.pid==='sub')throw e;
-      showToast(`🎬 ${dirName(c)} 실패 — ${dirName(n)}가 이어받는다`);const p=await go(n);if(p)p._by=dirName(n);return p;}};
+    catch(e){if(signal?.aborted||!dirIsAuto()||retry)throw e;const not=[dirKey(c)];let last=e,who=dirName(c);
+      for(let i=0;i<2;i++){const n=dirPool().filter(x=>x.pid!=='sub').map(x=>({c:x,s:dirScore(x,{scenes:1,imgs:0,texts:0,...dirJob(),not})})).filter(x=>x.s>=0).sort((a,b)=>b.s-a.s)[0]?.c;if(!n)break;
+        showToast(`🎬 ${who} 실패 — ${dirName(n)}가 네 주문 그대로 이어받는다`);not.push(dirKey(n));who=dirName(n);
+        try{const p=await go(n);if(p)p._by=who;return p;}catch(x){if(signal?.aborted)throw x;last=x;}}
+      throw last;}};
   callCurator._dir=1;};document.readyState==='loading'?document.addEventListener('DOMContentLoaded',()=>setTimeout(wrap,160)):setTimeout(wrap,160);}
 
 /* 🖌️ 그림 AI 알아서: 그림체는 NovelAI, 실사는 RunPod, 만화는 NovelAI */

@@ -26,9 +26,8 @@ function oneInit(){
   const clip=document.createElement('button');clip.type='button';clip.className='gs-btn';clip.id='oneAttach';clip.textContent='📎 그림·문서';clip.title='그림은 인물·화풍으로, 문서는 이야기로 쓴다. 끌어다 놓거나 붙여 넣어도 된다';clip.onclick=()=>one$('gsMatIn').click();
   const pages=document.createElement('select');pages.id='onePages';pages.className='gs-in';pages.onchange=oneLine;
   const look=document.createElement('select');look.id='oneLook';look.className='gs-in';look.append(new Option('그림체 알아서','auto'),new Option('그림','drawn'),new Option('실사','photo'));look.onchange=oneLine;
-  const heat=document.createElement('select');heat.id='oneHeat';heat.className='gs-in';heat.title='수위 — 성인 인물만';heat.onchange=()=>{one$(pbMode()==='mag'?'gsHeat':'bkHeat').querySelector(`[data-heat="${heat.value}"]`)?.click();oneLine();};
   const line=document.createElement('small');line.className='vs-cost';line.id='oneLine';const go=one$('gsGo');
-  row.append(clip,pages,look,heat,line,go);box.append(one$('seed2'),one$('gsMat'),row,document.querySelector('.gs-desk .gs-prog'));
+  row.append(clip,pages,look,line,go);box.append(one$('seed2'),one$('gsMat'),row,document.querySelector('.gs-desk .gs-prog'));
   one$('deskStash').append(...desk.children);desk.append(box); // 안 쓰는 칸도 버리지 않는다. 엔진이 값을 읽는다
 one$('deskFold')?.remove();
   box.ondragover=e=>{if([...e.dataTransfer.types].includes('Files')){e.preventDefault();box.classList.add('over');}};box.ondragleave=e=>{if(!box.contains(e.relatedTarget))box.classList.remove('over');};
@@ -76,10 +75,8 @@ function oneKind(k){
   }
   if(k==='video')return;
   ta.placeholder=ONE_PH[k];const s=one$('onePages'),v=s.value;s.replaceChildren(new Option('알아서','auto'),...(k==='comic'?[1,2,3,4]:[1,2,3,4,6,8]).map(n=>new Option(n+'쪽',n)),...(k==='mag'?[new Option('한 호 통째','issue')]:[]));s.value=[...s.options].some(o=>o.value===v)?v:'auto';
-  oneHeatFill();document.querySelector('#bkOut .gs-empty-m')?.replaceChildren(ONE_NAME[k]);oneLine();oneGoLabel();
+  document.querySelector('#bkOut .gs-empty-m')?.replaceChildren(ONE_NAME[k]);oneLine();oneGoLabel();
 }
-// 수위: 만들기 전에 늘 보이게. '순하게'는 적은 낱말까지 바꾸므로 기본이 아니다
-function oneHeatFill(){const h=one$('oneHeat'),mag=pbMode()==='mag';if(!h)return;h.replaceChildren(...(mag?[['hot','🔥 진하게'],['bare','🔥🔥 노골적으로']]:[['soft','🧼 순하게'],['imply','🌫️ 은근하게'],['raw','🔥 노골적으로']]).map(([v,t])=>new Option(t,v)));h.value=mag?GS.heat:heatMode();}
 function oneGoLabel(){const b=one$('gsGo');if(b&&!(pbMode()==='book'?isRunning:GS.run))b.textContent='✨ 만들기';}
 // 떠나기 직전의 글을 기억한다 (모드 전환이 칸을 덮어쓰기 때문)
 document.addEventListener('click',e=>{if(e.target.closest?.('#pbModes button')&&pbMode()!=='video')oneKind.text=one$('seed2')?.value||'';},true);
@@ -103,8 +100,8 @@ function oneBuildSettings(desk){
   eng.addEventListener('click',e=>{if(e.target.closest('.gs-chip')&&pi.checked){pi.checked=false;localStorage.setItem('pb_auto_eng','0');sync();}oneLine();});sync();
   s2.insertBefore(pa,eng);ai.append(h('그림'),s2,h('비디오'));const vid=document.createElement('div');vid.id='oneVid';ai.appendChild(vid);
   // 취향
-  const ta=pane('taste');[desk.querySelector('.gs-persona'),desk.querySelector('.gs-stylef'),one$('bkHeat')?.closest('.gs-field'),one$('gsHeat')?.closest('.gs-field'),one$('gsComic')?.closest('.gs-field')].forEach(e=>{if(e){e.removeAttribute('data-only');ta.appendChild(e);}});
-  {const a=one$('bkHeat')?.closest('.gs-field')?.querySelector('label'),b=one$('gsHeat')?.closest('.gs-field')?.querySelector('label'),c=one$('gsComic')?.closest('.gs-field')?.querySelector('label');if(a)a.textContent='수위 — 그림책·만화';if(b)b.textContent='수위 — 잡지';if(c)c.textContent='만화 — 칸과 말풍선';one$('gsComic')?.querySelector('[data-comic="off"]')?.remove();one$('gsComicOpts')?.classList.add('one-show');
+  const ta=pane('taste');[desk.querySelector('.gs-persona'),desk.querySelector('.gs-stylef'),one$('gsComic')?.closest('.gs-field')].forEach(e=>{if(e){e.removeAttribute('data-only');ta.appendChild(e);}});
+  {const c=one$('gsComic')?.closest('.gs-field')?.querySelector('label');if(c)c.textContent='만화 — 칸과 말풍선';one$('gsComic')?.querySelector('[data-comic="off"]')?.remove();one$('gsComicOpts')?.classList.add('one-show');
     const w=document.createElement('select');w.className='gs-in';w.id='oneComicWay';w.append(new Option('칸마다 그리고 한글 말풍선은 앱이 단다','panel'),new Option('NovelAI가 한 쪽을 통째로 (일본어 말풍선)','page'));w.value=localStorage.getItem('pb_comic_way')==='page'?'page':'panel';
     const s=()=>one$('gsComicOpts')?.classList.toggle('one-off',w.value!=='page');w.onchange=()=>{localStorage.setItem('pb_comic_way',w.value);s();oneLine();};one$('gsComic')?.before(w);s();}
   const like=one$('gsLikeCnt');if(like)ta.appendChild(like);
@@ -116,7 +113,7 @@ function oneSettings(k){
   const m=one$('oneSet');m.hidden=false;m.querySelectorAll('.one-pane').forEach(p=>p.hidden=p.dataset.t!==k);m.querySelectorAll('.one-tabs button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
   if(k==='ai')window.VS?.settingsBox?.().then(b=>one$('oneVid').replaceChildren(b));
 }
-function oneClose(){one$('oneSet').hidden=true;oneHeatFill();gsEngines();gsCurators();oneLine();window.VS?.refresh?.();}
+function oneClose(){one$('oneSet').hidden=true;gsEngines();gsCurators();oneLine();window.VS?.refresh?.();}
 
 /* ✏️ 고치기: 글은 0원(그림을 다시 안 그린다), 그림은 고칠 말을 적으면 지시문을 새로 써서 그 장만 다시 그린다 */
 function oneEdit({title,pic,err,fields,text,draw,undo}){
@@ -162,7 +159,7 @@ async function onePageMag(pg,im,u,d,sc,i,ov){
   }catch(e){}
 }
 // 다 나오면: 전부 저장, 비디오로
-{const wrap=()=>{const f=mountScene;window.mountScene=mountScene=function(ctx,plan,scene,si,ori,prov,who){if(comicPanels())return comicScene(ctx,plan,scene,si,who);scene._pg={title:plan.title||'',no:si+1};return f.apply(this,arguments);};
+{const wrap=()=>{const f=mountScene;window.mountScene=mountScene=function(ctx,plan,scene,si,ori,prov,who){scene._reg=plan.register;if(comicPanels())return comicScene(ctx,plan,scene,si,who);scene._pg={title:plan.title||'',no:si+1};return f.apply(this,arguments);};
   const g=runAll;window.runAll=runAll=async function(){const r=await g.apply(this,arguments);oneAfter(one$('gallery'),'.img-card>img');return r;};
   const h=gsRun;window.gsRun=gsRun=async function(){const r=await h.apply(this,arguments);oneAfter(one$('gsOut'),'img.main');return r;};
   const b=bkBtn;window.bkBtn=bkBtn=function(){b();oneGoLabel();};const q=gsBusy;window.gsBusy=gsBusy=function(on,l){q(on,l);if(!on)oneGoLabel();};};setTimeout(wrap,130);}

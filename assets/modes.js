@@ -13,17 +13,16 @@ function pbRadio(name){return document.querySelector(`#engineRoom input[name="${
 function pbSetRadio(name,v){const r=document.querySelector(`#engineRoom input[name="${name}"][value="${v}"]`);if(!r)return;r.checked=true;
   r.closest('.optgrid,.opts,div')?.querySelectorAll(`input[name="${name}"]`).forEach(x=>x.closest('label')?.classList.toggle('sel',x.checked));}
 function pbEnterMag(){
-  PB_SAVED.eng=pbEngs();PB_SAVED.heat=pbRadio('heat');PB_SAVED.cTone=pbRadio('cTone');
+  PB_SAVED.eng=pbEngs();PB_SAVED.cTone=pbRadio('cTone');
   ['seed','cInstr','styleText'].forEach(id=>{const e=document.getElementById(id);if(e)PB_SAVED[id]=e.value;});
-  pbSetRadio('heat','imply');pbSetRadio('cTone','custom'); // 노골 여부는 편집국 🔥 수위가 정한다
+  pbSetRadio('cTone','custom');
   [['seed2','seed'],['cInstr2','cInstr'],['styleText2','styleText']].forEach(([a,b])=>{const A=document.getElementById(a),B=document.getElementById(b);if(A&&B)B.value=A.value;});
-  document.body.classList.toggle('gs-bare',typeof GS!=='undefined'&&GS.heat==='bare');
+
 }
 function pbLeaveMag(){
   if(PB_SAVED.eng)pbSetEngs(PB_SAVED.eng);
-  if(PB_SAVED.heat)pbSetRadio('heat',PB_SAVED.heat);if(PB_SAVED.cTone)pbSetRadio('cTone',PB_SAVED.cTone);
+  if(PB_SAVED.cTone)pbSetRadio('cTone',PB_SAVED.cTone);
   ['seed','cInstr','styleText'].forEach(id=>{const e=document.getElementById(id);if(e&&id in PB_SAVED)e.value=PB_SAVED[id];});
-  document.body.classList.remove('gs-bare');
 }
 function pbSetMode(m,first){
   const kind=['comic','mag','video'].includes(m)?m:'book',wasKind=first?null:pbKind();if(wasKind===kind)return;
