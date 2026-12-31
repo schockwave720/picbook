@@ -8,12 +8,41 @@ function gmRefList(){return GS.mat.imgs.length?GS.mat.imgs:(typeof refImage!=='u
 function gmAsis(){return pbMode()==='mag'&&!!document.getElementById('gsMatAsis')?.checked&&GS.mat.imgs.length>0;}
 // 형의 주문(지시 + 참조 글·그림)을 텍스트 AI 지시문 맨 위에 박는다 — 그림책·잡지책 공통
 const GM_NO_DRIFT='STAY ON TOPIC: every word and every picture comes from the owner\'s instruction and uploaded material only. Add no unrelated subjects, settings, institutions, puns or meta-jokes of your own. NEVER copy, quote or paraphrase any wording of these instructions (slogans, rule names, examples) into your output — write fresh lines about THIS topic and THESE pictures.';
+// 📏 실사 화가는 실제 사람 비례로 — 그림 AI에 보내기 직전에 붙인다
+const GM_PHOTO_ENG=/^(rp|civzimg|krea3)/;
+const GM_PHOTO_WORD=/photo|realis|실사|사진|cinematic|dslr|35mm|film still|raw/i;
+function gmIsPhoto(eng,scene){
+  if(/^nai/.test(eng))return false;
+  if(GM_PHOTO_ENG.test(eng))return true;
+  const x=typeof xEngs==='function'?xEngs().find(y=>y.id===eng):null;
+  if(x&&/real|juggernaut|lustify|photon|epic|semi/i.test((x.label||'')+' '+(x.model||'')))return true;
+  const st=(document.getElementById('styleText')?.value||'')+' '+(scene.prompt_natural||'')+' '+(scene.prompt_tags||'');
+  return GM_PHOTO_WORD.test(st);
+}
+function gmAnatomy(eng,scene){
+  if(!scene||!gmIsPhoto(eng,scene))return scene;
+  return {...scene,
+    prompt_natural:(scene.prompt_natural||'')+' Anatomy: true-to-life adult human proportions — head about 1/7.5 of body height, shoulders, waist, hips, arms and legs in realistic ratios, natural joint angles, correctly formed hands with five fingers; curves stay within what a real body can have.',
+    prompt_tags:(scene.prompt_tags||'')+', realistic proportions, anatomically correct, natural body proportions, detailed hands, five fingers',
+    negative:(scene.negative?scene.negative+', ':'')+'bad anatomy, distorted proportions, elongated torso, elongated neck, oversized head, tiny head, extra limbs, extra fingers, fused fingers, unnatural pose, exaggerated proportions'};
+}
+// 🎬 아트디렉션 — 형의 지시(2026-12-31): 화려함보다 개성, 과장보다 정확한 인체, 평범한 포즈보다 이야기
+const GM_ART_DIR=`ART DIRECTION (you are the art director and an editorial fashion illustrator — apply to every picture):
+- Never a bland, generic image. Each picture is a high-end editorial piece with an original composition and a mature aesthetic.
+- Everyone is a fictional adult aged 21 or older.
+- Correct human anatomy: accurate proportions, natural poses, correctly drawn hands, a balanced full-body silhouette. For photographic or realistic styles, match the proportions of a real person (head about 1/7.5 of body height; shoulders, waist, hips and limbs in true-to-life ratios; curves only as far as a real body goes).
+- Catch the person in the middle of actually doing something. No front-facing souvenir-photo poses.
+- Use foreground/background depth, bold diagonal composition, cinematic lighting and the texture of the clothing fabric.
+- Mature allure and sharp fashion sense without gratuitous exposure, unless the owner's heat setting asks for more.
+- Vary the person, era, place, camera position and art style from picture to picture and from run to run.
+- Core: personality over glitter, accurate anatomy over exaggeration, one picture with a living story over an ordinary pose.
+`;
 function pbRefLaw(seed){
   const t=typeof gsMatText==='function'?gsMatText():'',n=GS.mat?.imgs?.length||0;
   let s=`=== THE OWNER'S ORDER — this is the job. Obey it literally and completely BEFORE any style, voice or habit of yours ===\nINSTRUCTION (verbatim): ${seed||'(none — follow the references)'}\nEvery scene must visibly show what the instruction names: its people, actions, clothes, place, time, objects and mood. If the instruction gives dialogue, use it.\nACTION FIRST: if the instruction names an action or pose, each picture shows it happening at its clearest instant, never the moment before or after and never a softer substitute. Spell it out as body mechanics (who, which hand or limb, touching what, position, direction of gaze). In prompt_natural it is the first sentence. In prompt_tags it comes right after the count tags as 1.3::action tag::, with the framing (full body, cowboy shot, close-up) that lets it be seen. Before answering, compare every scene with the instruction and fix whatever is missing.\n`;
   if(t)s+=gmRefTextRule(t);
   if(n)s+=gmRefPicsRule(n);
-  return s+GM_NO_DRIFT+'\n=== END OF THE OWNER\'S ORDER ===\n\n';
+  return s+GM_NO_DRIFT+'\n=== END OF THE OWNER\'S ORDER ===\n\n'+GM_ART_DIR+'\n';
 }
 
 // 📎 참고 자료를 어떻게 쓸지는 텍스트 AI가 형의 지시를 보고 정한다 (버튼 없음)
