@@ -354,3 +354,45 @@ body.desk-folded .gs-desk{display:none}
 .vs-thumb .vs-tag{position:absolute;left:0;right:0;bottom:0;padding:12px 5px 4px;font-size:9.5px;line-height:1.35;color:#ddd3c6;white-space:pre-line;text-align:left;background:linear-gradient(transparent,rgba(0,0,0,.85));pointer-events:none}
 .gs-pic .gs-made{position:absolute;left:10px;bottom:8px;margin:0;padding:2px 8px;border-radius:6px;background:rgba(0,0,0,.6);color:#d8cfc2;z-index:3;text-align:left}.gs-pic:has(.gs-thumbs:not([hidden])) .gs-made{bottom:82px}
 .gs-thumbs[hidden]{display:none}
+
+/* ✨ 한 화면 스튜디오 */
+body.one .gs-main{display:block;max-width:1500px;margin:0 auto;padding:18px 18px 80px}
+body.one .gs-desk{position:static;max-height:none;overflow:visible;padding:0}
+body.one.mode-video .gs-bar{display:flex!important}
+body.one .gs-bar{position:sticky;top:0;flex-wrap:wrap;padding:8px 18px}
+body.one .gs-bar .pb-modes{position:static;background:none;border:0;padding:0;backdrop-filter:none}
+body.one .pb-modes button{border-radius:0;border-left-width:0}
+body.one .pb-modes button:first-child{border-left-width:1px;border-radius:999px 0 0 999px}
+body.one .pb-modes button:last-child{border-radius:0 999px 999px 0}
+body.one .vs-one{max-width:1000px;margin:0 auto 20px}
+body.one #oneBox #seed2{width:100%;border:0;background:transparent;font:inherit;font-size:16px;line-height:1.6;min-height:110px;resize:vertical;color:#ece6dc;padding:6px 8px}
+body.one #oneBox .gs-mat{border:0;padding:0;margin:0}
+body.one #oneBox .gs-drop,body.one #oneBox .gs-matopt{display:none}
+body.one #oneBox .vs-row select{width:auto}
+body.one #oneBox #gsGo{width:auto;margin:0 0 0 auto;padding:12px 26px;border-radius:999px}
+body.one .vs-cost{line-height:1.5}
+body.one .gs-out{max-width:1200px;margin:0 auto}
+body.one .gs-empty{min-height:34vh;border-color:#221d23}
+body.one #bkOut .scene-body{grid-template-columns:minmax(0,1fr)}
+body.one #bkOut .scene-body>.imgs{order:0}
+body.one #bkOut .scene:not(:has(~ .scene)):not(:first-of-type) .commentary{display:none}
+body.one #bkOut .scene~.scene .commentary{display:none}
+.one-after{justify-content:center;margin:0 0 14px}
+.one-set .one-tabs{margin-bottom:12px}
+.one-set h4{color:#f0d9a8;font-size:14px;margin:14px 0 6px}.one-set h4 small{color:#8a8178;font-weight:400;font-size:11.5px}
+.one-set .gs-stephd b,.one-set .gs-stephd span{display:none}
+.one-set .gs-step{border-color:#2d2830;border-left-width:1px;padding:10px 12px}
+.one-set .gs-chips.idle .gs-chip{opacity:.45}
+.one-set .gs-field>label{font-size:12.5px;letter-spacing:0;color:#f0d9a8}
+.one-set .gs-in,.one-set .gs-note{max-width:100%}
+.one-set #gsComicOpts.one-show{display:flex!important}
+@media(max-width:700px){body.one .gs-main{padding:10px 10px 80px}body.one .gs-bar{padding:8px 8px;gap:6px}body.one .pb-modes{width:100%}body.one .pb-modes button{flex:1;padding:9px 4px;font-size:12.5px}body.one #oneBox #gsGo{width:100%}}
+
+.one-set #gsComicOpts.one-off{display:none!important}
+#oneComicWay{margin-bottom:8px;width:100%}
+.cp-pages{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px;justify-items:center}
+.cp-pages .img-card{max-width:760px;width:100%;flex:none}
+.cp-row{display:flex;flex-wrap:wrap;gap:4px}.cp-row .btn-sm.bad{border-color:#f87171;color:#f87171}
+.one-ed{max-width:560px}.one-ed>img{display:block;max-width:100%;max-height:34vh;margin:0 auto 10px;border-radius:6px}
+.one-ed .one-f{display:block;font-size:12px;color:#cbb98f;margin:0 0 8px}.one-ed textarea{display:block;width:100%;margin-top:4px;resize:vertical;font-family:inherit}
+.one-ed .vs-row{margin:8px 0}

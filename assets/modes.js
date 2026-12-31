@@ -3,6 +3,7 @@
    잡지책 모드가 엔진실 설정(수위·말투·씨앗)을 빌려 쓰면, 그림책으로 돌아올 때 원래 값으로 돌려놓는다. */
 const GM_SITE='../gitclaudeMag/'; // 걸림 잡지 리더·발행 호 (같은 origin)
 const PB_MODE_KEY='pb_mode';
+function pbKind(){return document.body.classList.contains('kind-comic')?'comic':pbMode();}
 function pbMode(){const c=document.body.classList;return c.contains('mode-mag')?'mag':c.contains('mode-video')?'video':'book';}
 const PB_SAVED={};
 const pbEngs=()=>[...document.querySelectorAll('#engineRoom input[name="imgEng"]:checked')].map(i=>i.value);
@@ -25,20 +26,26 @@ function pbLeaveMag(){
   document.body.classList.remove('gs-bare');
 }
 function pbSetMode(m,first){
-  m=m==='mag'||m==='video'?m:'book';const was=first?null:pbMode();if(was===m)return;
+  const kind=['comic','mag','video'].includes(m)?m:'book',wasKind=first?null:pbKind();if(wasKind===kind)return;
+  m=kind==='comic'?'book':kind;const was=first?null:pbMode();
+  document.body.classList.toggle('kind-comic',kind==='comic');document.getElementById('naiComic')?.dispatchEvent(new Event('change'));
+  if(was===m){pbKindUi(kind);return;}
   if(was==='book'&&typeof bkLeave==='function')bkLeave();
   if(was==='mag')pbLeaveMag();
   document.body.classList.toggle('mode-mag',m==='mag');document.body.classList.toggle('mode-book',m==='book');document.body.classList.toggle('mode-video',m==='video');
   {const v=document.getElementById('vsRoot');if(v)v.hidden=m!=='video';}
   const er=document.getElementById('engineRoom');if(er)er.hidden=true;
   if(m==='mag')pbEnterMag();else if(first&&PB_SAVED.eng)pbSetEngs(PB_SAVED.eng);
-  document.title=m==='mag'?'📰 잡지책':m==='video'?'🎬 비디오·드라마':'📖 그림책';
-  document.querySelectorAll('#pbModes button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
-  localStorage.setItem(PB_MODE_KEY,m);
-  const u=new URL(location.href);if(u.searchParams.get('mode')!==m){u.searchParams.set('mode',m);history.replaceState(null,'',u);}
   if(typeof bkMode==='function')bkMode(m==='book');
   if(typeof gsEngines==='function'){gsEngines();gsCurators();}
-  dispatchEvent(new CustomEvent('pbmode',{detail:m}));scrollTo(0,0);
+  dispatchEvent(new CustomEvent('pbmode',{detail:m}));pbKindUi(kind);scrollTo(0,0);
+}
+function pbKindUi(kind){
+  document.title={book:'📖 그림책',comic:'💬 만화',mag:'📰 잡지',video:'🎬 비디오'}[kind];
+  document.querySelectorAll('#pbModes button').forEach(b=>b.classList.toggle('on',b.dataset.m===kind));
+  localStorage.setItem(PB_MODE_KEY,kind);
+  const u=new URL(location.href);if(u.searchParams.get('mode')!==kind){u.searchParams.set('mode',kind);history.replaceState(null,'',u);}
+  dispatchEvent(new CustomEvent('pbkind',{detail:kind}));
 }
 const PB_BOOK_TITLE=document.title;
 function pbModesInit(){

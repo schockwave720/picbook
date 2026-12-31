@@ -174,7 +174,7 @@ function pvMount(slot,c){
   len.addEventListener('change',()=>{pvCfgSet({sec:+len.value});paint();});
   eng.addEventListener('change',()=>{pvCfgSet({eng:eng.value});paint();});
   go.addEventListener('click',async()=>{
-    if(go.disabled)return;go.disabled=true;const im=slot.querySelector('img'),motion=inp.value.trim();st.className='pv-st';
+    if(go.disabled)return;go.disabled=true;const im=slot._raw&&slot._raw!==slot.querySelector('img').src?await pgImg(slot._raw):slot.querySelector('img'),motion=inp.value.trim();st.className='pv-st';
     try{
       if(pvEngine()!=='gk'&&!await vaultEnsure('영상을 만들려면 키 금고를 열어라'))throw new Error('금고가 잠겨 있다');
       const plan=pvPlan(c,motion),E=PV_ENG[plan.eng],key=E.key?getKey(E.key):'',sec=pvSec(plan.eng,+len.value);
