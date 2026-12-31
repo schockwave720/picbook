@@ -2,18 +2,36 @@
    한 칸이 망하면 그 칸만 다시 그리고, 오타는 글만 고치면 된다. 말풍선 안의 한글이 깨질 일이 없다. */
 const CP_W=1200,CP_M=26,CP_G=16,CP_R=1.75,CP_FONT='"Noto Sans KR",sans-serif';
 function comicPanels(){return document.body.classList.contains('kind-comic')&&localStorage.getItem('pb_comic_way')!=='page';}
-// 쪽마다 칸 네 개. 홀짝으로 짜임을 바꾼다. w=가로로 긴 칸, s=네모 칸(둘씩 짝)
-function cpRows(n,p){return ({1:[1],2:[1,1],3:p%2?[2,1]:[1,2]})[n]||(p%2?[2,1,1]:[1,2,1]);}
-function cpCells(n,p){const L=CP_W-CP_M*2,out=[];let y=CP_M;for(const k of cpRows(n,p)){const w=(L-CP_G*(k-1))/k,h=k===1?L/CP_R:w;for(let i=0;i<k;i++)out.push({x:CP_M+i*(w+CP_G),y,w,h,wide:k===1});y+=h+CP_G;}return {cells:out,h:Math.round(y-CP_G+CP_M+26)};}
+// 칸 크기 넷. full=한 쪽 통째, big=쪽 폭 가득 네모, wide=가로로 긴 칸, small=작은 네모(둘이 나란히)
+const CP_SIZE={full:['한 쪽 통째','portrait',832/1216],big:['크게','square',1],wide:['가로로 길게','landscape',CP_R],small:['작게','square',1]};
+const cpOri=z=>CP_SIZE[z][1],cpFull=pg=>pg.some(q=>q.z==='full');
+// 짝 없는 작은 칸은 가로로 긴 칸으로 키운다
+function cpFix(z){const out=[...z];for(let i=0;i<out.length;i++)if(out[i]==='small'){if(out[i+1]==='small')i++;else out[i]='wide';}return out;}
+function cpCells(sizes){const L=CP_W-CP_M*2,out=[],z=cpFix(sizes);let y=CP_M;for(let i=0;i<z.length;i++){const n=z[i]==='small'?2:1,w=(L-CP_G*(n-1))/n,h=w/CP_SIZE[z[i]][2];for(let k=0;k<n;k++)out.push({x:CP_M+k*(w+CP_G),y,w,h,size:z[i]});i+=n-1;y+=h+CP_G;}return {cells:out,h:Math.round(y-CP_G+CP_M+26)};}
+// 감독이 정한 쪽과 크기를 정리한다. 큰 그림이 하나도 없는 쪽은 주인공 칸을 키운다
+function cpPlan(scenes){
+  const pages=[];let last=null;scenes.forEach((s,i)=>{const p=+s.page>0?+s.page:null,z=CP_SIZE[s.size]?s.size:i%3?'wide':'full';let pg=pages.at(-1);
+    if(!pg||(p!==null?p!==last:pg.length>=2)||pg.length>=4||z==='full'||cpFull(pg))pages.push(pg=[]);pg.push({i,z,hero:s.hero===true});last=p;});
+  for(const pg of pages){if(!pg.some(q=>q.z==='full'||q.z==='big')){const h=pg.find(q=>q.hero)||pg.find(q=>q.z==='wide')||pg[0];h.z=pg.length===1?'full':'big';}cpFix(pg.map(q=>q.z)).forEach((z,k)=>pg[k].z=z);}
+  return pages;}
+function comicPages(){return Math.max(1,parseInt(document.getElementById('pages').value)||2);}
+function comicSeries(){const n=comicPages();return `SERIES: ${n} comic page${n>1?'s':''}. YOU decide the panels: between ${n} and ${n*3} scenes in total, 1 to 4 per page. ${PROG_HINT.story}
+First write a "character_sheet": a compact English description of the protagonist(s), wardrobe, palette and rendering style that must be repeated verbatim inside EVERY scene prompt so the panels stay consistent.`;}
 function comicPanelBlock(){
-  if(!comicPanels())return '';const pages=Math.max(1,Math.ceil((parseInt(document.getElementById('pages').value)||4)/4)),mono=naiCfg().comic==='mono';
+  if(!comicPanels())return '';const mono=naiCfg().comic==='mono',n=comicPages();
   return `
 === COMIC MODE: ONE SCENE = ONE PANEL (overrides the orientation and page-text rules above) ===
-The scenes are consecutive PANELS of one short Korean comic, 4 panels per page, ${pages} page${pages>1?'s':''}. The app draws each panel separately, lays out the page and letters it in Korean itself.
-- Read left to right, top to bottom. Panel shapes: ${Array.from({length:pages},(_,p)=>`page ${p+1}: `+cpCells(4,p).cells.map(c=>c.wide?'wide':'square').join(', ')).join('; ')}. In wide panels keep heads and the key action in the middle band, because the top and bottom edges are trimmed.
-- Tell it with pictures: every panel moves the story one beat (setup, push, turn, punch). Vary the shot: wide establishing, medium, close-up on a face or hands, an odd angle. Never the same framing twice in a row. The last panel of each page makes the reader want the next; the final panel lands the joke or the blow.
+The scenes are consecutive PANELS of one short Korean comic of ${n} page${n>1?'s':''}. The app draws each panel separately, lays out the page and letters it in Korean itself.
+LAYOUT IS YOUR DIRECTION. The owner wants the best pictures BIG and is bored by even grids. Every scene has "page" (1 to ${n}, never going back) and "size":
+- "full": the whole page is this one picture (tall 2:3), always alone on its page. Use it for the picture the owner most wants to stare at: the most beautiful, seductive, shocking or funny moment.
+- "big": a square across the full page width. "wide": a letterbox strip across the page, for places and movement; heads and the key action stay in its middle band. "small": a half-width square, always two in a row, for a quick reaction or a hand.
+- At least half of the pages, rounded up, are "full". Every other page is built around one "big". Never the same layout twice, never a page of equal panels. Few strong panels beat many weak ones.
+- "hero": true on the best panel of each page.
+- If the owner's order names a layout or a number of panels, obey it instead of these rules.
+Panels read left to right, top to bottom.
+- Tell it with pictures: every panel moves the story one beat (setup, push, turn, punch). Vary the shot. Never the same framing twice in a row. The final panel lands the joke or the blow.
 - Each prompt draws ONE moment in ONE frame: no panels, no borders, no speech bubbles, no letters. Repeat the character_sheet wording in every panel so faces and clothes stay the same. Leave some calm background beside or above the heads for a bubble.${mono?'\n- Black-and-white: put "monochrome, greyscale, screentones" in prompt_tags and "black-and-white ink manga art with screentone" in prompt_natural of every panel.':''}
-- "talk": 0 to 2 lines spoken in the panel, in speaking order. "text" is natural spoken Korean, at most 22 characters. "side" is where that speaker stands in the picture you described ("left" or "right"). "kind" is "say", "think" or "shout". Silent panels are good; use them.
+- "talk": 0 to 2 lines spoken in the panel, in speaking order. "text" is natural spoken Korean, at most 22 characters. "side" is where that speaker stands in the picture you described ("left" or "right"). "kind" is "say", "think" or "shout". A "full" picture carries at most one line, or none.
 - "cap_ko": narration box, at most 28 characters, empty for most panels. Never describe what the picture already shows.
 - negative: always include "text, speech bubble, comic panels, multiple views, border, watermark".
 === END COMIC MODE ===`;}
@@ -41,8 +59,8 @@ function cpBubble(g,b,side,kind,c){
   body();g.stroke();if(room){tail();g.closePath();g.stroke();}body();g.fill();if(room){tail();g.closePath();g.fill();}
 }
 // 한 쪽 짜기. panels: [{im,scene,st}] → PNG 주소
-async function cpCompose(panels,{p=0,title='',no=1}={}){
-  await cpFonts();const {cells,h}=cpCells(panels.length,p),k=document.createElement('canvas'),g=k.getContext('2d'),head=no===1&&title?74:0;k.width=CP_W;k.height=h+head;g.fillStyle='#fff';g.fillRect(0,0,k.width,k.height);
+async function cpCompose(panels,{title='',no=1}={}){
+  await cpFonts();const {cells,h}=cpCells(panels.map(q=>q.size||'wide')),k=document.createElement('canvas'),g=k.getContext('2d'),head=no===1&&title?74:0;k.width=CP_W;k.height=h+head;g.fillStyle='#fff';g.fillRect(0,0,k.width,k.height);
   if(head){g.fillStyle='#111';g.font=`700 38px ${CP_FONT}`;g.textAlign='left';g.fillText(pgClean(title).slice(0,28),CP_M+2,58);}
   for(const [i,q] of panels.entries()){const c=cells[i];g.save();g.translate(c.x,c.y+head);g.beginPath();g.rect(0,0,c.w,c.h);g.clip();let busy=()=>0;
     if(q.im){const a=c.w/c.h,iw=q.im.naturalWidth,ih=q.im.naturalHeight,w=Math.min(iw,ih*a),hh=w/a,s={x:(iw-w)/2,y:(ih-hh)*.4,w,h:hh};g.drawImage(q.im,s.x,s.y,s.w,s.h,0,0,c.w,c.h);try{busy=cpBusy(q.im,s,c);}catch(e){}}
@@ -55,19 +73,20 @@ async function cpCompose(panels,{p=0,title='',no=1}={}){
   g.fillStyle='#777';g.font=`500 19px ${CP_FONT}`;g.textAlign='right';g.fillText(String(no),CP_W-CP_M,k.height-13);
   const b=await new Promise((res,rej)=>{try{k.toBlob(x=>x?res(x):rej(new Error('쪽을 못 짰다')),'image/png');}catch(e){rej(e);}});return URL.createObjectURL(b);}
 
-// runAll이 장면(=칸)을 하나씩 넘긴다. 네 칸이 한 쪽 카드가 된다
+// runAll이 장면(=칸)을 하나씩 넘긴다. 감독이 정한 대로 쪽 카드에 앉힌다
 function comicScene(ctx,plan,scene,si,who){
-  const p=Math.floor(si/4),n=Math.min(4,plan.scenes.length-p*4);ctx._cp=ctx._cp||new Map();
+  const L=plan._cpl=plan._cpl||cpPlan(plan.scenes),p=L.findIndex(g=>g.some(q=>q.i===si)),k=L[p].findIndex(q=>q.i===si);ctx._cp=ctx._cp||new Map();
   for(const eng of ctx.engines){const key=(plan._cpid=plan._cpid||Math.random())+eng+p;let pg=ctx._cp.get(key);
-    if(!pg){pg=cpPage(ctx,plan,p,n,eng,who);ctx._cp.set(key,pg);}
-    const q=pg.panels[si%4];q.scene=scene;q.ori=pg.cells[si%4].wide?'landscape':'square';ctx.addJob();cpDraw(pg,q,ctx.signal).finally(()=>{if(ctx.isLive())ctx.tick();});}
+    if(!pg){pg=cpPage(ctx,plan,p,L[p].map(q=>q.z),eng,who);ctx._cp.set(key,pg);}
+    const q=pg.panels[k];q.scene=scene;q.ori=cpOri(q.size);ctx.addJob();cpDraw(pg,q,ctx.signal).finally(()=>{if(ctx.isLive())ctx.tick();});}
 }
-function cpPage(ctx,plan,p,n,eng,who){
+function cpPage(ctx,plan,p,sizes,eng,who){
   const slot=el('div','img-card cp-page'),im=document.createElement('img'),lab=el('div','lab'),st=el('span','',''),row=el('div','cp-row');im.alt=`${plan.title||'만화'} ${p+1}쪽`;
-  const pg={slot,im,st,eng,no:p+1,p,title:plan.title||'',sheet:plan.character_sheet||'',cells:cpCells(n,p).cells,panels:Array.from({length:n},()=>({scene:{},raw:null})),fname:safeName(`${plan.title||'만화'}_${String(p+1).padStart(2,'0')}`),live:ctx.isLive};
-  st.textContent=`✍️ ${String(who||'').replace(/\s*\$[\d.].*$/,'')} · 🖼️ ${engLabel(eng)}`;im.onclick=()=>im.src&&showModal(im.src,pg.fname);
+  const pg={slot,im,st,eng,no:p+1,title:plan.title||'',sheet:plan.character_sheet||'',panels:sizes.map(size=>({scene:{},raw:null,size})),fname:safeName(`${plan.title||'만화'}_${String(p+1).padStart(2,'0')}`),live:ctx.isLive};
+  st.textContent=`✍️ ${String(who||'').replace(/\s*\$[\d.].*$/,'')} · 🖼️ ${engLabel(eng)}`;const whole=()=>im.src&&showModal(im.src,pg.fname);im.style.cursor='zoom-in';im.title='칸을 누르면 그 그림만 크게 본다';
+  im.onclick=e=>{const b=im.getBoundingClientRect(),k=im.naturalWidth/b.width,x=(e.clientX-b.left)*k,y=(e.clientY-b.top)*k-(pg.no===1&&pg.title?74:0),i=cpCells(pg.panels.map(q=>q.size)).cells.findIndex(c=>x>=c.x&&x<=c.x+c.w&&y>=c.y&&y<=c.y+c.h),q=pg.panels[i];q?.raw?showModal(q.raw,`${pg.fname}_${i+1}`):whole();};
   pg.panels.forEach((q,i)=>{const b=el('button','btn-sm',`${i+1}컷 ✏️`);b.title='이 칸의 말풍선을 고치거나 그림만 다시 그린다';b.onclick=()=>cpEdit(pg,q,i);q.btn=b;row.appendChild(b);});
-  const z=el('button','btn-sm','🔍'),d=el('button','btn-sm','💾');z.onclick=()=>im.onclick();d.onclick=()=>im.src&&askSave(im.src,pg.fname);row.append(z,d);lab.append(st,row);slot.append(im,lab);
+  const z=el('button','btn-sm','🔍'),d=el('button','btn-sm','💾');z.onclick=whole;z.title='이 쪽 전체를 크게';d.onclick=()=>im.src&&askSave(im.src,pg.fname);row.append(z,d);lab.append(st,row);slot.append(im,lab);
   {const ref=!!((typeof gmRefList==='function'&&gmRefList().length)||(typeof mimic!=='undefined'&&mimic.b64));for(const q of pg.panels)(window.PB_PICS=window.PB_PICS||[]).push({slot:{get isConnected(){return slot.isConnected;},get _raw(){return q.raw;},querySelector:()=>q.raw?{src:q.raw}:null},c:{get scene(){return q.scene;},title:pg.title,eng,vidRef:ref}});} // 비디오로 가져갈 때는 칸 원본
   
   let box=ctx.gal.querySelector('.cp-pages');if(!box){box=el('div','cp-pages');ctx.gal.appendChild(box);}box.appendChild(slot);cpRender(pg);return pg;}
@@ -79,11 +98,11 @@ async function cpDraw(pg,q,signal){
 function cpMark(q){if(q.btn){q.btn.classList.toggle('bad',!!q.err);q.btn.disabled=!!q.busy;q.btn.title=q.err||'이 칸의 말풍선을 고치거나 그림만 다시 그린다';}}
 // 칸이 올 때마다 다시 짠다. 겹치면 마지막 것만
 function cpRender(pg){pg.want=true;return pg.run=pg.run||(async()=>{while(pg.want){pg.want=false;await new Promise(r=>setTimeout(r,60));
-    try{const u=await cpCompose(pg.panels,{p:pg.p,title:pg.title,no:pg.no}),was=pg.im.src;pg.im.src=u;const L=LIGHT.find(x=>x.src===was);if(L)L.src=u;else LIGHT.push({src:u,fname:pg.fname});if(was)setTimeout(()=>URL.revokeObjectURL(was),30000);}
+    try{const u=await cpCompose(pg.panels,{title:pg.title,no:pg.no}),was=pg.im.src;pg.im.src=u;const L=LIGHT.find(x=>x.src===was);if(L)L.src=u;else LIGHT.push({src:u,fname:pg.fname});if(was)setTimeout(()=>URL.revokeObjectURL(was),30000);}
     catch(e){showToast('⚠️ 쪽을 못 짰다: '+e.message);}}
   pg.run=null;const done=pg.panels.every(q=>q.im);if(done&&!pg.saved&&document.getElementById('autoSave')?.checked){pg.saved=true;saveImage(pg.im.src,pg.fname,false);}})();}
 function cpEdit(pg,q,i){const t=cpTalk(q.scene);
-  oneEdit({title:`${pg.no}쪽 ${i+1}컷`,pic:q.raw,err:q.err,fields:[['cap','해설 상자',q.scene.cap_ko||'',1],['a','말풍선 1',t[0]?.text||'',1],['b','말풍선 2',t[1]?.text||'',1]],
-    text:v=>{q.scene.cap_ko=v.cap;q.scene.talk=[v.a,v.b].map((x,j)=>({side:j?'right':'left',kind:'say',...t[j],text:x})).filter(x=>x.text.trim());cpRender(pg);},
+  oneEdit({title:`${pg.no}쪽 ${i+1}컷`,pic:q.raw,err:q.err,fields:[['cap','해설 상자',q.scene.cap_ko||'',1],['a','말풍선 1',t[0]?.text||'',1],['b','말풍선 2',t[1]?.text||'',1],['size','칸 크기',q.size,Object.entries(CP_SIZE).map(([k,v])=>[k,v[0]])]],
+    text:v=>{if(CP_SIZE[v.size]){q.size=v.size;q.ori=cpOri(v.size);}q.scene.cap_ko=v.cap;q.scene.talk=[v.a,v.b].map((x,j)=>({side:j?'right':'left',kind:'say',...t[j],text:x})).filter(x=>x.text.trim());cpRender(pg);},
     draw:async note=>{const s=await oneRewrite(q.scene,note);q.scene=s;await cpDraw(pg,q);},
     undo:q.old&&(()=>{const o=q.old;q.old={raw:q.raw,im:q.im};q.raw=o.raw;q.im=o.im;cpRender(pg);})});}
