@@ -1,14 +1,14 @@
 /* 🎬 비디오·드라마 스튜디오 — 이야기 → 콘티 → 스틸 확정 → 영상 → 한 편.
    그림책 본체의 텍스트 AI(llmRaw·구독 중계), 화가(genNAI), 영상 엔진(pvStartWS·pvStartGK), 키 금고(getKey)를 그대로 빌려 쓴다.
    돈 낸 결과물은 받자마자 IndexedDB에 넣고, 작업 번호도 적어 둔다 → 새로고침해도 이어받는다. */
-import * as R from './runpod-client.js?v=20261231d';
-import * as D from './drama-prompts.js?v=20261231d';
-import * as G from './camera-grammar.js?v=20261231d';
-import * as K from './drama-director.js?v=20261231d';
-import * as L from './cine-lint.js?v=20261231d';
-import * as A from './drama-auto.js?v=20261231d';
-import {POD,PodRunner,podEstimate,NEED_PROXY} from './runpod-pod.js?v=20261231d';
-import {speechLines,arrange,stitch,ttsGemini,ttsEleven,musicGemini,musicEleven,MUSIC_USD,voiceFor,toSrt} from './drama-stitcher.js?v=20261231d';
+import * as R from './runpod-client.js?v=20261231e';
+import * as D from './drama-prompts.js?v=20261231e';
+import * as G from './camera-grammar.js?v=20261231e';
+import * as K from './drama-director.js?v=20261231e';
+import * as L from './cine-lint.js?v=20261231e';
+import * as A from './drama-auto.js?v=20261231e';
+import {POD,PodRunner,podEstimate,NEED_PROXY} from './runpod-pod.js?v=20261231e';
+import {speechLines,arrange,stitch,ttsGemini,ttsEleven,musicGemini,musicEleven,MUSIC_USD,voiceFor,toSrt} from './drama-stitcher.js?v=20261231e';
 
 const $=(s,r=document)=>r.querySelector(s),root=$('#vsRoot');
 const mk=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
