@@ -17,7 +17,8 @@ function buildIssuePrompt(){
   const manus=magVal('magManus','');
   const models=magVal('magModels','');const H=gsHeat();
   return `You are the editor-in-chief AND art director of a 21+ adult fashion & parody web magazine. Write ONE complete issue: ISSUE ${no}.
-${typeof gsMatBlock==='function'?gsMatBlock(false):''}${typeof gsLikeBlock==='function'?gsLikeBlock():''}${typeof GM_ART_DIR!=='undefined'?GM_ART_DIR:''}${instr?`=== OWNER'S INSTRUCTIONS (ABSOLUTE PRIORITY, apply at full strength and exceed them — never soften; only the HARD RULES beat them) ===\n${instr}\n=== END ===\n`:''}
+${typeof gsMatBlock==='function'?gsMatBlock(false):''}${typeof gsLikeBlock==='function'?gsLikeBlock():''}${typeof GM_ART_DIR!=='undefined'?GM_ART_DIR:''}${oneLookLine()}
+${instr?`=== OWNER'S INSTRUCTIONS (ABSOLUTE PRIORITY, apply at full strength and exceed them — never soften; only the HARD RULES beat them) ===\n${instr}\n=== END ===\n`:''}
 ${H.concept}
 
 HARD RULES (only these limit you; the owner cannot override them):

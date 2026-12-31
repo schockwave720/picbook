@@ -104,8 +104,8 @@ export function estimate(items,{lanes=1,cold=true}={}){ // items: [{engine,sec,w
   if(rp&&cold&&lanes>1){lo+=.03*(lanes-1);hi+=.1*(lanes-1);} // GPU를 하나 더 깨우는 값
   return {lo,hi,sec:Math.round(t/Math.max(1,lanes)+(rp&&cold&&items.length?COLD:0))};
 }
-// 동시에 몇 개: 0(알아서)이면 4컷부터 둘
-export function lanesFor(n,set=0){return Math.max(1,Math.min(2,+set||(n>=4?2:1)));}
+// 동시에 몇 개: 0(알아서)이면 4컷부터 둘, 6컷부터 셋, 9컷부터 넷. 엔드포인트의 Max workers가 적으면 RunPod 줄에서 기다릴 뿐 더 내지 않는다
+export function lanesFor(n,set=0){return Math.max(1,Math.min(4,+set||(n>=9?4:n>=6?3:n>=4?2:1)));}
 export function money(e){if(!e.hi)return '$0';const f=x=>x<.1?x.toFixed(3).replace(/0$/,''):x.toFixed(2);return e.lo===e.hi?'$'+f(e.hi):`$${f(e.lo)}~${f(e.hi)}`;}
 export function clock(s){s=Math.round(s);return s<60?s+'초':s<3600?Math.round(s/60)+'분':(s/3600).toFixed(1)+'시간';}
 // 상한: 한 번 누를 때 / 이 창(세션) 전체

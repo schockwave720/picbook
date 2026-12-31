@@ -35,7 +35,7 @@ function bkLeave(){[['seed2','seed'],['cInstr2','cInstr'],['styleText2','styleTe
 function bkBtn(){const b=bk$('gsGo');if(!b||pbMode()!=='book')return;b.textContent=isRunning?'⏹ 멈추기':'🖼️ 그린다';}
 async function bkGo(){
   if(isRunning){if(runAbort)runAbort.abort();return;}
-  const v=bk$('gsCurator')?.value||'';
+  let v=bk$('gsCurator')?.value||'';if(v==='auto'){const c=dirCur();if(!c){oneSettings('keys');showToast('🔑 글 쓰는 AI 키부터 하나 넣어라');return;}v=c.pid==='sub'?'sub|'+c.cli:c.pid+'|'+c.model.id;}
   window.BK_WEB=v==='web|web';window.BK_SUB=/^sub\|/.test(v)?v.slice(4):null;
   if(window.BK_SUB==='setup'){gmSubSetup();return;}
   if(typeof GM_FREE_CUR!=='undefined'&&v===GM_FREE_CUR&&!getKey('gemini')){gmFreeSetup();return;}
