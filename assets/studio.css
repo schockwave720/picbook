@@ -100,7 +100,6 @@ body.mode-mag{background:#0b0a0b}
 .gs-spread.land .gs-text .kick,.gs-spread.land .gs-text h3,.gs-spread.land .gs-text q{grid-column:1}
 .gs-spread.land .gs-text .body,.gs-spread.land .gs-text .cm{grid-column:2;grid-row:1/span 3}
 .gs-pic img.main{max-height:92vh}
-body.gs-bare .gs-chip[data-adult="0"]{opacity:.35;text-decoration:line-through}
 .gs-text .body p{text-align:left}
 
 /* 📎 재료 올리기 */

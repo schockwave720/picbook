@@ -11,7 +11,6 @@ function bkSeg(id,attr,fn){bk$(id)?.querySelectorAll('button').forEach(b=>b.oncl
 // 책상 ← 엔진실 (현재 값 읽어 오기)
 function bkPull(){
   const pg=bk$('pages')?.value||'1';bkSegOn('bkPages','n',pg);bk$('bkProgRow').hidden=+pg<2;if(bk$('bkProg'))bk$('bkProg').value=bk$('progression')?.value||'';
-  bkSegOn('bkHeat','heat',heatMode());
   bkSegOn('bkLen','len',document.querySelector('#engineRoom input[name="cLen"]:checked')?.value||'normal');
   if(bk$('bkTone'))bk$('bkTone').value=document.querySelector('#engineRoom input[name="cTone"]:checked')?.value||'none';
   [['seed2','seed'],['cInstr2','cInstr'],['styleText2','styleText']].forEach(([a,b])=>{const A=bk$(a),B=bk$(b);if(A&&B){if(!A.dataset.mag)A.dataset.mag=A.value;A.value=B.value;}});
@@ -60,7 +59,6 @@ function bkInit(){
     tone.onchange=()=>bkRadio('cTone',tone.value);}
   const prog=bk$('bkProg'),src=bk$('progression');if(prog&&src){[...src.options].forEach(o=>prog.appendChild(new Option(o.text,o.value)));prog.onchange=()=>{src.value=prog.value;src.dispatchEvent(new Event('change',{bubbles:true}));};}
   bkSeg('bkPages','n',n=>{const p=bk$('pages');if(p){p.value=n;p.dispatchEvent(new Event('change',{bubbles:true}));}bk$('bkProgRow').hidden=+n<2;});
-  bkSeg('bkHeat','heat',h=>bkRadio('heat',h));
   bkSeg('bkLen','len',l=>bkRadio('cLen',l));
   bk$('gsCount')?.addEventListener('change',e=>{if(pbMode()==='book'&&bk$('imgCount'))bk$('imgCount').value=e.target.value;});
 }

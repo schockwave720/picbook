@@ -44,10 +44,10 @@ function deskInit(){
    const old=deskField('styleText2');if(old&&old!==f&&!old.querySelector('textarea,input'))old.remove();
    deskStyles();}
   // ⚙️ 세부 설정 — 꼭 필요한 것만
-  const det=document.createElement('details');det.className='gs-more';det.innerHTML='<summary>⚙️ 세부 설정 <small>수위 · 다른 회사 AI · API 키</small></summary>';
+  const det=document.createElement('details');det.className='gs-more';det.innerHTML='<summary>⚙️ 세부 설정 <small>다른 회사 AI · API 키</small></summary>';
   const box=document.createElement('div');box.className='gs-morebox';det.appendChild(box);
   const row=(label,...els)=>{const f=document.createElement('div');f.className='gs-field';f.innerHTML=`<label>${label}</label>`;els.filter(Boolean).forEach(e=>f.appendChild(e));box.appendChild(f);return f;};
-  ['bkHeat','gsHeat'].forEach(id=>{const f=deskField(id);if(f)box.appendChild(f);});
+
   {const c=document.createElement('label');c.className='gs-chk';c.innerHTML='<input type="checkbox" id="deskAllProv"> OpenRouter·Cerebras 말고 다른 회사 텍스트 AI도 목록에 보이기 <small>(API 비용 주의)</small>';
     const cb=c.querySelector('input');cb.checked=localStorage.getItem('pb_cur_allprov')==='1';
     cb.onchange=()=>{localStorage.setItem('pb_cur_allprov',cb.checked?'1':'0');if(typeof gsCurators==='function')gsCurators();};row('텍스트 AI 목록',c);}

@@ -64,7 +64,7 @@ async function genRunpodVol(modelId,scene,ori,signal){
 // 🔞 노골(상반신 노출)일 때는 성인 가능 화가로만 보낸다. 나머지는 그 카드만 건너뜀
 const GM_ADULT_OK=new Set(['nai','nai5c','nai45','nai45c','rpzimage','rpsemireal','rpprimelust','rpyogi','rpdirtymoss']); // 성인 = NovelAI·RunPod만
 function gmAdultOk(eng){if(GM_ADULT_OK.has(eng))return true;const x=(typeof xEngs==='function'?xEngs():[]).find(y=>y.id===eng);return !!(x&&x.kind==='nai');}
-function gmBare(){if(typeof pbMode==='function'&&pbMode()!=='mag')return false;return (typeof GS!=='undefined'&&GS.heat==='bare')||(typeof heatMode==='function'&&heatMode()==='raw');} // 편집국 🔥🔥🔥 노골 또는 화가 카드 🔞 노골
+function gmBare(sc){return pbMode()==='mag'&&/\b(topless|nude|naked|nipples?|bare breasts?)\b/i.test([sc?.prompt_tags,sc?.prompt_natural,...(sc?.characters||[]).map(c=>c?.tags)].join(' '));} // 감독이 노출로 정한 쪽인지는 지시문을 보고 안다
 
 /* Civitai AIR 조립: 공개 API가 air 필드를 안 주거나 성인 모델을 숨길 때.
    번호만 아는 프리셋은 검증된 버전 번호로 바로 간다. */

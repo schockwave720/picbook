@@ -17,20 +17,19 @@ const GS_BODY={
   max:{ko:'육감 최대',tags:'voluptuous, very wide hips, thick thighs, huge ass, gigantic breasts, plump, curvy, thighs together, thigh gap absent, soft belly',nat:'extremely voluptuous adult body: very wide hips, massive thick thighs pressing together, huge round ass, heavy breasts, soft fleshy curves everywhere'},
   slim:{ko:'슬림 모델',tags:'slender, long legs, toned, small waist, medium breasts, perky ass',nat:'tall slender adult model body with long legs, toned thighs, tight waist and a perky ass'}
 };
-// 🔥 수위 — 순화 금지. 진하게(기본)는 속옷 입힌 채 끝까지, 노골은 상반신 노출까지
+// 🔥 수위는 감독이 쪽마다 주제와 지시를 읽고 정한다. 상한은 상반신 노출
 function gsHeat(){
-  const bare=GS.heat==='bare';
   return {
     concept:`MISSION: this magazine is chosen ONLY if it arouses. Every page must turn the reader on, make them laugh, and make them turn the page — 노골적, 패러디, 음욕 유발, 꼴림. Never tone the owner down: take every instruction at FULL strength, then push one notch further toward what the reader secretly hoped for. Timid, tasteful, euphemistic or "artistic" softening is a FAILURE. If unsure, go hotter.
-${bare?'LEVEL 노골: lingerie falling off, topless, bare breasts and nipples, nude from behind, sheer fabric clinging to a bare body are ALLOWED and expected whenever the topic leans that way.':'LEVEL 진하게: everyone keeps lingerie / clothing on, at maximum heat — micro lingerie, sheer and wet see-through fabric, slipping straps, cleavage, underboob, ass and thigh focus, garter tension, bent-over and arched-back poses, legs apart in lingerie, bedroom eyes, lip bite, fingers hooked in straps and waistbands, from-below and from-behind angles.'}`,
-    rule:`No exposed genitals and no depicted intercourse or sex act in IMAGES.${bare?' Bare breasts, nipples and nude backs are allowed.':' No visible nipples in images.'} Text may be openly sexual (see KOREAN TEXT).`,
+LEVEL — YOURS TO JUDGE, page by page, from the topic, the owner's direction, the persona and the material: from dressed and strongly sensual fashion up to topless, whichever the owner's words lean toward. Never tamer than ordered. If the topic is plainly not sensual, win with beauty, wit and style instead. On pages where everyone stays dressed, also put nude, nipples in that page's negative.`,
+    rule:`No exposed genitals and no depicted intercourse or sex act in IMAGES. Bare breasts and nude backs are the ceiling. Text may be openly sexual (see KOREAN TEXT).`,
     text:`- VOICE — 비속하고 노골적이고 기발하고 시적이고 쫀득하게. 점잖으면 실패다. Mix gutter slang with a poet's metaphor in the same breath; every paragraph needs one image the reader can't unsee and one line that makes them snort.
 - EXPLICIT IS THE PRODUCT (TEXT ONLY — never in the image): write like an 아카라이브 성인 채널 / 야설 갤러리 고인물. Name body parts and sex plainly and often — 젖, 젖꼭지, 보지, 자지, 클리, 엉덩이, 허벅지 안쪽, 사타구니, 박다, 싸다, 빨다, 꼴린다, 발정, 질척, 흥건 — and say exactly what the reader wants to do. 비속어 환영 (씨발, 존나, 개꼴림…). Dirty puns, 음담패설 parody, 야한 비유. The filthier and more precise, the more copies we sell — but SHORT: one hard line beats three soft ones. Cut on the most frustrating word.
 - 쫀득함 = rhythm: short punch sentences, then one long sticky sentence that coils around a body part, then a ((츳코미)) that breaks it. Concrete sensory detail beats abstraction every time.
 - BANNED words/moves: "아름다움", "예술적", "건강한 관능", "우아한", "매혹적인 자태", generic praise, moralizing, safety hedges, explaining the joke.`,
-    neg:(bare?'':'nude, nipples, ')+'pussy, penis, sex, cum, loli, shota, child, school uniform, text, watermark, logo, signature, bad anatomy, bad hands, extra fingers',
+    neg:'pussy, penis, sex, cum, loli, shota, child, school uniform, text, watermark, logo, signature, bad anatomy, bad hands, extra fingers',
     body:GS_BODY[GS.body||'glam'],
-    tags:bare?'seductive, sensual, nsfw, topless or partially nude when fitting':'seductive, sexy, cleavage, ass focus, thighs, see-through, wet clothes, strap slip, bedroom eyes'
+    tags:'seductive, sensual, cleavage, thighs, see-through, strap slip, bedroom eyes, and nsfw, topless only on pages you judged so'
   };
 }
 /* ── 프롬프트: 판 짜기에 따라 갈린다 ── */
@@ -181,9 +180,6 @@ function gsInit(){
   gsSeg('gsMode',d=>{GS.mode=d.mode;GS.n=+(d.n||2);GSLS.set('mode',{mode:GS.mode,n:GS.n});});
   GS.body=GSLS.get('body','glam');gs$('gsBody').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.body===GS.body));
   gsSeg('gsBody',d=>{GS.body=d.body;GSLS.set('body',GS.body);});
-  GS.heat=GSLS.get('heat','hot');gs$('gsHeat').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.heat===GS.heat));
-  gsSeg('gsHeat',d=>{GS.heat=d.heat;GSLS.set('heat',GS.heat);document.body.classList.toggle('gs-bare',GS.heat==='bare');});
-  document.body.classList.toggle('gs-bare',GS.heat==='bare');
   GS.ori=GSLS.get('ori','auto');gs$('gsOri').querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.ori===GS.ori));
   gsSeg('gsOri',d=>{GS.ori=d.ori;GSLS.set('ori',GS.ori);const o=gs$('orientation');if(o)o.value=GS.ori;});
   gs$('gsCount').value=String(GSLS.get('count',1));gs$('gsCount').onchange=e=>GSLS.set('count',+e.target.value);
@@ -232,7 +228,7 @@ async function gsRun(preset){
       else{try{plan=await callCurator(cur.pid,cur.model,seed,signal);}
       catch(e){if(signal.aborted)throw e;
         if(gmCreditErr(e)){wait.remove();plan=await gmSubFallback(seed,box,signal,cur.model.name);box.appendChild(wait);}
-        else plan=await callCurator(cur.pid,cur.model,seed,signal,RAW_RETRY);}}
+        else plan=await callCurator(cur.pid,cur.model,seed,signal,RETRY_NOTE);}}
     }catch(e){wait.outerHTML=`<div class="gs-err">❌ 텍스트 AI ${gsEsc(cur.model.name)}: ${gsEsc(e.message)}<br><small>다른 텍스트 AI를 고르거나 🔑 API 키를 확인해라.</small></div>`;return;}
     wait.remove();
     if(GS.run!==run)return;
