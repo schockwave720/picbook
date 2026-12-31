@@ -33,12 +33,12 @@ function dirWhy(c,job){const d=dirCard(c),w=[];if(job.imgs)w.push('올린 그림
   if(d.n>=3)w.push(`여기서 ${Math.round(d.n)}번 중 ${Math.round(d.rate*100)}% 해냈다`);else if(c.pid==='sub')w.push('구독이라 공짜');else if(!w.length)w.push(d.tier===1?'빠르고 싸다':'이 분량에 알맞다');return w.slice(0,2).join(', ');}
 // 지금 화면의 일감
 function dirJob(){const V=window.VS?.P;if(pbMode()==='video'&&V)return {scenes:window.VS.A.settle(V).cuts,imgs:V.refs.imgs.length,texts:V.refs.texts.length,sub:!!window.VS.cfg().pay,adult:false};
-  const heat=pbMode()==='mag'?'raw':typeof heatMode==='function'?heatMode():'soft';return {scenes:typeof onePages==='function'?onePages().n:1,imgs:window.GS?.mat?.imgs.length||(typeof GS!=='undefined'?GS.mat.imgs.length:0),texts:typeof GS!=='undefined'?GS.mat.texts.length:0,adult:heat==='raw'};}
+  const heat=pbMode()==='mag'?'raw':typeof heatMode==='function'?heatMode():'soft';return {scenes:typeof oneScenes==='function'?oneScenes():1,imgs:window.GS?.mat?.imgs.length||(typeof GS!=='undefined'?GS.mat.imgs.length:0),texts:typeof GS!=='undefined'?GS.mat.texts.length:0,adult:heat==='raw'};}
 function dirIsAuto(){return document.getElementById('gsCurator')?.value===DIR_AUTO;}
 function dirCur(not){return dirPick({...dirJob(),not});}
 // 감독이 못 해내면(형식을 깨거나 거절하면) 다음 AI가 한 번 이어받는다
 {const wrap=()=>{if(typeof callCurator!=='function'||callCurator._dir)return;const f=callCurator;
-  window.callCurator=callCurator=async function(pid,model,seed,signal,retry){const want=typeof onePages==='function'?onePages().n:0;
+  window.callCurator=callCurator=async function(pid,model,seed,signal,retry){const want=typeof oneScenes==='function'?oneScenes():0;
     const go=async c=>{const t=Date.now();try{const p=await f(c.pid,c.model,seed,signal,retry);dirNote(c,{ok:true,want,got:p?.scenes?.length||0,ms:Date.now()-t});return p;}
       catch(e){if(!signal?.aborted&&!gmCreditErr(e)&&!/fetch|network|키 없음/i.test(e.message))dirNote(c,{ok:false});throw e;}};
     const c={pid,prov:PROVIDERS[pid],model};try{return await go(c);}
@@ -49,8 +49,8 @@ function dirCur(not){return dirPick({...dirJob(),not});}
 /* 🖌️ 그림 AI 알아서: 그림체는 NovelAI, 실사는 RunPod, 만화는 NovelAI */
 const PNT_PHOTO=/실사|사진|포토|photo|realis|영화 ?(같|처럼|스틸)|cinematic|35mm|dslr/i,PNT_DRAWN=/그림체|애니|만화|웹툰|수채|유화|동화|일러스트|삽화|수묵|anime|illustration|watercolor|artist:/i;
 function pntAuto(){return localStorage.getItem('pb_auto_eng')!=='0';}
-function pntPick(kind,text){const t=String(text||''),photo=kind!=='comic'&&PNT_PHOTO.test(t)&&!PNT_DRAWN.test(t),rp=getKey('runpod'),nai=getKey('novelai');
-  if(photo&&rp)return {eng:'rpdirtymoss',why:'실사라서'};if(nai)return {eng:'nai',why:kind==='comic'?'만화 칸을 나눌 줄 안다':photo?'RunPod 키가 없어서':'그림체라서'};
+function pntPick(kind,text){const t=String(text||''),photo=(kind!=='comic'||localStorage.getItem('pb_comic_way')!=='page')&&PNT_PHOTO.test(t)&&!PNT_DRAWN.test(t),rp=getKey('runpod'),nai=getKey('novelai');
+  if(photo&&rp)return {eng:'rpdirtymoss',why:'실사라서'};if(nai)return {eng:'nai',why:photo?'RunPod 키가 없어서':'그림체라서'};
   if(rp)return {eng:'rpzimage',why:'NovelAI 키가 없어서'};
   for(const e of ['subgrok','subgemini','subgpt'])if(typeof gmSubPaintOn==='function'&&gmSubPaintOn(e))return {eng:e,why:'구독이라 공짜'};
   return {eng:'nai',why:'키를 넣으면 그린다'};}

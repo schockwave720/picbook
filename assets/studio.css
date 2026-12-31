@@ -387,3 +387,12 @@ body.one #bkOut .scene~.scene .commentary{display:none}
 .one-set .gs-in,.one-set .gs-note{max-width:100%}
 .one-set #gsComicOpts.one-show{display:flex!important}
 @media(max-width:700px){body.one .gs-main{padding:10px 10px 80px}body.one .gs-bar{padding:8px 8px;gap:6px}body.one .pb-modes{width:100%}body.one .pb-modes button{flex:1;padding:9px 4px;font-size:12.5px}body.one #oneBox #gsGo{width:100%}}
+
+.one-set #gsComicOpts.one-off{display:none!important}
+#oneComicWay{margin-bottom:8px;width:100%}
+.cp-pages{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:18px;justify-items:center}
+.cp-pages .img-card{max-width:760px;width:100%;flex:none}
+.cp-row{display:flex;flex-wrap:wrap;gap:4px}.cp-row .btn-sm.bad{border-color:#f87171;color:#f87171}
+.one-ed{max-width:560px}.one-ed>img{display:block;max-width:100%;max-height:34vh;margin:0 auto 10px;border-radius:6px}
+.one-ed .one-f{display:block;font-size:12px;color:#cbb98f;margin:0 0 8px}.one-ed textarea{display:block;width:100%;margin-top:4px;resize:vertical;font-family:inherit}
+.one-ed .vs-row{margin:8px 0}
