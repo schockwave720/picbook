@@ -141,8 +141,8 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="assets/studio.css?v=20261231i">
-<link rel="stylesheet" href="assets/textfit.css?v=20261231i">
+<link rel="stylesheet" href="assets/studio.css?v=20261231j">
+<link rel="stylesheet" href="assets/textfit.css?v=20261231j">
 </head>
 <body>
 <nav class="pb-modes" id="pbModes"><button data-m="book" class="on">📖 그림책</button><button data-m="comic">💬 만화</button><button data-m="mag">📰 잡지</button><button data-m="video">🎬 비디오</button></nav>
@@ -847,6 +847,10 @@ async function callCurator(provKey,modelInfo,seed,signal,retryNote){
   const userMsg=`SEED:\n${seed||'(reference image only)'}${REFS.length&&!useImg?'\n(A reference image was attached but this model cannot see images — interpret the text only.)':''}`;
   return parseCuratorJSON(await llmRaw(provKey,modelInfo,sys,userMsg,useImg?REFS:[],signal));
 }
+// Cerebras는 오류를 {error:{…}}로 싸지 않고 {message,type,code}로 맨몸으로 보낸다 — 같은 모양으로 맞춘다
+async function llmJson(r){let d;try{d=await r.json();}catch(e){if(r.ok)throw e;d={};}
+  if(!r.ok&&!d.error)d.error={message:`HTTP ${r.status}${d.message?' · '+d.message:''}`,code:d.code};
+  return d;}
 // 텍스트 AI 한 번 부르기 — 지시문(sys)과 질문을 주면 답을 글자 그대로 돌려준다. 큐레이터와 드라마 콘티가 같이 쓴다
 async function llmRaw(provKey,modelInfo,sys,userMsg,REFS,signal){
   const prov=PROVIDERS[provKey],key=getKey(prov.keyId),useImg=REFS.length>0;
@@ -871,7 +875,8 @@ async function llmRaw(provKey,modelInfo,sys,userMsg,REFS,signal){
     const body={model:modelInfo.m,messages};
     if(provKey==='openai'){body.max_completion_tokens=16000;body.reasoning_effort='low';body.response_format={type:'json_object'};}
     else body.max_tokens=16000;
-    if(provKey==='cerebras'){ if(/qwen-3\.8/.test(modelInfo.m)){body.reasoning_effort='low';body.reasoning_format='hidden';} else if(modelInfo.m.includes('qwen')){body.reasoning_effort='none';} else {body.reasoning_effort='low';body.reasoning_format='hidden';} body.max_tokens=16000; }
+    // Cerebras: Qwen 3.8은 reasoning_format 'hidden'을 안 받는다(400) — 생각은 어차피 reasoning 칸에 따로 온다. max_tokens는 폐기 예정 → max_completion_tokens만
+    if(provKey==='cerebras'){ if(/qwen-3\.8/.test(modelInfo.m))body.reasoning_effort='low'; else if(modelInfo.m.includes('qwen'))body.reasoning_effort='none'; else {body.reasoning_effort='low';body.reasoning_format='hidden';} delete body.max_tokens;body.max_completion_tokens=16000; }
     if(provKey==='groq'){ if(modelInfo.m.includes('gpt-oss')){body.reasoning_effort='low';body.max_tokens=16000;} else if(modelInfo.m.includes('qwen')){body.reasoning_effort='none';body.reasoning_format='hidden';} }
     if(provKey==='deepseek'){body.thinking={type:'disabled'};body.reasoning_effort='none';body.max_tokens=16000;}
     if(provKey==='openrouter'){body.max_tokens=16000;body.reasoning=modelInfo.re?{effort:'low',exclude:true}:{exclude:true};body.response_format={type:'json_object'};}
@@ -880,15 +885,15 @@ async function llmRaw(provKey,modelInfo,sys,userMsg,REFS,signal){
     const hdr={'Content-Type':'application/json','Authorization':'Bearer '+key};
     if(provKey==='openrouter'){hdr['HTTP-Referer']='https://schockwave720.github.io/aiartwithjp/';hdr['X-Title']='PicBook Maker';}
     let r=await fetchWithTimeout(`${prov.baseUrl}/chat/completions`,{method:'POST',headers:hdr,body:JSON.stringify(body)},TIMEOUT.text,signal);
-    let d=await r.json();
-    if(d.error&&body.reasoning_effort&&/reasoning/i.test(d.error.message||'')){delete body.reasoning_effort;r=await fetchWithTimeout(`${prov.baseUrl}/chat/completions`,{method:'POST',headers:hdr,body:JSON.stringify(body)},TIMEOUT.text,signal);d=await r.json();}
-    if(d.error&&body.response_format&&/response_format|json/i.test(d.error.message||'')){delete body.response_format;r=await fetchWithTimeout(`${prov.baseUrl}/chat/completions`,{method:'POST',headers:hdr,body:JSON.stringify(body)},TIMEOUT.text,signal);d=await r.json();}
+    let d=await llmJson(r);
+    if(d.error&&(body.reasoning_effort||body.reasoning_format)&&/reasoning/i.test(d.error.message||'')){delete body.reasoning_effort;delete body.reasoning_format;r=await fetchWithTimeout(`${prov.baseUrl}/chat/completions`,{method:'POST',headers:hdr,body:JSON.stringify(body)},TIMEOUT.text,signal);d=await llmJson(r);}
+    if(d.error&&body.response_format&&/response_format|json/i.test(d.error.message||'')){delete body.response_format;r=await fetchWithTimeout(`${prov.baseUrl}/chat/completions`,{method:'POST',headers:hdr,body:JSON.stringify(body)},TIMEOUT.text,signal);d=await llmJson(r);}
     if(d.error)throw new Error(d.error.message||JSON.stringify(d.error));
     const pick=dd=>{const m=dd.choices?.[0]?.message||{};return (m.content||m.reasoning_content||m.reasoning||'').replace(/<think>[\s\S]*?<\/think>/g,'');};
     raw=pick(d);
     if(!raw.trim()&&(body.reasoning_effort||body.reasoning_format||body.reasoning)){ // 빈 응답: 추론 파라미터 떼고 1회
       delete body.reasoning_effort;delete body.reasoning_format;delete body.reasoning;
-      r=await fetchWithTimeout(`${prov.baseUrl}/chat/completions`,{method:'POST',headers:hdr,body:JSON.stringify(body)},TIMEOUT.text,signal);d=await r.json();
+      r=await fetchWithTimeout(`${prov.baseUrl}/chat/completions`,{method:'POST',headers:hdr,body:JSON.stringify(body)},TIMEOUT.text,signal);d=await llmJson(r);
       if(d.error)throw new Error(d.error.message||JSON.stringify(d.error));raw=pick(d);}
     if(!raw.trim())throw new Error('빈 응답 (finish_reason: '+(d.choices?.[0]?.finish_reason||'?')+(d.choices?.[0]?.message?.refusal?' · refusal':'')+')');
   }
@@ -2224,23 +2229,23 @@ function init(){
 }
 init();
 </script>
-<script src="assets/modes.js?v=20261231i"></script>
-<script src="assets/desk.js?v=20261231i"></script>
-<script src="assets/book-ui.js?v=20261231i"></script>
-<script src="assets/textfit.js?v=20261231i"></script>
-<script src="assets/runpod-workflows.js?v=20261231i"></script>
-<script src="assets/studio-engines.js?v=20261231i"></script>
-<script src="assets/studio-mag.js?v=20261231i"></script>
-<script src="assets/studio-ui.js?v=20261231i"></script>
-<script src="assets/studio-mat.js?v=20261231i"></script>
-<script src="assets/studio-web.js?v=20261231i"></script>
-<script src="assets/studio-sub.js?v=20261231i"></script>
-<script src="assets/page-png.js?v=20261231i"></script>
-<script src="assets/comic-panels.js?v=20261231i"></script>
-<script src="assets/director.js?v=20261231i"></script>
-<script src="assets/one-studio.js?v=20261231i"></script>
-<script src="assets/studio-link.js?v=20261231i"></script>
-<script src="assets/studio-video.js?v=20261231i"></script>
-<script type="module" src="assets/video-studio.js?v=20261231i"></script>
+<script src="assets/modes.js?v=20261231j"></script>
+<script src="assets/desk.js?v=20261231j"></script>
+<script src="assets/book-ui.js?v=20261231j"></script>
+<script src="assets/textfit.js?v=20261231j"></script>
+<script src="assets/runpod-workflows.js?v=20261231j"></script>
+<script src="assets/studio-engines.js?v=20261231j"></script>
+<script src="assets/studio-mag.js?v=20261231j"></script>
+<script src="assets/studio-ui.js?v=20261231j"></script>
+<script src="assets/studio-mat.js?v=20261231j"></script>
+<script src="assets/studio-web.js?v=20261231j"></script>
+<script src="assets/studio-sub.js?v=20261231j"></script>
+<script src="assets/page-png.js?v=20261231j"></script>
+<script src="assets/comic-panels.js?v=20261231j"></script>
+<script src="assets/director.js?v=20261231j"></script>
+<script src="assets/one-studio.js?v=20261231j"></script>
+<script src="assets/studio-link.js?v=20261231j"></script>
+<script src="assets/studio-video.js?v=20261231j"></script>
+<script type="module" src="assets/video-studio.js?v=20261231j"></script>
 </body>
 </html>
