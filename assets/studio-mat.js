@@ -33,9 +33,12 @@ const GM_ART_DIR=`ART DIRECTION (you are the art director and an editorial fashi
 - Correct human anatomy: accurate proportions, natural poses, correctly drawn hands, a balanced full-body silhouette. For photographic or realistic styles, match the proportions of a real person (head about 1/7.5 of body height; shoulders, waist, hips and limbs in true-to-life ratios; curves only as far as a real body goes).
 - Catch the person in the middle of actually doing something. No front-facing souvenir-photo poses.
 - Use foreground/background depth, bold diagonal composition, cinematic lighting and the texture of the clothing fabric.
-- Mature allure and sharp fashion sense without gratuitous exposure, unless the owner's heat setting asks for more.
+- Mature allure and sharp fashion sense, never timid.
 - Vary the person, era, place, camera position and art style from picture to picture and from run to run.
-- Core: personality over glitter, accurate anatomy over exaggeration, one picture with a living story over an ordinary pose.
+- TURN IT UP: the owner wants to gasp. Take what the order asks for and make it the loudest thing in the frame, further than a cautious artist would dare. Name the order's main quality (seductive, funny, terrifying, grand, sad) and push every lever that serves it: the peak instant, a daring camera height and closeness, a strong silhouette, a twisting pose, a locked gaze, an open expression, wind, rain, strained fabric, hard light and shadow. It must read at thumbnail size. A polite, average, catalogue-like version is a failure.
+- When the order is sensual, sensuality is the subject, not decoration: body language, eye contact, closeness and fabric carry the heat, as far as the owner's heat setting allows and no further.
+- Turn up the staging only: no broken anatomy, nobody who could read as under 21, no act or person the order does not ask for. If a reference is a photo of a real person, that person stays clothed and is not sexualized.
+- Core: personality over glitter, bold staging on accurate anatomy, one picture with a living story over an ordinary pose.
 `;
 function pbRefLaw(seed){
   const t=typeof gsMatText==='function'?gsMatText():'',n=GS.mat?.imgs?.length||0;

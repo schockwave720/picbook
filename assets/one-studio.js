@@ -9,7 +9,7 @@ const ONE_NUM={한:1,두:2,세:3,네:4,다섯:5,여섯:6,일곱:7,여덟:8};
 function oneReadPages(t){const m=/(?:(\d{1,2})|(한|두|세|네|다섯|여섯|일곱|여덟))\s*(?:쪽|장면|페이지|장(?![가-힣])|장(?=짜리|으로|만|을|이))/.exec(String(t||''));return m?Math.max(1,Math.min(8,m[1]?+m[1]:ONE_NUM[m[2]])):null;}
 // 몇 쪽: 고른 값 > 글에 적힌 값 > 기본
 function onePages(){const v=one$('onePages')?.value||'auto',k=pbKind();if(v==='issue'&&k==='mag')return {n:7,issue:true};return {n:Math.min(k==='comic'?4:8,+v||oneReadPages(one$('seed2')?.value)||ONE_DEF[k]||2),issue:false};}
-function oneScenes(){const p=onePages();return p.n*(comicPanels()?4:1);} // 만화는 한 쪽이 네 칸 = 그림 네 장
+function oneScenes(){const n=onePages().n;return comicPanels()?Math.round(n*2.2):n;} // 만화 칸 수는 감독이 정한다. 값과 일감은 쪽당 두 칸 남짓으로 어림한다
 function oneStyleText(){const l=one$('oneLook')?.value;return l==='photo'?'실사':l==='drawn'?'그림체':(one$('seed2')?.value||'')+' '+(one$('styleText2')?.value||'');}
 function oneLookLine(){const l=one$('oneLook')?.value;return l==='photo'?'\nTHE OWNER CHOSE: a real photograph of real-looking adults, never an illustration.':l==='drawn'?'\nTHE OWNER CHOSE: a drawn illustration, never a photograph.':'';}
 function oneOri(){const t=one$('seed2')?.value||'';return /정사각|1:1/.test(t)?'square':/세로(?!등)|9:16/.test(t)?'portrait':/가로(?!등|수|막|질러)|16:9/.test(t)?'landscape':'auto';}
@@ -26,8 +26,9 @@ function oneInit(){
   const clip=document.createElement('button');clip.type='button';clip.className='gs-btn';clip.id='oneAttach';clip.textContent='📎 그림·문서';clip.title='그림은 인물·화풍으로, 문서는 이야기로 쓴다. 끌어다 놓거나 붙여 넣어도 된다';clip.onclick=()=>one$('gsMatIn').click();
   const pages=document.createElement('select');pages.id='onePages';pages.className='gs-in';pages.onchange=oneLine;
   const look=document.createElement('select');look.id='oneLook';look.className='gs-in';look.append(new Option('그림체 알아서','auto'),new Option('그림','drawn'),new Option('실사','photo'));look.onchange=oneLine;
+  const heat=document.createElement('select');heat.id='oneHeat';heat.className='gs-in';heat.title='수위 — 성인 인물만';heat.onchange=()=>{one$(pbMode()==='mag'?'gsHeat':'bkHeat').querySelector(`[data-heat="${heat.value}"]`)?.click();oneLine();};
   const line=document.createElement('small');line.className='vs-cost';line.id='oneLine';const go=one$('gsGo');
-  row.append(clip,pages,look,line,go);box.append(one$('seed2'),one$('gsMat'),row,document.querySelector('.gs-desk .gs-prog'));
+  row.append(clip,pages,look,heat,line,go);box.append(one$('seed2'),one$('gsMat'),row,document.querySelector('.gs-desk .gs-prog'));
   one$('deskStash').append(...desk.children);desk.append(box); // 안 쓰는 칸도 버리지 않는다. 엔진이 값을 읽는다
 one$('deskFold')?.remove();
   box.ondragover=e=>{if([...e.dataTransfer.types].includes('Files')){e.preventDefault();box.classList.add('over');}};box.ondragleave=e=>{if(!box.contains(e.relatedTarget))box.classList.remove('over');};
@@ -50,12 +51,12 @@ async function oneGo(base){
   if(dirIsAuto()&&!dirCur()){oneSettings('keys');showToast(gsMatHas()&&GS.mat.imgs.length&&dirPool().length?'👁️ 그림을 볼 줄 아는 글 AI가 없다 — Gemini나 OpenRouter 키를 넣어라':'🔑 글 쓰는 AI 키부터 하나 넣어라');return;}
   if(pntAuto()){const e=pntPick(k,oneStyleText()).eng;pbSetEngs([e]);}
   if(k==='mag'){GS.mode=p.issue?'issue':'spread';GS.n=p.issue?2:p.n;}
-  else{const s=one$('pages'),n=oneScenes();if(![...s.options].some(o=>o.value===String(n)))s.appendChild(new Option(n,n));s.value=String(n);s.dispatchEvent(new Event('change',{bubbles:true}));one$('orientation').value=oneOri();}
+  else{const s=one$('pages'),n=p.n;if(![...s.options].some(o=>o.value===String(n)))s.appendChild(new Option(n,n));s.value=String(n);s.dispatchEvent(new Event('change',{bubbles:true}));one$('orientation').value=oneOri();}
   base();
 }
 // 한 줄 요약: 몇 쪽, 누가 감독하고 누가 그리나, 왜
 function oneLine(){
-  const e=one$('oneLine');if(!e)return;const k=pbKind(),p=onePages(),n=oneScenes(),job=dirJob(),locked=vaultExists()&&!vaultOpen(),out=[p.issue?'한 호 통째':p.n+'쪽'+(comicPanels()?` · ${n}칸`:'')];
+  const e=one$('oneLine');if(!e)return;const k=pbKind(),p=onePages(),n=oneScenes(),job=dirJob(),locked=vaultExists()&&!vaultOpen(),out=[p.issue?'한 호 통째':p.n+'쪽'+(comicPanels()?' · 칸은 감독이 짠다':'')];
   {const a=one$('onePages').options[0],b=one$('oneLook').options[0],x=`알아서 · ${oneReadPages(one$('seed2').value)&&one$('onePages').value==='auto'?p.n:Math.min(k==='comic'?4:8,oneReadPages(one$('seed2').value)||ONE_DEF[k])}쪽`,t=(one$('seed2').value||'')+' '+(one$('styleText2')?.value||''),y='알아서 · '+(PNT_PHOTO.test(t)&&!PNT_DRAWN.test(t)?'실사':'그림');if(a&&a.text!==x)a.text=x;if(b.text!==y)b.text=y;}
   const c=dirIsAuto()?dirCur():gsCurOf(one$('gsCurator').value);
   if(c)out.push(`🎬 감독 ${dirName(c)}${dirIsAuto()?` (${dirWhy(c,job)})`:''}`);else out.push(locked?'🔒 금고를 열면 감독을 뽑는다':'🔑 설정에 키를 넣으면 감독을 뽑는다');
@@ -75,8 +76,10 @@ function oneKind(k){
   }
   if(k==='video')return;
   ta.placeholder=ONE_PH[k];const s=one$('onePages'),v=s.value;s.replaceChildren(new Option('알아서','auto'),...(k==='comic'?[1,2,3,4]:[1,2,3,4,6,8]).map(n=>new Option(n+'쪽',n)),...(k==='mag'?[new Option('한 호 통째','issue')]:[]));s.value=[...s.options].some(o=>o.value===v)?v:'auto';
-  document.querySelector('#bkOut .gs-empty-m')?.replaceChildren(ONE_NAME[k]);oneLine();oneGoLabel();
+  oneHeatFill();document.querySelector('#bkOut .gs-empty-m')?.replaceChildren(ONE_NAME[k]);oneLine();oneGoLabel();
 }
+// 수위: 만들기 전에 늘 보이게. '순하게'는 적은 낱말까지 바꾸므로 기본이 아니다
+function oneHeatFill(){const h=one$('oneHeat'),mag=pbMode()==='mag';if(!h)return;h.replaceChildren(...(mag?[['hot','🔥 진하게'],['bare','🔥🔥 노골적으로']]:[['soft','🧼 순하게'],['imply','🌫️ 은근하게'],['raw','🔥 노골적으로']]).map(([v,t])=>new Option(t,v)));h.value=mag?GS.heat:heatMode();}
 function oneGoLabel(){const b=one$('gsGo');if(b&&!(pbMode()==='book'?isRunning:GS.run))b.textContent='✨ 만들기';}
 // 떠나기 직전의 글을 기억한다 (모드 전환이 칸을 덮어쓰기 때문)
 document.addEventListener('click',e=>{if(e.target.closest?.('#pbModes button')&&pbMode()!=='video')oneKind.text=one$('seed2')?.value||'';},true);
@@ -113,21 +116,21 @@ function oneSettings(k){
   const m=one$('oneSet');m.hidden=false;m.querySelectorAll('.one-pane').forEach(p=>p.hidden=p.dataset.t!==k);m.querySelectorAll('.one-tabs button').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
   if(k==='ai')window.VS?.settingsBox?.().then(b=>one$('oneVid').replaceChildren(b));
 }
-function oneClose(){one$('oneSet').hidden=true;gsEngines();gsCurators();oneLine();window.VS?.refresh?.();}
+function oneClose(){one$('oneSet').hidden=true;oneHeatFill();gsEngines();gsCurators();oneLine();window.VS?.refresh?.();}
 
 /* ✏️ 고치기: 글은 0원(그림을 다시 안 그린다), 그림은 고칠 말을 적으면 지시문을 새로 써서 그 장만 다시 그린다 */
 function oneEdit({title,pic,err,fields,text,draw,undo}){
   document.getElementById('oneEd')?.remove();const m=el('div','dk-modal');m.id='oneEd';const b=el('div','dk-box one-ed'),hd=el('div','dk-hd'),x=el('button','gs-btn','닫기');hd.append(el('b','',`✏️ ${title}`),x);b.appendChild(hd);m.appendChild(b);
   const close=()=>{m.remove();document.removeEventListener('keydown',esc,true);},esc=e=>{if(e.key==='Escape'){e.stopPropagation();close();}};x.onclick=close;m.onclick=e=>{if(e.target===m)close();};document.addEventListener('keydown',esc,true);
   if(pic){const i=document.createElement('img');i.src=pic;i.alt='글 없는 원본 그림';b.appendChild(i);}if(err)b.appendChild(el('div','err-box','❌ '+err));
-  const ins=fields.map(([k,l,v,r])=>{const f=el('label','one-f',l),t=document.createElement('textarea');t.className='gs-in';t.rows=r;t.value=v;t.dataset.k=k;f.appendChild(t);b.appendChild(f);return t;});
-  const r1=el('div','vs-row'),ok=el('button','gs-btn vs-hot','글만 바꾸기 · 0원');ok.id='oneEdText';ok.onclick=()=>{text(Object.fromEntries(ins.map(t=>[t.dataset.k,t.value])));close();};r1.appendChild(ok);if(undo){const u=el('button','gs-btn','↩️ 전 그림으로');u.onclick=()=>{undo();close();};r1.appendChild(u);}
+  const ins=fields.map(([k,l,v,r])=>{const f=el('label','one-f',l),t=document.createElement(Array.isArray(r)?'select':'textarea');t.className='gs-in';if(Array.isArray(r))r.forEach(([a,b])=>t.append(new Option(b,a)));else t.rows=r;t.value=v;t._v=t.value;t.dataset.k=k;f.appendChild(t);b.appendChild(f);return t;});
+  const r1=el('div','vs-row'),ok=el('button','gs-btn vs-hot','그림은 두고 바꾸기 · 0원');ok.id='oneEdText';ok.onclick=()=>{text(Object.fromEntries(ins.map(t=>[t.dataset.k,t.value])));close();};r1.appendChild(ok);if(undo){const u=el('button','gs-btn','↩️ 전 그림으로');u.onclick=()=>{undo();close();};r1.appendChild(u);}
   const n=document.createElement('textarea');n.className='gs-in';n.rows=2;n.id='oneEdNote';n.placeholder='그림에서 고칠 점 — 예: 더 가까이, 오른손에 우산. 비우면 같은 지시로 새로 뽑는다';
-  const go=el('button','gs-btn vs-hot','🔄 이 그림만 다시');go.id='oneEdDraw';go.onclick=async()=>{const v=Object.fromEntries(ins.map(t=>[t.dataset.k,t.value]));if(ins.some(t=>t.value!==t.defaultValue))text(v);close();try{if(n.value.trim())showToast('✍️ 지시문을 고쳐 쓰는 중');await draw(n.value.trim());}catch(e){showToast('❌ '+e.message);}};
+  const go=el('button','gs-btn vs-hot','🔄 이 그림만 다시');go.id='oneEdDraw';go.onclick=async()=>{const v=Object.fromEntries(ins.map(t=>[t.dataset.k,t.value]));if(ins.some(t=>t.value!==t._v))text(v);close();try{if(n.value.trim())showToast('✍️ 지시문을 고쳐 쓰는 중');await draw(n.value.trim());}catch(e){showToast('❌ '+e.message);}};
   const r2=el('div','vs-row');r2.appendChild(go);b.append(r1,n,r2);document.body.appendChild(m);(ins[0]||n).focus();}
 async function oneRewrite(scene,note){
   if(!note)return scene;if(!window.VS?.ask)throw new Error('아직 켜는 중이다 — 잠깐 뒤에 다시');
-  const raw=await VS.ask('You edit one image prompt. Change exactly what the owner asks and keep everything else word for word: people, clothes, place, light, style. If the owner names an action, describe it happening, as body mechanics, first in prompt_natural. Everyone is a fictional adult; if the request sexualizes anyone who could read as a minor or a real named person, answer {"no":"이유"} instead. The text for the page is added later by the app, so no letters in the picture. Return JSON only: {"prompt_natural":"","prompt_tags":"","negative":"","characters":[]} with "characters" in the same shape as given.',
+  const raw=await VS.ask('You edit one image prompt. Change exactly what the owner asks, at full strength so the difference is obvious at a glance, and keep everything else word for word: people, clothes, place, light, style. If the owner names an action, describe it happening, as body mechanics, first in prompt_natural. Everyone is a fictional adult; if the request sexualizes anyone who could read as a minor or a real named person, answer {"no":"이유"} instead. The text for the page is added later by the app, so no letters in the picture. Return JSON only: {"prompt_natural":"","prompt_tags":"","negative":"","characters":[]} with "characters" in the same shape as given.',
     'CURRENT:\n'+JSON.stringify({prompt_natural:scene.prompt_natural,prompt_tags:scene.prompt_tags,negative:scene.negative||'',characters:scene.characters||[]})+'\n\nOWNER WANTS:\n'+note,new AbortController().signal);
   const a=raw.indexOf('{'),z=raw.lastIndexOf('}');let j;try{j=JSON.parse(repairJSON(raw.slice(a,z+1)));}catch(e){throw new Error('글 AI가 형식을 깼다 — 다시 눌러라');}
   if(j.no)throw new Error(j.no);if(!j.prompt_natural&&!j.prompt_tags)throw new Error('글 AI가 지시문을 안 줬다 — 다시 눌러라');
