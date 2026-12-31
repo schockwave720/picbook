@@ -1,8 +1,8 @@
 /* 🚦 돈 나가기 전 검사 + 찍고 난 뒤 5장 검수. lint는 순수 함수, frameStrip만 브라우저가 필요하다. */
-import * as R from './runpod-client.js?v=20261230h';
-import * as G from './camera-grammar.js?v=20261230h';
-import * as D from './drama-prompts.js?v=20261230h';
-import {emotionsIn,showEmotion,splitNeg,isNight,darkIn,brighten,fitSec,PURPOSE} from './drama-director.js?v=20261230h';
+import * as R from './runpod-client.js?v=20261231b';
+import * as G from './camera-grammar.js?v=20261231b';
+import * as D from './drama-prompts.js?v=20261231b';
+import {emotionsIn,showEmotion,splitNeg,isNight,darkIn,brighten,fitSec,PURPOSE} from './drama-director.js?v=20261231b';
 
 export const CAM_KEYS=['movement','speed','framing','end'];
 // kind: 'still' | 'video' | null(전부). only: 이 장면들만 (이어짐 규칙은 전체를 보고 이 장면들 것만 낸다)

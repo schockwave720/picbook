@@ -1,14 +1,14 @@
 /* 🎬 비디오·드라마 스튜디오 — 이야기 → 콘티 → 스틸 확정 → 영상 → 한 편.
    그림책 본체의 텍스트 AI(llmRaw·구독 중계), 화가(genNAI), 영상 엔진(pvStartWS·pvStartGK), 키 금고(getKey)를 그대로 빌려 쓴다.
    돈 낸 결과물은 받자마자 IndexedDB에 넣고, 작업 번호도 적어 둔다 → 새로고침해도 이어받는다. */
-import * as R from './runpod-client.js?v=20261230h';
-import * as D from './drama-prompts.js?v=20261230h';
-import * as G from './camera-grammar.js?v=20261230h';
-import * as K from './drama-director.js?v=20261230h';
-import * as L from './cine-lint.js?v=20261230h';
-import * as A from './drama-auto.js?v=20261230h';
-import {POD,PodRunner,podEstimate,NEED_PROXY} from './runpod-pod.js?v=20261230h';
-import {speechLines,arrange,stitch,ttsGemini,ttsEleven,musicGemini,musicEleven,MUSIC_USD,voiceFor,toSrt} from './drama-stitcher.js?v=20261230h';
+import * as R from './runpod-client.js?v=20261231b';
+import * as D from './drama-prompts.js?v=20261231b';
+import * as G from './camera-grammar.js?v=20261231b';
+import * as K from './drama-director.js?v=20261231b';
+import * as L from './cine-lint.js?v=20261231b';
+import * as A from './drama-auto.js?v=20261231b';
+import {POD,PodRunner,podEstimate,NEED_PROXY} from './runpod-pod.js?v=20261231b';
+import {speechLines,arrange,stitch,ttsGemini,ttsEleven,musicGemini,musicEleven,MUSIC_USD,voiceFor,toSrt} from './drama-stitcher.js?v=20261231b';
 
 const $=(s,r=document)=>r.querySelector(s),root=$('#vsRoot');
 const mk=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
@@ -16,11 +16,12 @@ const btn=(cls,text,fn,title)=>{const b=mk('button',cls,text);b.type='button';if
 const toast=t=>showToast(t);
 
 // ── 설정 (키는 여기 없다 — 금고에만)
-const CFG='pb_vs_cfg',DEF={still:'auto',video:'prism',size:'base',lanes:0,naiRef:true,perRun:.3,perSession:2,proxy:'',ep:{},calm:false,check:true,pay:'',trans:'cut',title:true,subs:true,native:true,tts:'auto',pro:false,bgmVol:.25,duck:24,tight:true,grade:true,sheetRef:false,usePc:true};
+const CFG='pb_vs_cfg',DEF={still:'auto',video:'merge',size:'base',lanes:0,naiRef:true,perRun:.3,perSession:2,proxy:'',ep:{},calm:false,check:true,pay:'',trans:'cut',title:true,subs:true,native:true,tts:'auto',pro:false,bgmVol:.25,duck:24,tight:true,grade:true,sheetRef:false,usePc:true};
 {const o=JSON.parse(localStorage.getItem(CFG)||'{}');if(!o.rpFirst)localStorage.setItem(CFG,JSON.stringify({...o,rpFirst:1,...(o.video==='ws'?{video:DEF.video}:{})}));}
 {const o=JSON.parse(localStorage.getItem(CFG)||'{}');if(!o.autoStill)localStorage.setItem(CFG,JSON.stringify({...o,autoStill:1,...(o.still==='dirtymoss'?{still:'auto'}:{})}));} // 예전 WaveSpeed 선택은 한 번만 RunPod으로
 {const o=JSON.parse(localStorage.getItem(CFG)||'{}');if(!o.lanes2)localStorage.setItem(CFG,JSON.stringify({...o,lanes2:1,...(+o.lanes===1?{lanes:0}:{})}));} // 하나씩 → 알아서 (한 번만)
 {const o=JSON.parse(localStorage.getItem(CFG)||'{}');if(!o.act1)localStorage.setItem(CFG,JSON.stringify({...o,act1:1,calm:false}));} // 시킨 동작을 얌전하게 바꾸던 기본값을 끈다 (한 번만)
+{const o=JSON.parse(localStorage.getItem(CFG)||'{}');if(!o.fast1)localStorage.setItem(CFG,JSON.stringify({...o,fast1:1,...(o.video==='prism'||o.video==='wan'?{video:'merge'}:{})}));} // 더 빠르고 싼 H3 Merge로 (한 번만). Wan은 뺐다
 const rawCfg=()=>{try{return {...DEF,...JSON.parse(localStorage.getItem(CFG)||'{}')};}catch(e){return {...DEF};}};
 // 스틸 '알아서': 그림체 작품은 NovelAI(키가 있으면), 실사는 RunPod
 // 💻 구독만: 글·그림·영상을 전부 구독으로. 돈 드는 API(RunPod·NovelAI·목소리·작곡)는 하나도 안 부른다
@@ -34,7 +35,7 @@ const rp=new R.RunpodClient({auth,proxy:()=>cfg().proxy,pollMs:window.VS_POLL_MS
 const pod=new PodRunner({auth,proxy:()=>cfg().proxy,relay:async()=>{try{const d=await (await fetch(PB_RELAY+'/status',{signal:AbortSignal.timeout(1500),cache:'no-store'})).json();return d.runpod?PB_RELAY:'';}catch(e){return '';}},onState:()=>podBadge(),...(window.VS_POD||{})});
 const guard=()=>new R.SpendGuard({perRun:cfg().perRun,perSession:cfg().perSession,load:()=>sessionStorage.getItem('pb_vs_spent'),save:v=>sessionStorage.setItem('pb_vs_spent',v)});
 const STILLS={auto:'알아서 — 그림체는 NovelAI, 실사는 RunPod',dirtymoss:'🏃 Dirty-Moss V2 — 실사·영화',zimage:'🏃 Z-Image — 제일 빠르고 쌈',yogi:'🏃 Yogi MOSS — 실사',primelust:'🏃 PrimeLust MOSS — 화보',nai:'🎨 NovelAI V5 — 그림체',subgrok:'💻 내 Grok 구독 (0원)',subgemini:'💻 내 Gemini 구독 (0원)',subgpt:'💻 내 ChatGPT 구독 (0원)'};
-const VIDEOS={prism:'🏃 H3 PRISM — 고화질·소리',merge:'🏃 H3 Merge — 빠름·소리',wan:'🏃 Wan 2.2 — 소리 없음·5초까지',gk:'💻 내 Grok 구독 (0원)',flow:'💻 Google Flow (손으로 옮긴다)',xai:'🤖 Grok 영상 API',ws:'🌊 WaveSpeed H3 — 비상용'};
+const VIDEOS={merge:'🏃 H3 Merge — 빠르고 쌈·소리 (기본)',prism:'🏃 H3 PRISM — 느리고 비쌈·소리',gk:'💻 내 Grok 구독 (0원)',flow:'💻 Google Flow (손으로 옮긴다)',xai:'🤖 Grok 영상 API',ws:'🌊 WaveSpeed H3 — 비상용'};
 // 결과물 아래에 작게 적는 이름: 글 AI → 그림 모델 → 영상 모델
 const MADE={dirtymoss:'Dirty-Moss V2',zimage:'Z-Image Turbo',yogi:'Yogi MOSS',primelust:'PrimeLust MOSS',nai:'NovelAI V5',subgrok:'Grok Imagine',subgemini:'Gemini',subgpt:'ChatGPT',prism:'MiniMax H3 PRISM',merge:'MiniMax H3 Merge',wan:'Wan 2.2',gk:'Grok Imagine',flow:'Google Flow',xai:'Grok Imagine API',ws:'MiniMax H3 (WaveSpeed)',upload:'직접 올림'};
 const nameOf=e=>MADE[e]||(typeof engLabel==='function'?engLabel(e):e);
@@ -655,7 +656,7 @@ async function paintMedia(s){
   if(cl?.strip?.length){const q=mk('div','vs-strip');cl.strip.forEach((f,i)=>{const b=mk('figure',f.luma<R.BLACK_LUMA?'bad':''),im=mk('img');im.src=f.src;im.alt=f.t+'초';im.onclick=()=>showModal(f.src,fname());b.append(im,mk('figcaption','',i===4?'끝':f.t+'초'));q.append(b);});q.title='얼굴이 바뀌거나 손이 뭉개졌으면 🔄 다시 — 이 컷만 새로 찍는다';c.media.append(q);}
   if(busy(s))return;c.msg.className='vs-st';c.msg.replaceChildren();
   if(s.err){c.msg.className='vs-st bad';c.msg.append('❌ '+s.err.msg);
-    const alt=cfg().pay?(s.err.kind==='still'?SUBS.filter(subOn):[]):s.err.kind==='still'?['zimage','dirtymoss','nai']:['prism','merge','wan','gk','xai','ws'],now=cfg()[s.err.kind==='still'?'still':'video'],w=mk('div','vs-row');w.append(mk('small','','다른 엔진으로:'));
+    const alt=cfg().pay?(s.err.kind==='still'?SUBS.filter(subOn):[]):s.err.kind==='still'?['zimage','dirtymoss','nai']:['merge','prism','gk','xai','ws'],now=cfg()[s.err.kind==='still'?'still':'video'],w=mk('div','vs-row');w.append(mk('small','','다른 엔진으로:'));
     alt.filter(e=>e!==now&&!(isRp(e)&&['credit','auth'].includes(s.err.why))).forEach(e=>w.append(btn('gs-btn',`${(s.err.kind==='still'?STILLS:VIDEOS)[e].split(' — ')[0]} ${est(s.err.kind,e)}`,()=>order(s.err.kind,[s],{engine:e}))));
     if(s.err.kind==='video'&&st)w.append(btn('gs-btn','🌐 Google Flow (손으로)',async()=>{dl(await getBlob(st.k),`still_${P.scenes.indexOf(s)+1}.png`);open('https://labs.google/flow','_blank','noopener');toast('받은 스틸을 Flow에 올려 만들고, 📎로 영상을 넣어라');}));c.msg.append(w);}
   if(s.job)c.msg.append(btn('gs-btn vs-hot','⏬ 돈 낸 결과 이어받기',()=>resume([s])));
@@ -692,7 +693,7 @@ function rpBox(){
   const w=$('#rpBox');if(!w)return;w.replaceChildren();const d=mk('details','gs-more');d.append(mk('summary','','🏃 RunPod 연결 — 안 건드려도 된다'));const g=mk('div','vs-set');
   const inp=(v,ph,fn)=>{const i=mk('input','gs-in');i.value=v||'';i.placeholder=ph;i.spellcheck=false;i.autocomplete='off';i.name='rp_'+D.uid();i.onchange=()=>{try{fn(i.value.trim());toast('💾 저장');}catch(e){toast('⚠️ '+e.message);}};return i;};
   g.append(field('프록시 주소 (비우면 RunPod 직통)',inp(cfg().proxy,'https://내이름.workers.dev 또는 '+PB_RELAY,v=>setCfg({proxy:R.cleanProxy(v)}))));
-  [['h3','H3 (스틸·영상)'],['wan','Wan 2.2'],['zimage','Z-Image']].forEach(([k,t])=>g.append(field(t+' 엔드포인트',inp(cfg().ep?.[k],R.DEFAULT_EP[k],v=>setCfg({ep:{...cfg().ep,[k]:v?R.RunpodClient.ep(v):undefined}})))));
+  [['h3','H3 (스틸·영상)'],['zimage','Z-Image']].forEach(([k,t])=>g.append(field(t+' 엔드포인트',inp(cfg().ep?.[k],R.DEFAULT_EP[k],v=>setCfg({ep:{...cfg().ep,[k]:v?R.RunpodClient.ep(v):undefined}})))));
   const p=mk('p','gs-mini');p.append('프록시 만드는 법: ');const a=mk('a','','3단계 안내');a.href='https://github.com/schockwave720/picbook/blob/main/relay/CLOUDFLARE_SETUP_KO.md';a.target='_blank';a.rel='noopener';p.append(a);g.append(p);d.append(g);w.append(d);}
 
 // ── 켜기
