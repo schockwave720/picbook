@@ -1,14 +1,14 @@
 /* 🎬 비디오·드라마 스튜디오 — 이야기 → 콘티 → 스틸 확정 → 영상 → 한 편.
    그림책 본체의 텍스트 AI(llmRaw·구독 중계), 화가(genNAI), 영상 엔진(pvStartWS·pvStartGK), 키 금고(getKey)를 그대로 빌려 쓴다.
    돈 낸 결과물은 받자마자 IndexedDB에 넣고, 작업 번호도 적어 둔다 → 새로고침해도 이어받는다. */
-import * as R from './runpod-client.js?v=20261231g';
-import * as D from './drama-prompts.js?v=20261231g';
-import * as G from './camera-grammar.js?v=20261231g';
-import * as K from './drama-director.js?v=20261231g';
-import * as L from './cine-lint.js?v=20261231g';
-import * as A from './drama-auto.js?v=20261231g';
-import {POD,PodRunner,podEstimate,NEED_PROXY} from './runpod-pod.js?v=20261231g';
-import {speechLines,arrange,stitch,ttsGemini,ttsEleven,musicGemini,musicEleven,MUSIC_USD,voiceFor,toSrt} from './drama-stitcher.js?v=20261231g';
+import * as R from './runpod-client.js?v=20261231h';
+import * as D from './drama-prompts.js?v=20261231h';
+import * as G from './camera-grammar.js?v=20261231h';
+import * as K from './drama-director.js?v=20261231h';
+import * as L from './cine-lint.js?v=20261231h';
+import * as A from './drama-auto.js?v=20261231h';
+import {POD,PodRunner,podEstimate,NEED_PROXY} from './runpod-pod.js?v=20261231h';
+import {speechLines,arrange,stitch,ttsGemini,ttsEleven,musicGemini,musicEleven,MUSIC_USD,voiceFor,toSrt} from './drama-stitcher.js?v=20261231h';
 
 const $=(s,r=document)=>r.querySelector(s),root=$('#vsRoot');
 const mk=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
@@ -543,7 +543,7 @@ function filePick(accept,fn){const i=mk('input');i.type='file';i.accept=accept;i
 
 function paint(){
   if(!P)return;const c=cfg();root.replaceChildren();
-  const top=mk('div','vs-top'),pro=c.pro,tools=[btn('gs-btn','🆕 새 작품',newProj),btn('gs-btn','📂 내 작품',openList)];
+  const top=mk('div','vs-top'),pro=c.pro,tools=[btn('gs-btn','📂 내 작품',openList)];
   if(pro){const ti=mk('input','gs-in vs-title');ti.placeholder='제목';ti.value=P.title;ti.oninput=()=>{P.title=ti.value;save();};top.append(ti);tools.push(btn('gs-btn','★ 시드 창고',()=>openSeeds()),btn('gs-btn','⬇ 작품 파일',exportProj,'스틸·영상까지 통째로 파일 하나'),btn('gs-btn','⬆ 불러오기',()=>filePick('.json',importProj)));}
   else top.append(mk('b','vs-name',P.title||'🎬 비디오·드라마'));
   const sv=mk('small','');sv.id='vsSaved';top.append(sv,mk('span','gs-sp'),...tools);root.append(top,oneBox());
@@ -721,7 +721,7 @@ rpBox();podBadge();
 if(pod.pod)toast('🖥️ 지난번에 켠 Pod 기록이 있다 — 위에서 꺼라');
 addEventListener('pbmode',e=>{if(e.detail==='video')boot().then(()=>{syncCur();});});
 if(document.body.classList.contains('mode-video'))boot();
-window.VS={ask,parse,pick,cfg,get AUTO(){return !!AUTO;},A,get P(){return P;},R,D,L,saveNow,
+window.VS={newProj,ask,parse,pick,cfg,get AUTO(){return !!AUTO;},A,get P(){return P;},R,D,L,saveNow,
   refresh(){if(P)costLine();},
   async settingsBox(){await boot();const w=mk('div'),pay=opts(mk('select','gs-in'),PAY,rawCfg().pay||'');pay.id='vsPay';pay.onchange=()=>{if(AUTO||working()){pay.value=rawCfg().pay||'';return toast('만드는 중이다');}setCfg({pay:pay.value});paint();oneSettings('ai');};w.append(field('무엇으로 만들까 (구독만: API 값 0원)',pay),setBox(cfg()));return w;},
   // 다른 종류에서 넘어온 글과 자료. 이미 만든 작품은 안 건드린다

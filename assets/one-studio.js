@@ -18,7 +18,8 @@ function oneInit(){
   const desk=document.querySelector('.gs-desk');if(!desk||document.body.classList.contains('one'))return;document.body.classList.add('one');
   // 머리: 만들 것 넷 + 설정
   const bar=document.querySelector('.gs-bar'),nav=one$('pbModes');bar.querySelector('.gs-logo')?.remove();bar.prepend(nav);one$('deskKeyBtn')?.remove();
-  const set=document.createElement('button');set.type='button';set.className='gs-btn';set.id='oneSetBtn';set.textContent='⚙️ 설정';set.onclick=()=>oneSettings('keys');bar.appendChild(set);
+  const set=document.createElement('button');set.type='button';set.className='gs-btn';set.id='oneSetBtn';set.textContent='⚙️ 설정';set.onclick=()=>oneSettings('keys');
+  const neu=document.createElement('button');neu.type='button';neu.className='gs-btn vs-hot';neu.id='oneNew';neu.textContent='🆕 새 작품';neu.title='입력창을 비우고 처음부터 — 그림책·만화·잡지·비디오 어디서나';neu.onclick=oneNew;nav.after(neu);bar.appendChild(set);
   oneBuildSettings(desk);
   // 적는 칸 하나
   const box=document.createElement('section');box.className='vs-one';box.id='oneBox';const row=document.createElement('div');row.className='vs-row';
@@ -26,8 +27,7 @@ function oneInit(){
   const pages=document.createElement('select');pages.id='onePages';pages.className='gs-in';pages.onchange=oneLine;
   const look=document.createElement('select');look.id='oneLook';look.className='gs-in';look.append(new Option('그림체 알아서','auto'),new Option('그림','drawn'),new Option('실사','photo'));look.onchange=oneLine;
   const line=document.createElement('small');line.className='vs-cost';line.id='oneLine';const go=one$('gsGo');
-  const neu=document.createElement('button');neu.type='button';neu.className='gs-btn';neu.id='oneNew';neu.textContent='🆕 새 작품';neu.title='적은 글과 올린 자료를 비우고 처음부터';neu.onclick=oneNew;
-  row.append(neu,clip,pages,look,line,go);box.append(one$('seed2'),one$('gsMat'),row,document.querySelector('.gs-desk .gs-prog'));
+  row.append(clip,pages,look,line,go);box.append(one$('seed2'),one$('gsMat'),row,document.querySelector('.gs-desk .gs-prog'));
   one$('deskStash').append(...desk.children);desk.append(box); // 안 쓰는 칸도 버리지 않는다. 엔진이 값을 읽는다
 one$('deskFold')?.remove();
   box.ondragover=e=>{if([...e.dataTransfer.types].includes('Files')){e.preventDefault();box.classList.add('over');}};box.ondragleave=e=>{if(!box.contains(e.relatedTarget))box.classList.remove('over');};
@@ -38,6 +38,7 @@ one$('deskFold')?.remove();
 }
 // 🆕 새 작품: 적는 칸과 올린 자료를 비운다. 나온 그림은 다음 것을 만들 때까지 남는다
 function oneNew(){
+  if(pbMode()==='video'){window.VS?.newProj?.();return;}
   if(pbMode()==='book'?isRunning:GS.run){showToast('⏳ 만드는 중이다 — 끝나거나 멈춘 뒤에 눌러라');return;}
   const ta=one$('seed2'),out=one$(pbMode()==='book'?'gallery':'gsOut');GS.mat.imgs.length=0;GS.mat.texts.length=0;gsMatRender();ta.value=one$('seed').value='';oneKind.text='';if('seed' in PB_SAVED)PB_SAVED.seed='';if('mag' in ta.dataset)ta.dataset.mag='';ta.dispatchEvent(new Event('input',{bubbles:true}));
   one$('onePages').value='auto';one$('oneLook').value='auto';oneLine();ta.focus();showToast(out?.querySelector('img')?'🆕 새 종이다 — 밑의 그림은 다음 것을 만들 때까지 남는다':'🆕 새 종이다');
@@ -168,4 +169,13 @@ function oneAfter(out,sel){
   const all=mk('💾 전부 저장',async()=>{all.disabled=true;const l=[...out.querySelectorAll(sel)];for(const [i,im] of l.entries()){await saveImage(im.src,safeName(`${ONE_NAME[pbKind()]}_${String(i+1).padStart(2,'0')}`));await new Promise(r=>setTimeout(r,250));}all.disabled=false;showToast(`💾 ${l.length}쪽 저장`);});
   mk('🎬 이 이야기를 비디오로',()=>one$('pbModes').querySelector('[data-m=video]').click());out.prepend(w);
 }
+// 🔄 브라우저가 옛 화면을 붙들고 있으면: 막 열었을 때는 스스로 새로 고치고, 쓰던 중이면 단추만 띄운다
+const ONE_VER=/v=(\w+)/.exec(document.currentScript?.src||'')?.[1];
+async function oneFresh(first){
+  if(!ONE_VER||!/^http/.test(location.protocol))return;let v;try{v=/one-studio\.js\?v=(\w+)/.exec(await (await fetch(location.pathname,{cache:'no-store'})).text())?.[1];}catch(e){return;}
+  if(!v||v===ONE_VER)return;
+  if(first&&sessionStorage.getItem('pb_fresh')!==v){sessionStorage.setItem('pb_fresh',v);location.reload();return;}
+  if(one$('oneUp'))return;const b=el('button','gs-btn','🔄 새 버전');b.id='oneUp';b.type='button';b.title='새 버전이 나왔다. 누르면 새로 고친다. 저장 안 한 그림은 사라진다';b.onclick=()=>location.reload();one$('oneSetBtn')?.before(b);
+}
+if(!/nofresh/.test(location.search)){oneFresh(true);document.addEventListener('visibilitychange',()=>{if(!document.hidden)oneFresh(false);});}
 document.readyState==='loading'?document.addEventListener('DOMContentLoaded',()=>setTimeout(oneInit,140)):setTimeout(oneInit,140);
