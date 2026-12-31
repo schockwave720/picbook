@@ -151,7 +151,8 @@ function gsCurators(){
   const g2=typeof gmSubOptions==='function'?gmSubOptions():document.createElement('optgroup');
   const g3=document.createElement('optgroup');g3.label='전체';labs.filter(l=>!isRec(l)).forEach(l=>g3.appendChild(opt(l)));
   const g0=typeof gmFreeOptions==='function'?gmFreeOptions():document.createElement('optgroup');
-  [g0,g1,g2,g3].forEach(g=>g.children.length&&sel.appendChild(g));
+  sel.appendChild(new Option('🎬 알아서 — 일감 보고 능력 되는 AI로','auto'));[g0,g1,g2,g3].forEach(g=>g.children.length&&sel.appendChild(g));
+  if(!localStorage.getItem('pb_autodir')){localStorage.setItem('pb_autodir','1');localStorage.setItem('pb_freedef_book','1');localStorage.setItem('pb_freedef_mag','1');GSLS.set('curator','auto');}
   const fk='pb_freedef_'+(typeof pbMode==='function'?(pbMode()==='mag'?'mag':'book'):'');if(!localStorage.getItem(fk)&&typeof GM_FREE_CUR!=='undefined'){localStorage.setItem(fk,'1');GSLS.set('curator',GM_FREE_CUR);}
   const keep=GSLS.get('curator','');const vals=[...sel.options].map(o=>o.value);
   sel.value=vals.includes(keep)&&keep!=='sub|setup'?keep:(typeof DESK_DEF_CUR!=='undefined'&&vals.includes(DESK_DEF_CUR)?DESK_DEF_CUR:(vals.find(v=>v.startsWith('openrouter|'))||vals.find(v=>v!=='web|web')||vals[0]));
@@ -161,7 +162,7 @@ function gsCurators(){
 }
 // 잔액·한도 부족이면 그 지면 자리에서 바로 🌐 웹 화가로
 async function gsGenOrWeb(pg,eng,sc,ori,signal){try{return await genImage0(eng,sc,ori,signal);}catch(e){if(signal?.aborted||GM_SUB_PAINT[eng]||!gmCreditErr(e))throw e;throw new Error(engLabel(eng)+' API 잔액·한도 부족 — 충전하거나 다른 그림 AI(NovelAI 구독 등)로');}}
-function gsCurOf(v){if(/^sub\|/.test(v||'')&&typeof gmSubCur==='function')return v==='sub|setup'?{pid:'sub',cli:'setup',prov:{name:'💻 내 구독'},model:{name:'설치 필요'}}:gmSubCur(v.slice(4));if(v==='web|web'&&typeof GM_WEB_CUR!=='undefined')return GM_WEB_CUR;const [pid,mid]=(v||'').split('|');const prov=PROVIDERS[pid];const model=prov?.models.find(m=>m.id===mid);return model?{pid,prov,model}:null;}
+function gsCurOf(v){if(v==='auto')return typeof dirCur==='function'?dirCur():null;if(/^sub\|/.test(v||'')&&typeof gmSubCur==='function')return v==='sub|setup'?{pid:'sub',cli:'setup',prov:{name:'💻 내 구독'},model:{name:'설치 필요'}}:gmSubCur(v.slice(4));if(v==='web|web'&&typeof GM_WEB_CUR!=='undefined')return GM_WEB_CUR;const [pid,mid]=(v||'').split('|');const prov=PROVIDERS[pid];const model=prov?.models.find(m=>m.id===mid);return model?{pid,prov,model}:null;}
 function gsCuratorList(){const a=gsCurOf(gs$('gsCurator').value),v2=gs$('gsCurator2')?.value,b=v2&&v2!==gs$('gsCurator').value?gsCurOf(v2):null;return [a,b].filter(Boolean);}
 function gsCurator(){const [pid,mid]=gs$('gsCurator').value.split('|');const prov=PROVIDERS[pid];const model=prov?.models.find(m=>m.id===mid);return model?{pid,prov,model}:null;}
 function gsSeg(id,fn){const w=gs$(id);w.querySelectorAll('button').forEach(b=>b.onclick=()=>{w.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b));fn(b.dataset);});}
@@ -275,7 +276,7 @@ function gsPage(out,d,sc,i){
   pic.innerHTML=`<div class="bg"></div><span class="no">${String(i+1).padStart(2,'0')}</span><div class="wait"><div class="sp"></div>${gsEsc(sc.scene_ko||'')}<br>찍는 중</div>`;
   const tools=document.createElement('div');tools.className='tools';
   const tb=(t,tip,fn)=>{const b=document.createElement('button');b.textContent=t;b.title=tip;b.onclick=e=>{e.stopPropagation();fn(e);};tools.appendChild(b);};
-  tb('💾 저장','이 그림 저장 (다운로드·폴더·Drive)',()=>{const u=d.pick[sc.slot];if(!u)return showToast('아직 그림이 없다');saveImage(u,safeName(`geollim_${d.plan.title||'feature'}_${sc.slot}`));});
+  tb('💾 저장','이 그림 저장 (다운로드·폴더·Drive)',()=>{const u=pic.querySelector('img.main')?.src||d.pick[sc.slot];if(!u)return showToast('아직 그림이 없다');saveImage(u,safeName(`geollim_${d.plan.title||'feature'}_${sc.slot}`));});
   tb('🔄 다시','이 그림 재생성 — 같은 화가로 한 장 더, 바로 교체',()=>{let eng=pg.engOf[d.pick[sc.slot]];if(!eng||eng==='upload')eng=([...document.querySelectorAll('#engineRoom input[name="imgEng"]:checked')][0]||{}).value||'nai';gsShoot(d,sc,eng,pg,null,true);});
   tb('❤️ 좋아','이 그림 좋아 — 이 형태·화풍을 다음 판부터 점점 더 반영',()=>{const u=d.pick[sc.slot];if(!u)return showToast('아직 그림이 없다');gsLike(d,sc,pg.engOf[u]||'nai');});
   tb('🃏 카드','NovelAI 카드 PNG — NovelAI 웹에 끌어다 놓으면 프롬프트·인물 칸·좌표가 채워진다 (Shift+클릭: 콘티 JSON)',async e=>{
@@ -297,7 +298,7 @@ function gsPage(out,d,sc,i){
   const tx=document.createElement('div');tx.className='gs-under';
   tx.innerHTML=`${sc.layout?`<div class="gs-ctitle"><b>${gsEsc(sc.kicker||'MANGA')}</b> ${gsInline(head)}</div><div class="gs-cbody">${gsParas(sc.body||'')}</div>`:''}${(sc.quote||sec.quote)?`<q>${gsInline(sc.quote||sec.quote)}</q>`:''}${(sc.comments||[]).length?`<div class="cm">${sc.comments.map(c=>`<div><b>${gsEsc(c.nick||'ㅇㅇ')}</b><i>(${gsEsc(c.ip||'')})</i> ${gsInline(c.text)}<em>▲${c.up|0}</em></div>`).join('')}</div>`:''}`;
   el2.append(pic);if(tx.innerHTML)el2.append(tx);out.appendChild(el2);
-  const pg={el:el2,pic,th,engOf:{},show(u){const im=pic.querySelector('img.main')||(()=>{pic.querySelector('.wait')?.remove();pic.querySelector('.err')?.remove();const m=document.createElement('img');m.className='main';m.onclick=()=>showModal(m.src,safeName(`geollim_${sc.slot}`));fr.insertBefore(m,ov);fr.classList.add('has');return m;})();im.onload=()=>{if(typeof gmApplyZone==='function')gmApplyZone(ov,im);};im.src=u;{const m=pic.querySelector('.gs-made')||pic.appendChild(Object.assign(document.createElement('small'),{className:'gs-made'}));m.textContent=`✍️ ${String(d.model).replace(/\s*\$[\d.].*$/,'')} · 🖼️ ${pg.engOf[u]==='upload'?'직접 올림':engLabel(pg.engOf[u]||'')}`;};pic.querySelector('.bg').style.backgroundImage=`url("${u}")`;
+  const pg={el:el2,pic,th,engOf:{},show(u){const im=pic.querySelector('img.main')||(()=>{pic.querySelector('.wait')?.remove();pic.querySelector('.err')?.remove();const m=document.createElement('img');m.className='main';m.onclick=()=>showModal(m.src,safeName(`geollim_${sc.slot}`));fr.insertBefore(m,ov);fr.classList.add('has');return m;})();im.onload=()=>{if(typeof gmApplyZone==='function')gmApplyZone(ov,im);};im.src=u;if(typeof onePageMag==='function')onePageMag(pg,im,u,d,sc,i,ov);{const m=pic.querySelector('.gs-made')||pic.appendChild(Object.assign(document.createElement('small'),{className:'gs-made'}));m.textContent=`✍️ ${String(d.model).replace(/\s*\$[\d.].*$/,'')} · 🖼️ ${pg.engOf[u]==='upload'?'직접 올림':engLabel(pg.engOf[u]||'')}`;};pic.querySelector('.bg').style.backgroundImage=`url("${u}")`;
     th.querySelectorAll('.t').forEach(t=>t.classList.toggle('on',t._u===u));}};
   return pg;
 }
@@ -346,7 +347,7 @@ function gsComicInit(){
   const box=gs$('gsComic');if(!box||typeof naiCfg!=='function')return;
   const pick=(id,v)=>{const e=document.getElementById(id);if(e&&e.value!==v){e.value=v;e.dispatchEvent(new Event('change'));}};
   const lay=gs$('gsComicLayout'),src=document.getElementById('naiLayout');if(lay&&src){lay.replaceChildren(...[...src.options].map(o=>new Option(o.textContent,o.value)));}
-  const paint=()=>{const c=naiCfg();box.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.comic===c.comic));
+  const paint=()=>{const c=naiCfg();box.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.comic===(c.comic==='off'?'color':c.comic)));
     gs$('gsComicOpts').hidden=!gsComic();if(lay)lay.value=c.layout;gs$('gsComicBubble').value=c.bubble;gs$('gsComicOrder').value=c.order;};
   box.querySelectorAll('button').forEach(b=>b.onclick=()=>{pick('naiComic',b.dataset.comic);paint();});
   if(lay)lay.onchange=()=>pick('naiLayout',lay.value);

@@ -1,7 +1,7 @@
 /* 🎬 감독 노트 — 콘티 지시문, 스틸·모션 프롬프트 조립, 움직임 안정화, 안전선. DOM을 모르는 순수 모듈. */
 
-import * as G from './camera-grammar.js?v=20261231b';
-import {ACTING,ACTING_MENU,LOOKS,RUBRIC,BRIGHT,SHEET_LOCK,asActing,asBeat,asPurpose,fitSec,peopleLock,isNight,nightFall,brighten,splitNeg,showEmotion,dropExpression,lookOf,tidy} from './drama-director.js?v=20261231b';
+import * as G from './camera-grammar.js?v=20261231c';
+import {ACTING,ACTING_MENU,LOOKS,RUBRIC,BRIGHT,SHEET_LOCK,asActing,asBeat,asPurpose,fitSec,peopleLock,isNight,nightFall,brighten,splitNeg,showEmotion,dropExpression,lookOf,tidy} from './drama-director.js?v=20261231c';
 
 
 export const BATCH=12; // 한 번에 시키는 장면 수. 길면 AI 답이 중간에 잘린다
