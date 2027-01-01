@@ -1,14 +1,17 @@
 /* ✨ 한 화면 스튜디오 — 적는 칸 하나, 만들 것 넷(그림책·만화·잡지·비디오), 설정 창 하나.
    화면만 새로 짠다. 만드는 일은 예전 엔진(bkGo·gsRun·video-studio)이 그대로 한다. */
 const one$=id=>document.getElementById(id);
-const ONE_DEF={book:4,comic:2,mag:2},ONE_NAME={book:'그림책',comic:'만화',mag:'잡지',video:'비디오'};
+const ONE_DEF={book:4,comic:2,mag:4},ONE_NAME={book:'그림책',comic:'만화',mag:'잡지',video:'비디오'};
 const ONE_PH={book:'어떤 그림책을 만들까? 이야기, 주인공, 분위기를 말하듯 적어라.\n예: 비 오는 밤, 등대지기 할아버지와 길 잃은 고래. 수채화, 6쪽.',
   comic:'어떤 만화를 그릴까? 누가 나와서 무슨 짓을 하는지 적어라.\n예: 야근하던 의사가 자판기와 말싸움을 한다. 흑백, 2쪽.',
   mag:'어떤 화보를 찍을까? 주제, 인물, 옷, 장소를 적어라.\n예: 새벽 수산시장에 나타난 이브닝드레스. 필름 사진 느낌, 3쪽.'};
 const ONE_NUM={한:1,두:2,세:3,네:4,다섯:5,여섯:6,일곱:7,여덟:8};
-function oneReadPages(t){const m=/(?:(\d{1,2})|(한|두|세|네|다섯|여섯|일곱|여덟))\s*(?:쪽|장면|페이지|장(?![가-힣])|장(?=짜리|으로|만|을|이))/.exec(String(t||''));return m?Math.max(1,Math.min(8,m[1]?+m[1]:ONE_NUM[m[2]])):null;}
+function oneReadPages(t){const g=/그림\s*(?:을|은|만)?\s*(?<!\d)(\d{1,3})\s*개/.exec(String(t||''));if(g&&+g[1])return Math.min(BT_MAX,+g[1]);
+  const m=/(?:(?<!\d)(\d{1,3})|(한|두|세|네|다섯|여섯|일곱|여덟))\s*(?:쪽|장면|페이지|장(?![가-힣])|장(?=짜리|으로|만|을|이|의|씩))/.exec(String(t||''));if(m&&+m[1]>BT_MAX&&/쪽|페이지/.test(m[0]))return null; // '300쪽짜리 책'은 그림 수가 아니다
+  return m?Math.max(1,Math.min(BT_MAX,m[1]?+m[1]:ONE_NUM[m[2]])):null;}
+const oneCap=k=>k==='comic'?4:BT_MAX,oneUnit=k=>k==='comic'?'쪽':'장';
 // 몇 쪽: 고른 값 > 글에 적힌 값 > 기본
-function onePages(){const v=one$('onePages')?.value||'auto',k=pbKind();if(v==='issue'&&k==='mag')return {n:7,issue:true};return {n:Math.min(k==='comic'?4:8,+v||oneReadPages(one$('seed2')?.value)||ONE_DEF[k]||2),issue:false};}
+function onePages(){const v=one$('onePages')?.value||'auto',k=pbKind();if(v==='issue'&&k==='mag')return {n:7,issue:true};const own=v==='own'?Math.round(+one$('onePagesN')?.value)||0:+v||0,read=own||v==='own'?0:oneReadPages(one$('seed2')?.value)||0;return {n:Math.max(1,Math.min(oneCap(k),own||read||ONE_DEF[k]||2)),issue:false,read:read>0};}
 function oneScenes(){const n=onePages().n;return comicPanels()?Math.round(n*2.2):n;} // 만화 칸 수는 감독이 정한다. 값과 일감은 쪽당 두 칸 남짓으로 어림한다
 function oneStyleText(){const l=one$('oneLook')?.value;return l==='photo'?'실사':l==='drawn'?'그림체':(one$('seed2')?.value||'')+' '+(one$('styleText2')?.value||'');}
 function oneLookLine(){const l=one$('oneLook')?.value;return l==='photo'?'\nTHE OWNER CHOSE: a real photograph of real-looking adults, never an illustration.':l==='drawn'?'\nTHE OWNER CHOSE: a drawn illustration, never a photograph.':'';}
@@ -24,10 +27,12 @@ function oneInit(){
   // 적는 칸 하나
   const box=document.createElement('section');box.className='vs-one';box.id='oneBox';const row=document.createElement('div');row.className='vs-row';
   const clip=document.createElement('button');clip.type='button';clip.className='gs-btn';clip.id='oneAttach';clip.textContent='📎 그림·문서';clip.title='그림은 인물·화풍으로, 문서는 이야기로 쓴다. 끌어다 놓거나 붙여 넣어도 된다';clip.onclick=()=>one$('gsMatIn').click();
-  const pages=document.createElement('select');pages.id='onePages';pages.className='gs-in';pages.onchange=oneLine;
+  const pages=document.createElement('select');pages.id='onePages';pages.className='gs-in';pages.onchange=()=>{oneLine();if(pages.value==='own'){num.focus();num.select();}};
+  const num=document.createElement('input');num.type='number';num.id='onePagesN';num.className='gs-in';num.min=1;num.max=BT_MAX;num.value=10;num.title='1부터 100까지';num.hidden=true;num.oninput=oneLine;
+  const vary=document.createElement('select');vary.id='oneVary';vary.className='gs-in';vary.title='그림끼리 얼마나 다르게 할까';for(const k in BT_VARY)vary.append(new Option(BT_VARY[k],k));vary.onchange=oneLine;
   const look=document.createElement('select');look.id='oneLook';look.className='gs-in';look.append(new Option('그림체 알아서','auto'),new Option('그림','drawn'),new Option('실사','photo'));look.onchange=oneLine;
   const line=document.createElement('small');line.className='vs-cost';line.id='oneLine';const go=one$('gsGo');
-  row.append(clip,pages,look,line,go);box.append(one$('seed2'),one$('gsMat'),row,document.querySelector('.gs-desk .gs-prog'));
+  row.append(clip,pages,num,vary,look,line,go);box.append(one$('seed2'),one$('gsMat'),row,document.querySelector('.gs-desk .gs-prog'));
   one$('deskStash').append(...desk.children);desk.append(box); // 안 쓰는 칸도 버리지 않는다. 엔진이 값을 읽는다
 one$('deskFold')?.remove();
   box.ondragover=e=>{if([...e.dataTransfer.types].includes('Files')){e.preventDefault();box.classList.add('over');}};box.ondragleave=e=>{if(!box.contains(e.relatedTarget))box.classList.remove('over');};
@@ -41,12 +46,13 @@ function oneNew(){
   if(pbMode()==='video'){window.VS?.newProj?.();return;}
   if(pbMode()==='book'?isRunning:GS.run){showToast('⏳ 만드는 중이다 — 끝나거나 멈춘 뒤에 눌러라');return;}
   const ta=one$('seed2'),out=one$(pbMode()==='book'?'gallery':'gsOut');GS.mat.imgs.length=0;GS.mat.texts.length=0;gsMatRender();ta.value=one$('seed').value='';oneKind.text='';if('seed' in PB_SAVED)PB_SAVED.seed='';if('mag' in ta.dataset)ta.dataset.mag='';ta.dispatchEvent(new Event('input',{bubbles:true}));
-  one$('onePages').value='auto';one$('oneLook').value='auto';oneLine();ta.focus();showToast(out?.querySelector('img')?'🆕 새 종이다 — 밑의 그림은 다음 것을 만들 때까지 남는다':'🆕 새 종이다');
+  one$('onePages').value=one$('oneVary').value='auto';one$('oneLook').value='auto';oneLine();ta.focus();showToast(out?.querySelector('img')?'🆕 새 종이다 — 밑의 그림은 다음 것을 만들 때까지 남는다':'🆕 새 종이다');
 }
 async function oneGo(base){
   if(!one$('seed2').value.trim()&&!gsMatHas()){showToast('무엇을 만들지 적거나 📎 자료를 올려라');one$('seed2').focus();return;}
   if(!await vaultEnsure('만들려면 키 금고를 열어라'))showToast('🔒 금고 잠김 — 평문 키만 쓴다');
   const p=onePages(),k=pbKind();
+  if(p.read&&p.n>12&&oneGo.ok!==p.n){oneGo.ok=p.n;showToast(`🔢 글에서 ${p.n}장을 읽었다 — 맞으면 한 번 더 눌러라`);return;}oneGo.ok=0;
   if(dirIsAuto()&&!dirCur()){oneSettings('keys');showToast(gsMatHas()&&GS.mat.imgs.length&&dirPool().length?'👁️ 그림을 볼 줄 아는 글 AI가 없다 — Gemini나 OpenRouter 키를 넣어라':'🔑 글 쓰는 AI 키부터 하나 넣어라');return;}
   if(pntAuto()){const e=pntPick(k,oneStyleText()).eng;pbSetEngs([e]);}
   if(k==='mag'){GS.mode=p.issue?'issue':'spread';GS.n=p.issue?2:p.n;}
@@ -55,11 +61,12 @@ async function oneGo(base){
 }
 // 한 줄 요약: 몇 쪽, 누가 감독하고 누가 그리나, 왜
 function oneLine(){
-  const e=one$('oneLine');if(!e)return;const k=pbKind(),p=onePages(),n=oneScenes(),job=dirJob(),locked=vaultExists()&&!vaultOpen(),out=[p.issue?'한 호 통째':p.n+'쪽'+(comicPanels()?' · 칸은 감독이 짠다':'')];
-  {const a=one$('onePages').options[0],b=one$('oneLook').options[0],x=`알아서 · ${oneReadPages(one$('seed2').value)&&one$('onePages').value==='auto'?p.n:Math.min(k==='comic'?4:8,oneReadPages(one$('seed2').value)||ONE_DEF[k])}쪽`,t=(one$('seed2').value||'')+' '+(one$('styleText2')?.value||''),y='알아서 · '+(PNT_PHOTO.test(t)&&!PNT_DRAWN.test(t)?'실사':'그림');if(a&&a.text!==x)a.text=x;if(b.text!==y)b.text=y;}
+  const e=one$('oneLine');if(!e)return;const k=pbKind(),p=onePages(),n=oneScenes(),job=dirJob(),locked=vaultExists()&&!vaultOpen(),many=k!=='comic'&&!p.issue&&p.n>1,out=[p.issue?'한 호 통째':p.n+oneUnit(k)+(many&&p.n>BT_SIZE?` · ${BT_VARY[btVary(p.n)]} · ${BT_SIZE}장씩 나눠 짠다`:'')+(comicPanels()?' · 칸은 감독이 짠다':'')];
+  one$('onePagesN').hidden=one$('onePages').value!=='own';one$('oneVary').hidden=!many;
+  {const a=one$('onePages').options[0],b=one$('oneLook').options[0],x=`알아서 · ${Math.min(oneCap(k),oneReadPages(one$('seed2').value)||ONE_DEF[k])}${oneUnit(k)}`,t=(one$('seed2').value||'')+' '+(one$('styleText2')?.value||''),y='알아서 · '+(PNT_PHOTO.test(t)&&!PNT_DRAWN.test(t)?'실사':'그림');if(a&&a.text!==x)a.text=x;if(b.text!==y)b.text=y;}
   const c=dirIsAuto()?dirCur():gsCurOf(one$('gsCurator').value);
   if(c)out.push(`🎬 감독 ${dirName(c)}${dirIsAuto()?` (${dirWhy(c,job)})`:''}`);else out.push(locked?'🔒 금고를 열면 감독을 뽑는다':'🔑 설정에 키를 넣으면 감독을 뽑는다');
-  if(pntAuto()){const x=pntPick(k,oneStyleText());if(!locked)out.push(`🖌️ ${engLabel(x.eng).replace(/\s*\(.*$/,'')} (${x.why})`);oneCost(out,[x.eng],n);}
+  if(pntAuto()){const x=pntPick(k,oneStyleText());if(!locked)out.push(`🖌️ ${engLabel(x.eng).replace(/\s*\(.*$/,'')} (${x.why})`);oneCost(out,[x.eng],n);if(x.eng==='nai'&&n>BT_SIZE&&GS.mat.imgs.length)out.push('⚠️ 참고 그림을 쓰면 NovelAI가 장마다 Anlas를 뗀다');}
   else{const l=pbEngs();out.push(`🖌️ ${l.map(x=>engLabel(x).replace(/\s*\(.*$/,'')).join(', ')||'그림 AI를 골라라'}`);oneCost(out,l,n);}
   const t=out.join(' · ');if(e.textContent!==t)e.textContent=t;
 }
@@ -74,7 +81,7 @@ function oneKind(k){
       if(was==='video')V?.give?.().then(f=>f.length&&!gsMatHas()&&gsMatAdd(f));}
   }
   if(k==='video')return;
-  ta.placeholder=ONE_PH[k];const s=one$('onePages'),v=s.value;s.replaceChildren(new Option('알아서','auto'),...(k==='comic'?[1,2,3,4]:[1,2,3,4,6,8]).map(n=>new Option(n+'쪽',n)),...(k==='mag'?[new Option('한 호 통째','issue')]:[]));s.value=[...s.options].some(o=>o.value===v)?v:'auto';
+  ta.placeholder=ONE_PH[k];const s=one$('onePages'),v=s.value;s.replaceChildren(new Option('알아서','auto'),...(k==='comic'?[1,2,3,4]:[1,2,3,4,6,8,12,20,40,60,100]).map(n=>new Option(n+oneUnit(k),n)),...(k==='comic'?[]:[new Option('직접 적기…','own')]),...(k==='mag'?[new Option('한 호 통째','issue')]:[]));s.value=[...s.options].some(o=>o.value===v)?v:'auto';
   document.querySelector('#bkOut .gs-empty-m')?.replaceChildren(ONE_NAME[k]);oneLine();oneGoLabel();
 }
 function oneGoLabel(){const b=one$('gsGo');if(b&&!(pbMode()==='book'?isRunning:GS.run))b.textContent='✨ 만들기';}
@@ -163,10 +170,15 @@ async function onePageMag(pg,im,u,d,sc,i,ov){
   const g=runAll;window.runAll=runAll=async function(){const r=await g.apply(this,arguments);oneAfter(one$('gallery'),'.img-card>img');return r;};
   const h=gsRun;window.gsRun=gsRun=async function(){const r=await h.apply(this,arguments);oneAfter(one$('gsOut'),'img.main');return r;};
   const b=bkBtn;window.bkBtn=bkBtn=function(){b();oneGoLabel();};const q=gsBusy;window.gsBusy=gsBusy=function(on,l){q(on,l);if(!on)oneGoLabel();};};setTimeout(wrap,130);}
+// 많으면 한 장씩 내려받지 않고 zip 하나로
+async function oneZip(l){const z=new JSZip(),k=ONE_NAME[pbKind()];for(const [i,im] of l.entries()){const b=await srcToBlob(im.src);z.file(`${k}_${String(i+1).padStart(3,'0')}.${b.type.includes('webp')?'webp':b.type.includes('jpeg')?'jpg':'png'}`,b);}
+  const u=URL.createObjectURL(await z.generateAsync({type:'blob',compression:'STORE'})),a=document.createElement('a');a.href=u;a.download=`${k}_${l.length}장.zip`;a.click();setTimeout(()=>URL.revokeObjectURL(u),60000);showToast(`💾 ${l.length}장을 zip 하나로 저장`);}
 function oneAfter(out,sel){
   if(!out||!out.querySelector(sel)||out.querySelector('.one-after'))return;const w=document.createElement('div');w.className='one-after vs-row';
   const mk=(t,fn)=>{const b=document.createElement('button');b.type='button';b.className='gs-btn vs-hot';b.textContent=t;b.onclick=fn;w.appendChild(b);return b;};
-  const all=mk('💾 전부 저장',async()=>{all.disabled=true;const l=[...out.querySelectorAll(sel)];for(const [i,im] of l.entries()){await saveImage(im.src,safeName(`${ONE_NAME[pbKind()]}_${String(i+1).padStart(2,'0')}`));await new Promise(r=>setTimeout(r,250));}all.disabled=false;showToast(`💾 ${l.length}쪽 저장`);});
+  const all=mk('💾 전부 저장',async()=>{all.disabled=true;const l=[...out.querySelectorAll(sel)];
+    if(l.length>12&&saveTarget()==='download'&&typeof JSZip==='function')try{await oneZip(l);return;}catch(e){showToast('⚠️ 묶음 파일 실패 — 한 장씩 저장한다');}finally{all.disabled=false;}for(const [i,im] of l.entries()){await saveImage(im.src,safeName(`${ONE_NAME[pbKind()]}_${String(i+1).padStart(2,'0')}`));await new Promise(r=>setTimeout(r,250));}all.disabled=false;showToast(`💾 ${l.length}장 저장`);});
+  out.classList.remove('one-grid');if(out.querySelectorAll(sel).length>BT_SIZE){const g=mk('🔲 한눈에 보기',()=>{g.textContent=out.classList.toggle('one-grid')?'🖼️ 크게 보기':'🔲 한눈에 보기';});g.id='oneGrid';}
   mk('🎬 이 이야기를 비디오로',()=>one$('pbModes').querySelector('[data-m=video]').click());out.prepend(w);
 }
 // 🔄 브라우저가 옛 화면을 붙들고 있으면: 막 열었을 때는 스스로 새로 고치고, 쓰던 중이면 단추만 띄운다

@@ -31,7 +31,7 @@ function bkMoveOut(book){
 function bkMode(book){bkTexts(book);bkMoveOut(book);if(book)bkPull();bkBtn();}
 // 그림책을 떠날 때: 책상 값을 엔진실에 남기고, 잡지 쪽 입력값을 돌려놓는다
 function bkLeave(){[['seed2','seed'],['cInstr2','cInstr'],['styleText2','styleText']].forEach(([a,b])=>{const A=bk$(a),B=bk$(b);if(A&&B)B.value=A.value;});bkRestoreMagInputs();}
-function bkBtn(){const b=bk$('gsGo');if(!b||pbMode()!=='book')return;b.textContent=isRunning?'⏹ 멈추기':'🖼️ 그린다';}
+function bkBtn(){const b=bk$('gsGo');if(!b||pbMode()!=='book')return;b.textContent=isRunning?btLabel():'🖼️ 그린다';}
 async function bkGo(){
   if(isRunning){if(runAbort)runAbort.abort();return;}
   let v=bk$('gsCurator')?.value||'';if(v==='auto'){const c=dirCur();if(!c){oneSettings('keys');showToast('🔑 글 쓰는 AI 키부터 하나 넣어라');return;}v=c.pid==='sub'?'sub|'+c.cli:c.pid+'|'+c.model.id;}

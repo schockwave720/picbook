@@ -38,7 +38,7 @@ function dirIsAuto(){return document.getElementById('gsCurator')?.value===DIR_AU
 function dirCur(not){return dirPick({...dirJob(),not});}
 // 감독이 못 해내면(형식을 깨거나 거절하면) 다음 AI가 같은 주문을 그대로 이어받는다. 많아야 둘까지
 {const wrap=()=>{if(typeof callCurator!=='function'||callCurator._dir)return;const f=callCurator;
-  window.callCurator=callCurator=async function(pid,model,seed,signal,retry){const want=typeof oneScenes==='function'?oneScenes():0;
+  window.callCurator=callCurator=async function(pid,model,seed,signal,retry){const want=BT?BT.n:typeof oneScenes==='function'?oneScenes():0;
     const go=async c=>{const t=Date.now();try{const p=await f(c.pid,c.model,seed,signal,retry);dirNote(c,{ok:true,want,got:p?.scenes?.length||0,ms:Date.now()-t});return p;}
       catch(e){if(!signal?.aborted&&!gmCreditErr(e)&&!/fetch|network|키 없음/i.test(e.message))dirNote(c,{ok:false});throw e;}};
     const c={pid,prov:PROVIDERS[pid],model};try{return await go(c);}
