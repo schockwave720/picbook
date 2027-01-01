@@ -145,7 +145,9 @@ function gsCurators(){
   const hid=typeof deskHidden==='function'?deskHidden():new Set();let rec=[];try{rec=JSON.parse(localStorage.getItem('pb_cur_rec')||'[]');}catch(e){}
   const allProv=localStorage.getItem('pb_cur_allprov')==='1';const bad=typeof deskBad==='function'?deskBad():new Set();const PV=typeof DESK_PROV!=='undefined'?DESK_PROV:null;
   const labs=[...document.querySelectorAll('#engineRoom .model-cb')].filter(l=>{const pid=l.dataset.pid;if(PV&&!allProv&&!PV.includes(pid))return false;if(typeof GM_FREE_CUR!=='undefined'&&pid+'|'+l.dataset.mid===GM_FREE_CUR)return false;const mm=PROVIDERS[pid]?.models.find(x=>x.id===l.dataset.mid);return !(mm&&(hid.has(pid+'|'+mm.m)||bad.has(pid+'|'+mm.m)||mm.ghost));});
-  const opt=l=>{const p=PROVIDERS[l.dataset.pid];return new Option(`${p?.name||l.dataset.pid} · ${(l.childNodes[1]?.textContent||l.dataset.mid).trim()}`,l.dataset.pid+'|'+l.dataset.mid);};
+  const cost=new Map((typeof orCatalog==='function'?orCatalog():[]).map(x=>[x.m,x])); // 오늘 값 ($/100만 토큰, 넣기/받기)
+  const won=l=>{if(l.dataset.pid!=='openrouter')return '';const x=cost.get(PROVIDERS.openrouter.models.find(m=>m.id===l.dataset.mid)?.m);return !x?'':x.i||x.o?` $${+x.i.toFixed(2)}/${+x.o.toFixed(2)}`:' 무료';};
+  const opt=l=>{const p=PROVIDERS[l.dataset.pid];return new Option(`${p?.name||l.dataset.pid} · ${(l.childNodes[1]?.textContent||l.dataset.mid).trim()}${won(l)}`,l.dataset.pid+'|'+l.dataset.mid);};
   const isRec=l=>{const v=l.dataset.pid+'|'+l.dataset.mid;if(typeof DESK_DEF_CUR!=='undefined'&&v===DESK_DEF_CUR)return true;const mm=PROVIDERS[l.dataset.pid]?.models.find(x=>x.id===l.dataset.mid);return l.dataset.pid==='openrouter'&&mm&&rec.includes(mm.m);};
   const g1=document.createElement('optgroup');g1.label='⭐ 추천 — 싸고 쓸 만함 · 무료 · 최신';labs.filter(isRec).forEach(l=>g1.appendChild(opt(l)));
   const g2=typeof gmSubOptions==='function'?gmSubOptions():document.createElement('optgroup');

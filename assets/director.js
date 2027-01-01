@@ -1,7 +1,7 @@
 /* 🎬 감독 뽑기 — 텍스트 AI마다 할 줄 아는 일이 다르다. 일감(그림을 봐야 하나, 몇 장면인가, 수위)을 보고 맞는 AI를 앉힌다.
    처음엔 이름으로 어림한 급(tier)으로 뽑고, 쓸수록 이 앱에서 실제로 해낸 기록(형식을 지켰나, 시킨 장수를 채웠나)이 이긴다. */
 const DIR_LOG='pb_dir_log',DIR_AUTO='auto';
-const DIR_STRONG=/neon|carbon|astra|sol\b|fable|opus|sonnet|grok-4\.7|fugu-max|3\.8-max/i,DIR_LIGHT=/lite|luna|haiku|mercury|glimmer|gpt-oss|flash|27b/i;
+const DIR_STRONG=/neon|carbon|astra|sol\b|fable|opus|sonnet|grok-4\.7|fugu-max|3\.8-max|qwen4-max|glm-5\.4/i,DIR_LIGHT=/lite|luna|haiku|mercury|glimmer|gpt-oss|flash|27b|24b|a3b/i;
 const DIR_DEAR=/carbon|astra|fable|opus|sol\b/i;
 function dirKey(c){return c.pid==='sub'?'sub|'+c.cli:c.pid+'|'+(c.model?.m||c.model?.id);}
 function dirLog(){try{return JSON.parse(localStorage.getItem(DIR_LOG)||'{}')||{};}catch(e){return {};}}

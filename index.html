@@ -141,8 +141,8 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="assets/studio.css?v=20261231k">
-<link rel="stylesheet" href="assets/textfit.css?v=20261231k">
+<link rel="stylesheet" href="assets/studio.css?v=20270101a">
+<link rel="stylesheet" href="assets/textfit.css?v=20270101a">
 </head>
 <body>
 <nav class="pb-modes" id="pbModes"><button data-m="book" class="on">📖 그림책</button><button data-m="comic">💬 만화</button><button data-m="mag">📰 잡지</button><button data-m="video">🎬 비디오</button></nav>
@@ -558,7 +558,7 @@ const PROVIDERS = {
     {id:'meta-muse13',name:'Muse Spark 1.3 $1.25/4.25 (비학습)',m:'muse-spark-1.3',tag:'best',vision:true,re:true},
   ]},
   deepseek:{name:'💰 DeepSeek',color:'deepseek',apiType:'openai',baseUrl:'https://api.deepseek.com/v1',keyId:'deepseek',vision:false,models:[
-    {id:'ds-flash',name:'V4.1 Flash (9/10·비전)',m:'deepseek-flash',tag:'best',vision:true},
+    {id:'ds-flash',name:'V4.1 Flash (12/14·비전)',m:'deepseek-flash',tag:'best',vision:true},
     {id:'ds-v4p',name:'V4 Pro 0813',m:'deepseek-v4-pro',tag:'hot'},
   ]},
   groq:{name:'🚀 Groq',color:'groq',apiType:'openai',baseUrl:'https://api.groq.com/openai/v1',keyId:'groq',vision:false,models:[
@@ -570,18 +570,28 @@ const PROVIDERS = {
     {id:'cb-qw38',name:'Qwen 3.8 27B (1500t/s·비전)',m:'qwen-3.8-27b',tag:'new',vision:true},
   ]},
   openrouter:{name:'🛣️ OpenRouter',color:'openrouter',apiType:'openai',baseUrl:'https://openrouter.ai/api/v1',keyId:'openrouter',vision:true,models:[
-    {id:'or-dsv41f',name:'DeepSeek V4.1 Flash (9/10) $0.15/0.6',m:'deepseek/deepseek-v4.1-flash',tag:'best',vision:true,re:true},
-    {id:'or-son55',name:'Claude Sonnet 5.5',m:'anthropic/claude-sonnet-5.5',tag:'best',vision:true,re:true},
-    {id:'or-grk47',name:'Grok 4.7 $2/6',m:'x-ai/grok-4.7',tag:'hot',vision:true,re:true},
-    {id:'or-gem4h',name:'Gemini 4 Hydrogen $1.5/7.5',m:'google/gemini-4-hydrogen',tag:'hot',vision:true,re:true},
-    {id:'or-qw38max',name:'Qwen3.8 Max 0902 $2/6',m:'qwen/qwen3.8-max-0902',tag:'hot',vision:true,re:true},
-    {id:'or-muse13',name:'Meta Muse Spark 1.3 (9/2) $1.25/4.25',m:'meta/muse-spark-1.3',tag:'new',vision:true,re:true},
-    {id:'or-fugumax',name:'Sakana Fugu Max (9/11) $2/6',m:'sakana/fugu-max',tag:'new',vision:true,re:true},
-    {id:'or-glm53f',name:'GLM 5.3 Flash (8/26) $0.15/0.5',m:'z-ai/glm-5.3-flash',tag:'fast',vision:true,re:true},
-    {id:'or-qw38f',name:'Qwen3.8 Flash (8/26) $0.15/0.47',m:'qwen/qwen3.8-flash',tag:'fast',vision:true},
+    // 2027-01-01 갱신. 값은 이름에 안 적는다 — 매일 읽는 OpenRouter 목록의 오늘 값을 화면이 붙인다. 앞쪽일수록 감독이 먼저 앉힌다(같은 급이면 싼 놈 먼저)
+    {id:'or-dsv41f',name:'DeepSeek V4.1 Flash (12/14)',m:'deepseek/deepseek-v4.1-flash-1214',tag:'best',vision:true,re:true},
+    {id:'or-qw4max',name:'Qwen4 Max (11/16)',m:'qwen/qwen4-max',tag:'best',vision:true,re:true},
+    {id:'or-glm54',name:'GLM 5.4 (12/2)',m:'z-ai/glm-5.4',tag:'hot',vision:true,re:true},
+    {id:'or-mm4',name:'MiniMax M4 (12/3)',m:'minimax/minimax-m4',tag:'hot',vision:true,re:true},
+    {id:'or-dsv4p',name:'DeepSeek V4 Pro (8/13)',m:'deepseek/deepseek-v4-pro-0813',tag:'hot',re:true},
+    {id:'or-kimi32f',name:'Kimi K3.2 Flash',m:'moonshotai/kimi-k3.2-flash',tag:'new',vision:true,re:true},
+    {id:'or-qw435',name:'Qwen4 35B (12/4)',m:'qwen/qwen4-35b-a3b',tag:'new',vision:true,re:true},
+    {id:'or-mis5f',name:'Mistral 5 Flash (12/17)',m:'mistralai/mistral-5-flash',tag:'new',vision:true,re:true},
+    {id:'or-glm53f',name:'GLM 5.3 Flash (8/26)',m:'z-ai/glm-5.3-flash',tag:'fast',vision:true,re:true},
+    {id:'or-qw38f',name:'Qwen3.8 Flash (8/26)',m:'qwen/qwen3.8-flash',tag:'fast',vision:true},
+    {id:'or-gem4h',name:'Gemini 4 Hydrogen',m:'google/gemini-4-hydrogen',tag:'hot',vision:true,re:true},
+    {id:'or-grk47',name:'Grok 4.7',m:'x-ai/grok-4.7',tag:'hot',vision:true,re:true},
+    {id:'or-muse13',name:'Meta Muse Spark 1.3 (9/2)',m:'meta/muse-spark-1.3',tag:'new',vision:true,re:true},
+    {id:'or-fugumax',name:'Sakana Fugu Max (9/11)',m:'sakana/fugu-max',tag:'new',vision:true,re:true},
+    {id:'or-son55',name:'Claude Sonnet 5.5',m:'anthropic/claude-sonnet-5.5',tag:'hot',vision:true,re:true},
     {id:'or-luna',name:'GPT-6 Luna',m:'openai/gpt-6-luna',tag:'fast',vision:true,re:true},
-    {id:'or-merc25',name:'Mercury 2.5 초고속 (9/8) $0.04/0.15',m:'inception/mercury-2.5',tag:'fast',re:true},
-    {id:'or-glim30',name:'Muse Glimmer 30B $0.35/1.5',m:'meta/muse-glimmer-30b',tag:'fast',vision:true,re:true},
+    {id:'or-merc25',name:'Mercury 2.5 초고속 (9/8)',m:'inception/mercury-2.5',tag:'fast',re:true},
+    {id:'or-glim30',name:'Muse Glimmer 30B',m:'meta/muse-glimmer-30b',tag:'fast',vision:true,re:true},
+    // 무검열로 나온 창작용 — 작고 그림을 못 본다. 직접 고를 때 쓴다
+    {id:'or-venice',name:'Venice Uncensored 24B (무검열)',m:'cognitivecomputations/dolphin-mistral-24b-venice-edition',tag:'hot',vision:false},
+    {id:'or-cydonia',name:'Cydonia 24B v4.1 (무검열·소설)',m:'thedrummer/cydonia-24b-v4.1',tag:'hot',vision:false},
   ]},
   // ↓ 붙여넣기 추가기로 채우는 회사들 (OpenAI 호환). 모델이 없으면 목록에 안 보인다.
   inception:{name:'🌊 Inception (Mercury)',color:'openrouter',apiType:'openai',baseUrl:'https://api.inceptionlabs.ai/v1',keyId:'inception',vision:false,models:[]},
@@ -2097,7 +2107,7 @@ async function hubCheck(force){
     }
   }
   localStorage.setItem(HUB.key,JSON.stringify(known));localStorage.setItem(HUB.stamp,today);
-  hubRender(report);renderModels();
+  hubRender(report);renderModels();if(typeof gsCurators==='function'&&document.getElementById('gsCurator'))gsCurators(); // 오늘 값과 유령 표시를 고르는 칸에도
   btn.disabled=false;btn.textContent='지금 점검';
   if(report.fresh.length)showToast(`🆕 신모델 ${report.fresh.length}개 감지`);
   if(report.ghost.length)showToast(`☠️ 유령 ID ${report.ghost.length}개 — 레이더 패널 확인`);
@@ -2198,23 +2208,23 @@ function init(){
 }
 init();
 </script>
-<script src="assets/modes.js?v=20261231k"></script>
-<script src="assets/desk.js?v=20261231k"></script>
-<script src="assets/book-ui.js?v=20261231k"></script>
-<script src="assets/textfit.js?v=20261231k"></script>
-<script src="assets/runpod-workflows.js?v=20261231k"></script>
-<script src="assets/studio-engines.js?v=20261231k"></script>
-<script src="assets/studio-mag.js?v=20261231k"></script>
-<script src="assets/studio-ui.js?v=20261231k"></script>
-<script src="assets/studio-mat.js?v=20261231k"></script>
-<script src="assets/studio-web.js?v=20261231k"></script>
-<script src="assets/studio-sub.js?v=20261231k"></script>
-<script src="assets/page-png.js?v=20261231k"></script>
-<script src="assets/comic-panels.js?v=20261231k"></script>
-<script src="assets/director.js?v=20261231k"></script>
-<script src="assets/one-studio.js?v=20261231k"></script>
-<script src="assets/studio-link.js?v=20261231k"></script>
-<script src="assets/studio-video.js?v=20261231k"></script>
-<script type="module" src="assets/video-studio.js?v=20261231k"></script>
+<script src="assets/modes.js?v=20270101a"></script>
+<script src="assets/desk.js?v=20270101a"></script>
+<script src="assets/book-ui.js?v=20270101a"></script>
+<script src="assets/textfit.js?v=20270101a"></script>
+<script src="assets/runpod-workflows.js?v=20270101a"></script>
+<script src="assets/studio-engines.js?v=20270101a"></script>
+<script src="assets/studio-mag.js?v=20270101a"></script>
+<script src="assets/studio-ui.js?v=20270101a"></script>
+<script src="assets/studio-mat.js?v=20270101a"></script>
+<script src="assets/studio-web.js?v=20270101a"></script>
+<script src="assets/studio-sub.js?v=20270101a"></script>
+<script src="assets/page-png.js?v=20270101a"></script>
+<script src="assets/comic-panels.js?v=20270101a"></script>
+<script src="assets/director.js?v=20270101a"></script>
+<script src="assets/one-studio.js?v=20270101a"></script>
+<script src="assets/studio-link.js?v=20270101a"></script>
+<script src="assets/studio-video.js?v=20270101a"></script>
+<script type="module" src="assets/video-studio.js?v=20270101a"></script>
 </body>
 </html>
