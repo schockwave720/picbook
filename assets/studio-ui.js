@@ -41,7 +41,7 @@ function gsNaiBlock(){
   const cm=gsComic()&&typeof comicBlock==='function'?'\n'+comicBlock()+'\nIn comic mode the page IS the manga page: the speech bubbles carry the dialogue; the kicker, headline and 논평 are still written but are printed BELOW the page, not on it — so there is no need to leave empty space for them. Add "layout":{...} to each scene object.':'';
   return ch+cm;
 }
-function buildMagPrompt(){return GS.mode==='issue'?buildIssuePrompt():buildSpreadPrompt(typeof gsMatN==='function'?gsMatN():GS.n);}
+function buildMagPrompt(){return GS.mode==='issue'?buildIssuePrompt():buildSpreadPrompt(BT?BT.n:typeof gsMatN==='function'?gsMatN():GS.n);}
 function buildSpreadPrompt(n){
   const own=gs$('cInstr2').value.trim();const instr=own||GS_DEFAULT_VOICE;const styleText=gs$('styleText2').value.trim();
   const models='';
@@ -50,7 +50,7 @@ function buildSpreadPrompt(n){
   return `You are the editor-in-chief AND art director of a 21+ adult fashion & parody web magazine. Make ${n} magazine page${n>1?'s':''} — each one a full-bleed picture with its own Korean commentary — from the owner's TOPIC.
 ${instr?`=== OWNER'S COMMENTARY DIRECTION (ABSOLUTE PRIORITY — apply at full strength, never soften, exceed it toward the reader's expectation; overrides the house style; only the HARD RULES beat it) ===\n${instr}\n=== END ===\n${own?'The VOICE notes further below are only defaults: wherever they differ from the direction above, follow the direction above — its tone, register, length and diction.\n':''}`:''}
 ${typeof gsMatBlock==='function'?gsMatBlock(true):''}${gsLikeBlock()}${typeof GM_NO_DRIFT!=='undefined'?GM_NO_DRIFT+'\n':''}${typeof GM_ART_DIR!=='undefined'?GM_ART_DIR:''}${oneLookLine()}
-THE TOPIC IS LAW: every page must visibly and unmistakably embody the owner's TOPIC — its subject, people, garments, setting, props, time of day and mood, as literally as the words allow. Do not drift into generic lingerie shots; if the topic names a place, an outfit, a gesture or a feeling, it is in the picture AND in the headline. ${n>1?`The ${n} pages form a sequence (e.g. wide → close, before → after, two moods of one scene). Keep the same model(s): write a compact "character_sheet" (fictional adult, age, hair, body, outfit) and repeat it verbatim inside every page's prompts.`:''}
+THE TOPIC IS LAW: every page must visibly and unmistakably embody the owner's TOPIC — its subject, people, garments, setting, props, time of day and mood, as literally as the words allow. Do not drift into generic lingerie shots; if the topic names a place, an outfit, a gesture or a feeling, it is in the picture AND in the headline. ${BT?'\n'+btSeries():n>1?`The ${n} pages form a sequence (e.g. wide → close, before → after, two moods of one scene). Keep the same model(s): write a compact "character_sheet" (fictional adult, age, hair, body, outfit) and repeat it verbatim inside every page's prompts.`:''}
 
 ${H.concept}
 
@@ -215,13 +215,14 @@ async function gsRun(preset){
   GS.ds=[];GS.d=null;
   gsBusy(true,(curs.length>1?'✒️ 텍스트 AI 둘이 동시에 집필 중…':'✒️ 텍스트 AI 집필 중…')+' (⏹ 멈춤)');
   const count=parseInt(gs$('gsCount').value)||1;
-  let total=0,done=0;const bump=()=>{done++;prog.style.width=Math.min(100,8+92*done/Math.max(1,total))+'%';};
+  let total=0,done=0;const want=preset||GS.mode==='issue'||gmAsis()||gsComic()?0:GS.n,bulk=btNeed(want),all=want*engines.length*count*curs.length;btStart(all,()=>abort.abort(new DOMException('fail','AbortError')));
+  const bump=()=>{done++;btTick();if(BT_RUN&&GS.run===run)gsBusy(true,btLabel());prog.style.width=Math.min(100,8+92*done/Math.max(1,total,all))+'%';};
   const one=async(cur,ci)=>{
     const box=document.createElement('section');box.className='gs-run';
     if(curs.length>1)box.innerHTML=`<div class="gs-runhd"><b>${'AB'[ci]}</b> 텍스트 AI ${gsEsc(cur.prov.name)} · ${gsEsc(cur.model.name)}</div>`;
     const wait=document.createElement('div');wait.className='gs-runwait';wait.textContent='✒️ 집필 중…';box.appendChild(wait);out.appendChild(box);
-    let plan;
-    try{
+    let plan,d=null,mine=0,mdone=0;const jobs=[];
+    const ask=async()=>{let plan;
       if(preset)plan=JSON.parse(JSON.stringify(preset));
       else if(cur.pid==='sub'){wait.remove();if(cur.cli==='setup'){gmSubSetup();throw new Error('💻 내 구독 — 처음 한 번 설치가 필요하다');}plan=await gmSubCurator(cur.cli,seed,box,signal);box.appendChild(wait);}
       else if(cur.pid==='web'){wait.textContent='🌐 웹 텍스트 AI의 답을 기다린다…';plan=await gsWebCurator(seed,box,signal);}
@@ -229,37 +230,43 @@ async function gsRun(preset){
       catch(e){if(signal.aborted)throw e;
         if(gmCreditErr(e)){wait.remove();plan=await gmSubFallback(seed,box,signal,cur.model.name);box.appendChild(wait);}
         else plan=await callCurator(cur.pid,cur.model,seed,signal,RETRY_NOTE);}}
-    }catch(e){wait.outerHTML=`<div class="gs-err">❌ 텍스트 AI ${gsEsc(cur.model.name)}: ${gsEsc(e.message)}<br><small>다른 텍스트 AI를 고르거나 🔑 API 키를 확인해라.</small></div>`;return;}
-    wait.remove();
-    if(GS.run!==run)return;
-    (plan.scenes||[]).forEach(sc=>{ // 🎞️ 콘티: 칸 좌표 정리 (picbook과 같은 규칙)
+      return plan;};
+    const err=e=>`<div class="gs-err">❌ 텍스트 AI ${gsEsc(cur.model.name)}: ${gsEsc(e.message)}<br><small>다른 텍스트 AI를 고르거나 🔑 API 키를 확인해라.</small></div>`;
+    const tick=()=>{mdone++;bump();d.status.textContent=`그림 ${mdone}/${Math.max(mine,all/curs.length)}`;};
+    // at: 앞 묶음까지 깔린 장수. 첫 묶음이면 지면을 열고, 그 뒤는 이어 붙인다
+    const lay=(plan,scs,at)=>{wait.remove();if(bulk)scs.forEach((sc,k)=>sc.slot='page_'+(at+k+1));
+    scs.forEach(sc=>{ // 🎞️ 콘티: 칸 좌표 정리 (picbook과 같은 규칙)
       if(sc.layout&&typeof comicLayout==='function'){const lay=comicLayout(sc.layout);if(lay){sc.layout=lay;if(!sc.imported){const c=naiCfg();sc.comic=c.comic;sc.bubbles=c.bubble;}}else delete sc.layout;}
       if(sc.imported){sc.headline=sc.headline||plan.title||sc.scene_ko;sc.kicker=sc.kicker||(sc.layout?'MANGA':'NAI CARD');}});
-    if(GS.mode!=='issue'||preset)plan.issue=gsFeatureIssue(plan);
+    if(at)d.plan.issue={...gsFeatureIssue(d.plan),id:d.plan.issue.id,issue:d.plan.issue.issue};
+    else{if(GS.mode!=='issue'||preset)plan.issue=gsFeatureIssue(plan);
     else if(!plan.issue)plan.issue={id:'issue_'+magIssueNo(),issue:'ISSUE '+magIssueNo(),title:plan.title||'',covers:[],sections:[]};
-    const d={id:run.id*10+ci,plan,model:plan._by||cur.model.name,prov:cur.prov.name,pick:{},cands:{},status:null};
+    d={id:run.id*10+ci,plan,model:plan._by||cur.model.name,prov:cur.prov.name,pick:{},cands:{},status:null};
     GS.ds.push(d);if(!GS.d)GS.d=d;
-    gsIssueBar(box,d);
-    let mine=0,mdone=0;const tick=()=>{mdone++;bump();d.status.textContent=`그림 ${mdone}/${mine}`;};
-    const jobs=[];
-    (plan.scenes||[]).forEach((sc,i)=>{if(!sc.slot)sc.slot=(GS.mode==='issue'?'slot_':'page_')+(i+1);
+    gsIssueBar(box,d);}
+    scs.forEach((sc,k)=>{const i=at+k;if(!sc.slot)sc.slot=(GS.mode==='issue'?'slot_':'page_')+(i+1);
       const up=upImgs[i];
       if(up&&up.w&&!(GS.ori!=='auto')){const r=up.w/up.h;sc.orientation=r>1.15?'landscape':r<0.87?'portrait':'square';}
       const pg=gsPage(box,d,sc,i);
       if(up){d.cands[sc.slot]=[up.url];pg.engOf[up.url]='upload';d.pick[sc.slot]=up.url;pg.show(up.url);
         if(typeof LIGHT!=='undefined')LIGHT.push({src:up.url,fname:safeName('geollim_'+sc.slot+'_upload')});return;}
       engines.forEach(eng=>{for(let k=0;k<count;k++){total++;mine++;jobs.push(gsShoot(d,sc,eng,pg,signal).finally(tick));}});});
-    gsBusy(true,'📸 화가 작업 중… (⏹ 멈춤)');
+    gsBusy(true,BT_RUN?btLabel():'📸 화가 작업 중… (⏹ 멈춤)');};
+    try{
+      if(bulk){const x=await btRun({total:want,ask,signal,live:()=>GS.run===run,backlog:()=>(mine-mdone)/engines.length/count,add:(p,sc,at,first)=>lay(first,sc,at)});
+        wait.remove();if(x.err&&GS.run===run)box.insertAdjacentHTML('beforeend',err(new Error(`${x.got}/${want}장에서 막혔다 — ${x.err.message}`)));if(!d)return;}
+      else{plan=await ask();if(GS.run!==run){wait.remove();return;}lay(plan,plan.scenes||[],0);}
+    }catch(e){wait.remove();box.insertAdjacentHTML('beforeend',err(e));return;}
     await Promise.allSettled(jobs);
     d.status.textContent='';
   };
   await Promise.allSettled(curs.map((c,i)=>one(c,i)));
-  if(GS.run!==run)return;GS.run=null;gsBusy(false);prog.style.width=GS.ds.length?'100%':'0';
+  if(GS.run!==run)return;GS.run=null;BT_RUN=null;gsBusy(false);prog.style.width=GS.ds.length?'100%':'0';
   if(GS.ds.length)showToast(curs.length>1?`✅ 지면 완성 — 텍스트 AI ${GS.ds.length}명 판`:'✅ 지면 완성');
 }
 function gsIssueBar(out,d){
   const p=d.plan,iss=p.issue;const bar=document.createElement('div');bar.className='gs-issuebar';
-  bar.innerHTML=`<h2><small>${gsEsc(GS.mode==='issue'?iss.issue:'FEATURE · '+(p.scenes||[]).length+' PAGES')}</small>${gsInline(p.title||iss.title||'무제')}</h2>`;
+  bar.innerHTML=`<h2><small>${gsEsc(GS.mode==='issue'?iss.issue:'FEATURE · '+(p._total||(p.scenes||[]).length)+' PAGES')}</small>${gsInline(p.title||iss.title||'무제')}</h2>`;
   const mk=(t,fn,tip)=>{const b=document.createElement('button');b.className='gs-btn';b.textContent=t;if(tip)b.title=tip;b.onclick=()=>fn(d).catch(e=>showToast('❌ '+e.message));bar.appendChild(b);};
   mk('📖 잡지로 보기',magPreview,'잡지 화면에서 펼쳐 본다 (이 브라우저에만 저장)');
   const st=document.createElement('div');st.className='st';d.status=st;bar.appendChild(st);

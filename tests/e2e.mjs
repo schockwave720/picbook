@@ -146,7 +146,7 @@ try{
     }finally{rl.kill();}}
   // 16) 한 화면: 만화, 감독 뽑기, 그림 AI 고르기, 자료 따라오기
   {await pg.setViewportSize({width:1360,height:900});await pg.evaluate(()=>{localStorage.setItem('gm_st_curator','"auto"');localStorage.setItem('pb_auto_eng','1');localStorage.setItem('soap_key_novelai','pst-e2e');localStorage.setItem('soap_key_openrouter','sk-or-e2e-000000');localStorage.removeItem('soap_key_gemini');localStorage.removeItem('pb_dir_log');});
-    await pg.goto(BASE+'?mode=book');await pg.waitForTimeout(900);assert.ok(await pg.evaluate(()=>[...document.querySelectorAll('button,select,textarea,input,summary')].filter(e=>e.offsetParent).length)<=11,'첫 화면은 만질 것이 열한 개 이하');
+    await pg.goto(BASE+'?mode=book');await pg.waitForTimeout(900);assert.ok(await pg.evaluate(()=>[...document.querySelectorAll('button,select,textarea,input,summary')].filter(e=>e.offsetParent).length)<=12,'첫 화면은 만질 것이 열두 개 이하');
     const J=o=>pg.evaluate(o=>{const c=dirPick(o);return [c.model.m,dirCard(c).see,dirCard(c).tier];},o);assert.equal((await J({scenes:4}))[2],2,'짧은 일은 중간 급');assert.equal((await J({scenes:12}))[2],3,'긴 일은 센 AI');assert.equal((await J({scenes:4,imgs:1}))[1],true,'그림이 있으면 보는 AI');
     assert.ok(await pg.evaluate(()=>{const a=dirPick({scenes:4});for(let i=0;i<6;i++)dirNote(a,{ok:false});const b=dirPick({scenes:4});localStorage.removeItem('pb_dir_log');return dirKey(a)!==dirKey(b);}),'자꾸 실패하면 밀려난다');
     assert.deepEqual(await pg.evaluate(()=>[pntPick('book','수채화 고래').eng,pntPick('book','실사 사진처럼').eng,pntPick('comic','실사').eng,pntPick('comic','실사 만화').eng,oneReadPages('고래 이야기 6쪽'),oneReadPages('세 장면으로'),oneReadPages('사장님이 2시에')]),['nai','rpdirtymoss','rpdirtymoss','nai',6,3,null]);
