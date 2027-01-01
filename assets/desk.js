@@ -18,7 +18,7 @@ function deskInit(){
   const s2=deskStep('s2','②','그림 AI','텍스트 AI가 쓴 프롬프트로 그림을 그린다 · 링크나 모델명만 붙여도 된다');
   const s3=deskStep('s3','③','무엇을 그릴까','적은 지시와 어조 그대로 · 참조 그림·글을 올리면 그걸 따라간다');
   desk.insertBefore(s3,desk.firstChild);desk.insertBefore(s2,s3);desk.insertBefore(s1,s2);
-  const up=document.createElement('button');up.type='button';up.className='gs-btn gs-upd';up.textContent='📡 연결 확인';up.title='OpenRouter·Cerebras 목록을 새로 읽고, 모델마다 한 마디씩 말을 걸어 대답하는 놈만 남긴다 (모델당 1토큰)';up.onclick=()=>deskRefresh(up);
+  const up=document.createElement('button');up.type='button';up.className='gs-btn gs-upd';up.textContent='📡 연결 확인';up.title='OpenRouter·DeepSeek·Cerebras 목록을 새로 읽고, 모델마다 한 마디씩 말을 걸어 대답하는 놈만 남긴다 (모델당 1토큰)';up.onclick=()=>deskRefresh(up);
   s1.querySelector('.gs-stephd').appendChild(up);
   s1.appendChild(dk$('gsCurator'));
   {const st=document.createElement('div');st.id='deskCurSt';st.className='gs-mini';s1.appendChild(st);}
@@ -48,7 +48,7 @@ function deskInit(){
   const box=document.createElement('div');box.className='gs-morebox';det.appendChild(box);
   const row=(label,...els)=>{const f=document.createElement('div');f.className='gs-field';f.innerHTML=`<label>${label}</label>`;els.filter(Boolean).forEach(e=>f.appendChild(e));box.appendChild(f);return f;};
 
-  {const c=document.createElement('label');c.className='gs-chk';c.innerHTML='<input type="checkbox" id="deskAllProv"> OpenRouter·Cerebras 말고 다른 회사 텍스트 AI도 목록에 보이기 <small>(API 비용 주의)</small>';
+  {const c=document.createElement('label');c.className='gs-chk';c.innerHTML='<input type="checkbox" id="deskAllProv"> OpenRouter·DeepSeek·Cerebras 말고 다른 회사 텍스트 AI도 목록에 보이기 <small>(API 비용 주의)</small>';
     const cb=c.querySelector('input');cb.checked=localStorage.getItem('pb_cur_allprov')==='1';
     cb.onchange=()=>{localStorage.setItem('pb_cur_allprov',cb.checked?'1':'0');if(typeof gsCurators==='function')gsCurators();};row('텍스트 AI 목록',c);}
   document.body.classList.remove('bk-prompts');
@@ -131,8 +131,8 @@ function deskDefaults(){
 }
 // 🔄 최신 모델로
 function deskHidden(){try{return new Set(JSON.parse(localStorage.getItem('pb_cur_hidden')||'[]'));}catch(e){return new Set();}}
-// 📡 실제로 말이 오가는 텍스트 AI만 — OpenRouter·Cerebras(기본) 모델마다 1토큰짜리 인사
-const DESK_PROV=['openrouter','cerebras'];
+// 📡 실제로 말이 오가는 텍스트 AI만 — OpenRouter·DeepSeek·Cerebras(기본) 모델마다 1토큰짜리 인사
+const DESK_PROV=['openrouter','deepseek','cerebras'];
 const DESK_ALIVE_V=2; // 판정법이 바뀌면 올린다 — 옛 방식이 억울하게 숨긴 모델을 풀어 준다
 function deskAlive(){try{const a=JSON.parse(localStorage.getItem('pb_cur_alive')||'null');if(a?.v===DESK_ALIVE_V)return a;}catch(e){}return {ts:0,bad:[],ok:[]};}
 function deskBad(){return new Set(deskAlive().bad||[]);}
@@ -143,7 +143,7 @@ async function deskPing0(quiet){
   const allProv=localStorage.getItem('pb_cur_allprov')==='1';const jobs=[];
   for(const pid of Object.keys(PROVIDERS)){const P=PROVIDERS[pid];if(!(allProv||DESK_PROV.includes(pid)))continue;if(P.apiType!=='openai'||!P.baseUrl)continue;
     const key=getKey(P.keyId||pid);if(!key)continue;P.models.forEach(mm=>jobs.push({pid,m:mm.m,key,url:P.baseUrl}));}
-  if(!jobs.length){if(!quiet)showToast('🔑 OpenRouter·Cerebras 키가 없거나 금고가 잠겼다');return null;}
+  if(!jobs.length){if(!quiet)showToast('🔑 OpenRouter·DeepSeek·Cerebras 키가 없거나 금고가 잠겼다');return null;}
   const res=[];let i=0;
   const one=async j=>{try{const r=await fetchWithTimeout(j.url+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+j.key},body:JSON.stringify({model:j.m,messages:[{role:'user',content:'hi'}],...(j.pid==='cerebras'?{max_completion_tokens:64,reasoning_effort:'low'}:{max_tokens:1})})},25000,undefined,0);
       let st=r.status;if(st===400){const d=await llmJson(r),m=String(d.error?.message||d.error||'');if(!/model/i.test(m)||!/not (a )?(valid|found|exist)|does not exist|invalid model|unknown model|no longer|deprecat/i.test(m)){st=299;console.warn('[연결 확인] '+j.m+': '+m.slice(0,200));}} // 400은 대개 인사말 모양 탓이지 모델이 죽은 게 아니다
