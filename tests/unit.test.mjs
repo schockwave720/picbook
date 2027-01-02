@@ -193,3 +193,17 @@ test('P-Video 주문서: 정수 초, 부풀리기 끔, 값은 5초 $0.10 · 초�
   assert.deepEqual([b.duration,b.draft,b.prompt_upsampling,b.seed],[5,true,false,7]);assert.equal(R.pvSeconds(99),10);assert.equal(R.realSec('pvideo',5),5);
   const c=e=>R.estimate([{engine:e,sec:5,w:608,h:896}]).hi;assert.ok(Math.abs(c('pvideo')-.1)<1e-9&&Math.abs(c('pdraft')-.025)<1e-9);assert.equal(R.pickOutput({result:'https://image.runpod.ai/a.mp4',cost:.1},'video'),'https://image.runpod.ai/a.mp4');
   assert.equal(R.pvFile('https://image.runpod.ai/p-video/ab-1/result.mp4'),'/rpfile/p-video/ab-1/result.mp4');assert.equal(R.pvFile('https://evil.example/p-video/a/result.mp4'),null);});
+test('SANA 주문서: 공식 규격이고 기본 엔드포인트는 없다',()=>{
+  const b=R.buildSanaVideo({image:'x',prompt:'p',ori:'portrait',sec:5,seed:7});assert.deepEqual([b.task,b.width,b.height,b.num_frames,b.steps,b.guidance,b.motion_score,b.seed],['i2v',480,832,81,50,6,30,7]);
+  assert.deepEqual(R.sanaSize('landscape'),[832,480]);for(const s of [0,1,2,3.3,5,8,15]){const f=R.sanaFrames(s);assert.equal((f-1)%4,0);assert.ok(f>=49&&f<=81);}
+  assert.equal(R.DEFAULT_EP.sana,undefined);assert.ok(R.isMute('sanav')&&R.isMute('pvideo')&&!R.isMute('merge'));assert.ok(R.isVideo('sanav'));assert.ok(Math.abs(R.realSec('sanav',9)-81/16)<1e-9);});
+test('SANA 값: 그림 한 장 $0.002 이하, 5초 영상 $0.01~0.04, 잠든 GPU 깨우는 시간이 붙는다',()=>{const e=R.estimate([{engine:'sana'}]);assert.ok(e.hi<=.002&&e.sec>=150);const [w,h]=R.sanaSize('portrait'),v=R.estimate([{engine:'sanav',sec:5,w,h}]);assert.ok(v.lo>.01&&v.hi<.04,JSON.stringify(v));});
+test('앱이 만드는 SANA 주문서를 진짜 worker의 검사기가 받아 준다',()=>{
+  const png='iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',L=[];
+  for(const [w,h] of [[832,1216],[1216,832],[1024,1024],[768,1344],[1344,768]])L.push(R.buildSanaImage({prompt:'p'.repeat(9000),w,h,seed:2**32-1}));
+  for(const ori of ['portrait','landscape'])for(const sec of [3,4,5,8])L.push(R.buildSanaVideo({image:png,prompt:'p',ori,sec}));
+  const out=JSON.parse(execFileSync('python3',[new URL('./sana_worker_test.py',import.meta.url).pathname,'--parse'],{input:JSON.stringify(L)}));assert.deepEqual(out,L.map(()=>'ok'));});
+test('RunPod에 실행 제한을 싣고, worker가 보낸 진행을 읽는다',async()=>{const sent=[],q=[{status:'IN_QUEUE'},{status:'IN_PROGRESS',output:{note:'찍는 중',pct:40}},{status:'COMPLETED',output:{video:'x'}}],t=[];
+  const c=new R.RunpodClient({auth:()=>({key:'rpa_x1234567'}),pollMs:1,fetchImpl:async(u,o)=>{if(o.method==='POST')sent.push(JSON.parse(o.body));return new Response(JSON.stringify(/\/run$/.test(u)?{id:'j1'}:q.shift()));}});
+  await c.run('myendpoint',{a:1},R.SANA_POLICY.video);await c.run('myendpoint',{a:1});assert.deepEqual(sent,[{input:{a:1},policy:{executionTimeout:900000,ttl:1200000}},{input:{a:1}}]);
+  await c.wait('myendpoint','j1',{onTick:x=>t.push(x)});assert.deepEqual(t.map(x=>[x.state,x.note,x.pct]),[['IN_QUEUE',undefined,undefined],['IN_PROGRESS','찍는 중',40]]);});

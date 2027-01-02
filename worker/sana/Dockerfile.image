@@ -1,0 +1,18 @@
+# SANA worker, 그림만 (Sprint 1.6B, 모델 9.7GB). 첫 시험은 이쪽이 작고 빠르다.
+# RunPod 콘솔은 빌드 인자를 받는 칸이 문서에 없어서 파일을 따로 둔다. SANA_TASKS 줄만 Dockerfile과 다르다.
+FROM pytorch/pytorch:2.11.0-cuda12.8-cudnn9-runtime
+
+WORKDIR /app
+COPY worker/sana/requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+ARG SANA_TASKS=image
+ENV SANA_TASKS=${SANA_TASKS} SANA_MODELS=/models PYTHONUNBUFFERED=1 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
+
+COPY worker/sana/models.py worker/sana/fetch_models.py ./
+RUN python fetch_models.py && rm -rf /root/.cache/huggingface
+
+# 여기부터는 인터넷에서 모델을 받지 않는다. 파일이 없으면 받으러 가지 않고 실패한다
+ENV HF_HUB_OFFLINE=1
+COPY worker/sana/handler.py .
+CMD ["python", "-u", "handler.py"]

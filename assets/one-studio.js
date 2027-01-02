@@ -55,6 +55,7 @@ async function oneGo(base){
   if(p.read&&p.n>12&&oneGo.ok!==p.n){oneGo.ok=p.n;showToast(`🔢 글에서 ${p.n}${oneUnit(k)}을 읽었다 — 맞으면 한 번 더 눌러라`);return;}oneGo.ok=0;
   if(dirIsAuto()&&!dirCur()){oneSettings('keys');showToast(gsMatHas()&&GS.mat.imgs.length&&dirPool().length?'👁️ 그림을 볼 줄 아는 글 AI가 없다 — Gemini나 OpenRouter 키를 넣어라':'🔑 글 쓰는 AI 키부터 하나 넣어라');return;}
   if(pntAuto()){const e=pntPick(k,oneStyleText()).eng;pbSetEngs([e]);}
+  if(document.querySelector('#engineRoom input[name="imgEng"][value="sana"]')?.checked&&!sanaEp()){oneSettings('keys');showToast('🟢 '+SANA_NEED);return;} // 글 AI 값도 쓰기 전에 막는다
   if(k==='mag'){GS.mode=p.issue?'issue':'spread';GS.n=p.issue?2:p.n;}
   else{const s=one$('pages'),n=p.n;if(![...s.options].some(o=>o.value===String(n)))s.appendChild(new Option(n,n));s.value=String(n);s.dispatchEvent(new Event('change',{bubbles:true}));one$('orientation').value=oneOri();}
   base();
@@ -70,7 +71,7 @@ function oneLine(){
   else{const l=pbEngs();out.push(`🖌️ ${l.map(x=>engLabel(x).replace(/\s*\(.*$/,'')).join(', ')||'그림 AI를 골라라'}`);oneCost(out,l,n);}
   const t=out.join(' · ');if(e.textContent!==t)e.textContent=t;
 }
-function oneCost(out,engs,n){const R=window.VS?.R,m=engs.filter(x=>/^rp/.test(x));if(!R||!m.length||m.length!==engs.length)return;const r=R.estimate(m.flatMap(x=>Array(n).fill({engine:x.slice(2)==='zimage'?'zimage':x.slice(2)})));if(r.hi)out.push(R.money(r));}
+function oneCost(out,engs,n){const R=window.VS?.R,m=engs.filter(x=>/^rp|^sana$/.test(x));if(!R||!m.length||m.length!==engs.length)return;const r=R.estimate(m.flatMap(x=>Array(n).fill({engine:x==='sana'?x:x.slice(2)})));if(r.hi)out.push(R.money(r));}
 // 종류를 바꾸면: 적은 글과 올린 자료가 따라온다
 let ONE_AT=null;
 function oneKind(k){

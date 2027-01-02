@@ -1,6 +1,6 @@
 /* 🎞️ 드라마 조립 — 장면 mp4 + 목소리 + 배경음 + 자막 → 한 편의 mp4.
    소리는 브라우저가 섞고(WebAudio), 자막은 그림으로 구워 얹고, 영상은 FFmpeg.wasm(설치 0)이나 PC의 ffmpeg(중계 창)가 잇는다. */
-import {FPS,buildPlan,fillLoud,outSize,overlap,timeline} from '../relay/stitch-plan.mjs?v=20270101a';
+import {FPS,buildPlan,fillLoud,outSize,overlap,timeline} from '../relay/stitch-plan.mjs?v=20270102e';
 
 // ── 대사 → 줄. "민수: 가자" 꼴이면 누가 말하는지도 안다
 export function speechLines(sc,chars=[]){
