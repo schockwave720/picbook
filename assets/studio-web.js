@@ -19,7 +19,7 @@ function gmEsc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;'
 // 🌐 편집장: 지시문 복사 → 답 붙여넣기
 function gsWebCurator(seed,box,signal){
   const imgs=(typeof GS!=='undefined'&&GS.mat&&GS.mat.imgs.length)?GS.mat.imgs.length:0;
-  const MAG=pbMode()==='mag';const full=`${MAG?buildMagPrompt():buildCuratorPrompt()}\n\n=== SEED (owner's topic) ===\n${seed}\n\nReply with the JSON object ONLY — no explanation, no markdown fences.`;
+  const MAG=pbMode()==='mag';const full=`${MAG?buildMagPrompt():wcBlock()+buildCuratorPrompt()}\n\n=== SEED (owner's topic) ===\n${seed}\n\nReply with the JSON object ONLY — no explanation, no markdown fences.`,sent=wcTake();
   const w=document.createElement('div');w.className='gs-web';
   w.innerHTML=`<div class="gs-webhd">🌐 웹 ${MAG?'텍스트 AI':'큐레이터'} — API 대신 형 구독으로</div>
     <ol><li><button class="gs-btn" data-a="copy">📋 지시문 복사</button> <small>${full.length.toLocaleString()}자</small></li>
@@ -31,7 +31,7 @@ function gsWebCurator(seed,box,signal){
   return new Promise((res,rej)=>{
     w.querySelector('[data-a=copy]').onclick=async()=>{if(await gmCopy(full))showToast('📋 지시문 복사 — 웹 텍스트 AI에게 붙여넣어라');};
     w.querySelector('[data-a=go]').onclick=()=>{const raw=w.querySelector('textarea').value.trim();if(!raw)return;
-      try{const p=parseCuratorJSON(raw);if(!p||!Array.isArray(p.scenes)||!p.scenes.length)throw new Error('scenes가 없다');w.remove();res(p);}
+      try{const p=parseCuratorJSON(raw);if(!p||!Array.isArray(p.scenes)||!p.scenes.length)throw new Error('scenes가 없다');w.remove();res(wcTag(p,sent));}
       catch(e){w.querySelector('.gs-weberr').textContent='❌ JSON을 못 읽었다: '+e.message+' — 답 전체를 다시 복사해라';}};
     signal?.addEventListener('abort',()=>{w.remove();rej(new Error('멈춤'));});
     gmCopy(full).then(ok=>ok&&showToast('📋 지시문을 클립보드에 넣었다 — 웹 텍스트 AI 열고 붙여넣어라'));

@@ -29,7 +29,7 @@ async function gmSubCurator(cli,seed,box,signal){
   if(!GM_SUB.ok){gmSubSetup();throw new Error('💻 구독 중계가 꺼져 있다 — PC에서 연결 파일을 더블클릭해 켜라');}
   if(!GM_SUB.clis[cli]?.ok){gmSubSetup();throw new Error(`💻 ${GM_SUB_NAMES[cli]||cli} 구독이 아직 연결 안 됐다`);};
   const MAG=pbMode()==='mag';
-  const sys=MAG?buildMagPrompt():((typeof pbRefLaw==='function'?pbRefLaw(seed):'')+buildCuratorPrompt());
+  const sys=MAG?buildMagPrompt():((typeof pbRefLaw==='function'?pbRefLaw(seed):'')+buildCuratorPrompt()),sent=wcTake();
   const full=`${sys}\n\n=== SEED (owner's topic) ===\n${seed||'(follow the references)'}\n\nAnswer directly. Do not run commands, do not create or edit files. Reply with the JSON object ONLY — no explanation, no markdown fences.`;
   let images=[];
   if(GM_SUB.clis[cli].vision&&GS.mat?.imgs?.length){for(const im of GS.mat.imgs.slice(0,4)){try{if(typeof gmShrink==='function'){const z=await gmShrink(im.url,1280);images.push(`data:${z.mimeType};base64,${z.base64}`);}else images.push(im.url);}catch(e){images.push(im.url);}}}
@@ -41,7 +41,7 @@ async function gmSubCurator(cli,seed,box,signal){
     if(!d.ok)throw new Error(`${GM_SUB_NAMES[cli]}: ${d.error||'실패'}`);
     const p=parseCuratorJSON(d.text);if(!p||!Array.isArray(p.scenes)||!p.scenes.length)throw new Error(`${GM_SUB_NAMES[cli]} 답에 장면이 없다 (거절했을 수 있다 — 수위를 낮추거나 다른 구독으로)`);
     if(typeof gmApplyRefUse==='function')gmApplyRefUse(p);
-    return p;
+    return wcTag(p,sent);
   }catch(e){if(signal?.aborted)throw new Error('멈춤');if(e.name==='TypeError')throw new Error('💻 구독 중계와 연결이 끊겼다 — 중계 창이 켜져 있는지 봐라');throw e;}
   finally{w.remove();}
 }

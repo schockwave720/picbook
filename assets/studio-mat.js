@@ -43,6 +43,7 @@ const GM_ART_DIR=`ART DIRECTION (you are the art director and an editorial fashi
 function pbRefLaw(seed){
   const t=typeof gsMatText==='function'?gsMatText():'',n=GS.mat?.imgs?.length||0;
   let s=`=== THE OWNER'S ORDER — this is the job. Obey it literally and completely BEFORE any style, voice or habit of yours ===\nINSTRUCTION (verbatim): ${seed||'(none — follow the references)'}\nEvery scene must visibly show what the instruction names: its people, actions, clothes, place, time, objects and mood. If the instruction gives dialogue, use it.\nACTION FIRST: if the instruction names an action or pose, each picture shows it happening at its clearest instant, never the moment before or after and never a softer substitute. Spell it out as body mechanics (who, which hand or limb, touching what, position, direction of gaze). In prompt_natural it is the first sentence. In prompt_tags it comes right after the count tags as 1.3::action tag::, with the framing (full body, cowboy shot, close-up) that lets it be seen. Before answering, compare every scene with the instruction and fix whatever is missing.\n`;
+  s+=wcBlock();
   if(t)s+=gmRefTextRule(t);
   if(n)s+=gmRefPicsRule(n);
   return s+GM_NO_DRIFT+'\n=== END OF THE OWNER\'S ORDER ===\n\n'+GM_ART_DIR+'\n';
@@ -88,14 +89,14 @@ function gmNaiRef(){
 }
 function gsMatHas(){return GS.mat.imgs.length>0||GS.mat.texts.length>0;}
 function gsMatText(){
-  let all='';for(const t of GS.mat.texts){all+=`\n--- ${t.name} ---\n${t.text.trim()}\n`;}
+  let all='';for(const t of GS.mat.texts){if(wcIsCard(t))continue;all+=`\n--- ${t.name} ---\n${t.text.trim()}\n`;}
   if(all.length>GM_MAT_MAX_TXT)all=all.slice(0,GM_MAT_MAX_TXT)+'\n…(이하 생략)';
   return all;
 }
 function gsMatBlock(spread){
-  if(!gsMatHas())return '';
+  const wc=wcBlock();if(!gsMatHas())return '';
   let s='=== OWNER\'S UPLOADED MATERIAL (build the pages FROM this — it outranks your own ideas; the TOPIC line, if any, tells you the angle) ===\n';
-  const n=GS.mat.imgs.length;
+  s+=wc;const n=GS.mat.imgs.length;
   if(n&&spread&&gmAsis()){
     s+=`PICTURES: the owner uploaded ${n} picture${n>1?'s':''}, attached in order. Page k IS uploaded picture k — it will be printed as-is, so:
 - Look hard. Write that page's headline, quote and 논평 about what is ACTUALLY visible in that picture: garment, fabric, pose, curves, gaze, light, setting, the one detail a dirty eye locks onto. Describe it so the reader sees it twice — once in the picture, once filthier in the words.
@@ -166,15 +167,16 @@ async function gsMatAdd(files){
   gsMatRender();
 }
 function gsMatRender(){
-  const L=gs$('gsMatList');if(!L)return;L.replaceChildren();
+  if(typeof wcSync==='function')wcSync();const L=gs$('gsMatList');if(!L)return;L.replaceChildren();
   GS.mat.imgs.forEach((m,i)=>{const c=document.createElement('div');c.className='gs-matc img';
     c.innerHTML=`<img alt=""><span>${i+1}쪽</span><button title="빼기">✕</button>`;c.querySelector('img').src=m.url;
     c.querySelector('button').onclick=()=>{GS.mat.imgs.splice(i,1);gsMatRender();};L.appendChild(c);});
   GS.mat.texts.forEach((t,i)=>{const c=document.createElement('div');c.className='gs-matc txt';
     c.innerHTML=`<b>📄</b><span></span><small>${t.text.length.toLocaleString()}자</small><button title="빼기">✕</button>`;c.querySelector('span').textContent=t.name;
     c.querySelector('button').onclick=()=>{GS.mat.texts.splice(i,1);gsMatRender();};L.appendChild(c);});
-  const n=GS.mat.imgs.length,tl=GS.mat.texts.reduce((a,t)=>a+t.text.length,0);
+  const n=GS.mat.imgs.length,tl=GS.mat.texts.reduce((a,t)=>a+(t.wc?0:t.text.length),0);
   const h=gs$('gsMatHint');if(h)h.textContent=n?(gmAsis()?`그림 ${n}장 → 지면 ${Math.min(n,GM_MAT_MAX_IMG)}쪽에 그대로 싣고 논평만`:`그림 ${n}장 → 화풍·인물·색감·배경을 닮게 새로 그린다`)+(tl?` · 글 ${tl.toLocaleString()}자 → 세계관·인물·순서대로`:''):tl?`글 ${tl.toLocaleString()}자 → 그 세계관·인물·이야기 순서대로 장면을 짠다`:'';
+  if(typeof wcRender==='function')wcRender();
 }
 function gsMatInit(){
   document.getElementById('gsMatAsis')?.addEventListener('change',gsMatRender);
