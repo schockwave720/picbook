@@ -25,7 +25,7 @@ try{
     assert.deepEqual(await pg.evaluate(()=>['고래 40장','그림 100개','사과 3개와 고래','300쪽짜리 책을 읽는 여자','2026장','비 오는 밤 6쪽'].map(oneReadPages)),[40,100,null,null,null,6]);
     await pg.fill('#seed2','창가의 여자');await pg.evaluate(()=>oneLine());assert.match(await line(),/^4장/,'기본은 4장');assert.equal(await pg.locator('#onePagesN').isVisible(),false);
     await pg.selectOption('#onePages','own');await pg.fill('#onePagesN','999');assert.match(await line(),/^100장/,'100장이 끝');await pg.fill('#onePagesN','20');assert.match(await line(),/^20장 · 다양하게/);if(SHOT)await pg.screenshot({path:SHOT+'/many-first.png'});
-    await pg.click('#gsGo');await until(pg,async()=>/\d+\/20/.test(await pg.textContent('#gsGo')),'몇 장째인지 보인다');await until(pg,async()=>await pg.isVisible('.one-after'),'20장');
+    w.slow=60;await pg.click('#gsGo');await until(pg,async()=>/\d+\/20/.test(await pg.textContent('#gsGo')),'몇 장째인지 보인다');await until(pg,async()=>await pg.isVisible('.one-after'),'20장');
     assert.equal(w.nai,20);assert.equal(await pg.locator(card).count(),20);assert.equal(w.llm.length,3,'여덟 장씩 세 번');assert.match(w.llm[0],/exactly 8 scenes now: numbers 1 to 8 of 20/);assert.match(w.llm[2],/exactly 4 scenes now: numbers 17 to 20 of 20/);
     assert.match(w.llm[0],/WIDE VARIATIONS/);assert.match(w.llm[1],/SHEET-ONE/);assert.match(w.llm[2],/ALREADY MADE[\s\S]*16\. 장면 16/);assert.ok(!/ALREADY MADE/.test(w.llm[0]));assert.ok(!/17\. 장면/.test(w.llm[2]));
     const cards=w.llm.flatMap(s=>[...s.matchAll(/^\d+\. (.+ \/ .+)$/gm)].map(m=>m[1]));assert.equal(cards.length,20);assert.equal(new Set(cards).size,20,'구도표가 안 겹친다');
@@ -42,9 +42,9 @@ try{
     assert.ok(!/made in parts/.test(await see(4,'auto')));assert.match(await see(4,'max'),/TOTAL VARIATIONS/);assert.match(await see(4,'low'),/CLOSE VARIATIONS/);assert.match(await see(12,'story'),/Do not end it yet/);
     // 화가 줄 세우기: 여섯 장씩
     assert.deepEqual(await pg.evaluate(async()=>{let on=0,peak=0;const go=async()=>{await btLane('t');peak=Math.max(peak,++on);await new Promise(r=>setTimeout(r,5));on--;btFree('t');};await Promise.all(Array.from({length:40},go));return [peak,BT_Q.t.on];}),[6,0]);
-    await pg.click('#pbModes [data-m=comic]');assert.equal(await pg.isVisible('#oneVary'),false);assert.equal(await pg.locator('#onePages option').count(),5);
-    await pg.click('#pbModes [data-m=mag]');await pg.fill('#seed2','새벽 시장의 외투');await pg.evaluate(()=>oneLine());assert.match(await pg.textContent('#oneLine'),/^4장/);
-  ok('변주 네 단계, 만화는 그대로, 그림 주문은 여섯 장씩');await pg.close();})()]);
+    await pg.click('#pbModes [data-m=comic]');assert.equal(await pg.isVisible('#oneVary'),false);assert.equal(await pg.locator('#onePages option').count(),13);
+    await pg.selectOption('#onePages','auto');await pg.click('#pbModes [data-m=mag]');await pg.fill('#seed2','새벽 시장의 외투');await pg.evaluate(()=>oneLine());assert.match(await pg.textContent('#oneLine'),/^4장/);
+  ok('변주 네 단계, 만화에는 변주 칸이 없다, 그림 주문은 여섯 장씩');await pg.close();})()]);
   {const pg=await open();reset({});await pg.click('#pbModes [data-m=mag]');await pg.fill('#seed2','새벽 시장의 외투');await pg.selectOption('#onePages','20');await pg.click('#gsGo');await until(pg,async()=>await pg.isVisible('.one-after'),'잡지 20장');assert.equal(w.nai,20);assert.equal(await pg.locator('#gsOut img.main').count(),20);assert.equal(w.llm.length,3);assert.match(w.llm[1],/Make 8 magazine pages[\s\S]*numbers 9 to 16 of 20/);
     assert.deepEqual(await pg.evaluate(()=>[GS.d.plan.scenes.length,new Set(GS.d.plan.scenes.map(s=>s.slot)).size,GS.d.plan.issue.sections.length,Object.keys(GS.d.pick).length]),[20,20,20,20]);assert.match(await pg.textContent('.gs-issuebar'),/20 PAGES/);
     reset({});await pg.selectOption('#onePages','100');await pg.click('#gsGo');await until(pg,async()=>!await pg.evaluate(()=>GS.run),'100장',60000);assert.equal(w.nai,100);assert.equal(w.llm.length,13);assert.equal(await pg.locator('#gsOut img.main').count(),100);await pg.click('#oneGrid');await pg.waitForTimeout(200);{const B=await pg.locator('#gsOut img.main').evaluateAll(l=>l.slice(0,3).map(i=>{const r=i.getBoundingClientRect();return [Math.round(r.top),r.width];}));assert.ok(Math.abs(B[0][0]-B[2][0])<3&&B[0][1]>150,'잡지도 여러 장 '+JSON.stringify(B));}if(SHOT)await pg.screenshot({path:SHOT+'/many-mag.png'});ok('잡지 100장');

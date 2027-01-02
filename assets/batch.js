@@ -1,11 +1,13 @@
 /* 🔢 많이 뽑기와 변주 — 40장, 100장을 시키면 감독에게 여덟 장씩 나눠 맡긴다.
    한 번에 다 시키면 답이 잘리거나 비슷한 그림만 나온다. 앞에서 뽑은 장면과 나눠 준 구도표를 같이 줘서 겹치지 않게 한다. */
-const BT_SIZE=8,BT_MAX=100,BT_LANES=6,BT_FAILS=5;
+const BT_SIZE=8,BT_COMIC=4,BT_MAX=100,BT_LANES=6,BT_FAILS=5;
 const BT_VARY={auto:'변주 알아서',story:'이야기로 이어지게',low:'비슷하게 · 자세만',high:'다양하게 · 장소·옷·빛',max:'전부 다르게 · 인물까지'};
 let BT=null;      // 지금 감독에게 맡긴 묶음 {total,from,n,vary,done,sheet,cards}
 let BT_RUN=null;  // 지금 돌아가는 큰 일 {done,total,fail,stop}
-function btVary(n){const v=document.getElementById('oneVary')?.value||'auto';return v!=='auto'?v:n>BT_SIZE?'high':'story';}
-function btNeed(n){return n>1&&(n>BT_SIZE||btVary(n)!=='story');}
+// 만화는 한 쪽에 칸이 여럿이라 네 쪽씩 맡긴다. 늘 이어지는 이야기다 (변주 칸은 그림책·잡지 것)
+const btComic=()=>pbKind()==='comic',btSize=()=>btComic()?BT_COMIC:BT_SIZE;
+function btVary(n){if(btComic())return 'story';const v=document.getElementById('oneVary')?.value||'auto';return v!=='auto'?v:n>BT_SIZE?'high':'story';}
+function btNeed(n){return n>1&&(n>btSize()||btVary(n)!=='story');}
 // 구도표: 섞어서 한 바퀴 다 돈 뒤에야 같은 것이 다시 나온다
 const BT_SHOT=['extreme close-up of one telling detail','close-up','bust shot','cowboy shot','full body','wide shot, figure small in the place'],
   BT_ANGLE=['eye level','low angle','high angle','profile','from behind, looking back','top-down','dutch angle'],
@@ -27,22 +29,27 @@ function btPageText(){return BT.vary==='story'?`Continue the story across these 
 let _btLock=Promise.resolve();
 function btAsk(st,fn){const p=_btLock.then(async()=>{BT=st;try{return await fn();}finally{BT=null;}});_btLock=p.catch(()=>{});return p;}
 /* total장을 묶음으로 나눠 기획한다. 묶음이 나오는 대로 add(plan, 새 장면들, 앞 장수)를 불러 바로 그리게 한다.
+   seat: 만화용. 받은 칸을 꼭 n쪽으로 앉힌다 (이때 got은 쪽수). hold: 참이면 기획을 쉰다
    첫 묶음이 실패하면 던지고, 그 뒤에 막히면 나온 데까지 남기고 {got, err}로 알린다 */
-async function btRun({total,ask,add,signal,live,backlog}){
-  const vary=btVary(total),cards=btCards(total,vary),done=[];let first=null,got=0,miss=0,err=null;
+async function btRun({total,ask,add,signal,live,backlog,seat,hold=()=>false}){
+  const size=btSize(),nap=()=>new Promise(r=>setTimeout(r,300)),vary=btVary(total),cards=btCards(total,vary),done=[];let first=null,got=0,miss=0,err=null;
   while(got<total&&live()&&!signal.aborted){
-    if(backlog()>BT_SIZE*2){await new Promise(r=>setTimeout(r,300));continue;} // 그림이 밀렸으면 기획을 앞질러 쓰지 않는다
-    const n=Math.min(BT_SIZE,total-got);
-    try{const p=await btAsk({total,from:got+1,n,vary,done:done.slice(),sheet:first?.character_sheet||'',cards:cards.slice(got,got+n)},ask),sc=(p?.scenes||[]).slice(0,n);
+    if(hold()||backlog()>BT_SIZE*2){await nap();continue;} // 그림이 밀렸으면 기획을 앞질러 쓰지 않는다
+    const n=Math.min(size,total-got);
+    try{const p=await btAsk({total,from:got+1,n,vary,done:done.slice(),sheet:first?.character_sheet||'',cards:cards.slice(got,got+n)},ask),set=seat?.(p?.scenes||[],n),sc=set?set.scenes:(p?.scenes||[]).slice(0,n);
+      while(hold()&&live()&&!signal.aborted)await nap();
       if(!live()||signal.aborted)break;if(!sc.length)throw new Error('글 AI가 장면을 안 줬다');
       if(!first){first=p;first.scenes=[];first._total=total;}
-      const at=got;first.scenes.push(...sc);got+=sc.length;done.push(...sc.map(s=>String(s.scene_ko||s.headline||s.prompt_natural||'').slice(0,90)));miss=0;err=null;
-      add(p===first?first:{...p,title:first.title,scenes:first.scenes,_total:total},sc,at,first);
+      const at=first.scenes.length;first.scenes.push(...sc);
+      if(set){first._cpl=[...(first._cpl||[]),...set.pages.map(g=>g.map(q=>({...q,i:q.i+at})))];got+=set.pages.length;done.push(...set.notes);}
+      else{got+=sc.length;done.push(...sc.map(s=>String(s.scene_ko||s.headline||s.prompt_natural||'').slice(0,90)));}
+      miss=0;err=null;
+      add(p===first?first:{...p,title:first.title,scenes:first.scenes,_total:total,_cpl:first._cpl},sc,at,first);
     }catch(e){if(signal.aborted)break;if(!first)throw e;err=e;if(++miss>=2)break;}
   }
   return {got,err};
 }
-function btStart(total,stop){BT_RUN=total>1?{done:0,total,fail:0,stop}:null;}
+function btStart(total,stop,many=total>BT_SIZE){BT_RUN=total>1?{done:0,total,fail:0,stop,many}:null;}
 function btTick(){if(BT_RUN)BT_RUN.done++;}
 function btLabel(){return BT_RUN&&BT_RUN.total>1?`⏹ 멈추기 · ${Math.min(BT_RUN.done,BT_RUN.total)}/${BT_RUN.total}`:'⏹ 멈추기';}
 // 그림 주문은 화가마다 여섯 장씩만 동시에. 줄줄이 실패하면 나머지를 보내지 않는다 (NovelAI는 원래 한 장씩이다)
@@ -53,6 +60,6 @@ function btFree(eng){const q=BT_Q[eng],w=q.wait.shift();if(w)w.res();else q.on--
 {const wrap=()=>{const f=genImage0;window.genImage0=genImage0=async function(eng,scene,ori,signal){
   const own=/^(nai|webpaint)/.test(eng),run=signal?BT_RUN:null;if(signal?.aborted)throw new Error('취소됨');if(!own)await btLane(eng,signal);
   try{const u=await f(eng,scene,ori,signal);if(run)run.fail=0;return u;}
-  catch(e){if(run&&!signal.aborted&&++run.fail>=BT_FAILS&&run.total>BT_SIZE){showToast(`⏹ 그림이 ${BT_FAILS}장 연달아 실패해서 멈췄다 — ${e.message}`);run.stop();}throw e;}
+  catch(e){if(run&&!signal.aborted&&++run.fail>=BT_FAILS&&run.many){showToast(`⏹ 그림이 ${BT_FAILS}장 연달아 실패해서 멈췄다 — ${e.message}`);run.stop();}throw e;}
   finally{if(!own)btFree(eng);}};};
 document.readyState==='loading'?document.addEventListener('DOMContentLoaded',()=>setTimeout(wrap,90)):setTimeout(wrap,90);}

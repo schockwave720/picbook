@@ -141,8 +141,8 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="assets/studio.css?v=20270101a">
-<link rel="stylesheet" href="assets/textfit.css?v=20270101a">
+<link rel="stylesheet" href="assets/studio.css?v=20270102a">
+<link rel="stylesheet" href="assets/textfit.css?v=20270102a">
 </head>
 <body>
 <nav class="pb-modes" id="pbModes"><button data-m="book" class="on">📖 그림책</button><button data-m="comic">💬 만화</button><button data-m="mag">📰 잡지</button><button data-m="video">🎬 비디오</button></nav>
@@ -1595,9 +1595,10 @@ async function runAll(){
   const btn=document.getElementById('goBtn');btn.disabled=true;btn.textContent='⏳ 큐레이터 사유 중...';
   const gal=document.getElementById('gallery');gal.replaceChildren();
   const fill=document.getElementById('progressFill');fill.style.width='5%';
-  let jobsTotal=0,jobsDone=0;const want=!comicPanels()&&!comicOn()&&pbMode()==='book'?parseInt(document.getElementById('pages').value)||1:0,bulk=btNeed(want),all=want*engines.length*count*curators.length;
-  btStart(all,()=>runAbort?.abort(new DOMException('fail','AbortError')));
-  const tick=()=>{jobsDone++;btTick();fill.style.width=Math.min(100,10+90*jobsDone/Math.max(1,jobsTotal,all))+'%';};
+  let jobsTotal=0,jobsDone=0;const kind=pbKind(),panels=comicPanels(),want=pbMode()==='book'?parseInt(document.getElementById('pages').value)||1:0,bulk=btNeed(want),each=engines.length*(panels?1:count),cards=want*each*curators.length,all=Math.round(cards*(panels?2.2:1)); // 만화는 쪽당 두 칸 남짓으로 어림한다
+  btStart(cards,()=>runAbort?.abort(new DOMException('fail','AbortError')),kind==='comic'?bulk:undefined);
+  const layOut=s=>{if(!comicOn())return;const lay=comicLayout(s.layout);if(lay){s.layout=lay;const c=naiCfg();s.comic=c.comic;s.bubbles=c.bubble;}else delete s.layout;};
+  const tick=(card=true)=>{jobsDone++;if(card)btTick();fill.style.width=Math.min(100,10+90*jobsDone/Math.max(1,jobsTotal,all))+'%';};
   const ctx={gal,engines,count,signal,isLive:()=>runId===currentRunId,addJob:()=>jobsTotal++,tick};
 
   await Promise.allSettled(curators.map(async({pid,prov,model,cli})=>{
@@ -1607,16 +1608,18 @@ async function runAll(){
       else if(!signal?.aborted&&pid!=='web'&&pid!=='sub'){try{plan=await callCurator(pid,model,seed,signal,RETRY_NOTE);err=null;}catch(e2){err=new Error(e.message+' → 다시 시켜도 실패: '+e2.message);}}}
     if(err)throw err;return plan;};
     const oops=(t,err)=>{const c=el('div','scene');c.appendChild(sceneHdr(model.name+t,prov));c.appendChild(el('div','err-box','❌ '+err.message));gal.appendChild(c);};
-    if(bulk){try{const x=await btRun({total:want,ask,signal,live:()=>runId===currentRunId,backlog:()=>(jobsTotal-jobsDone)/engines.length/count,
-        add:(p,sc,at)=>sc.forEach((s,k)=>mountScene(ctx,p,s,at+k,oriSel==='auto'?p.orientation:oriSel,prov,p._by||model.name))});
-        if(x.err&&runId===currentRunId)oops(` — ${x.got}/${want}장에서 막힘`,x.err);}
+    if(bulk){try{const x=await btRun({total:want,ask,signal,live:()=>runId===currentRunId,backlog:()=>(jobsTotal-jobsDone)/each,
+        seat:panels?cpSeat:null,hold:()=>pbKind()!==kind, // 다른 화면에 가 있으면 지시문이 섞이지 않게 기획을 쉰다
+        add:(p,sc,at)=>sc.forEach((s,k)=>{layOut(s);mountScene(ctx,p,s,at+k,oriSel==='auto'?p.orientation:oriSel,prov,p._by||model.name);})});
+        if(x.err&&runId===currentRunId)oops(` — ${x.got}/${want}${oneUnit(kind)}에서 막힘`,x.err);}
       catch(e){if(runId===currentRunId)oops(' — 실패',e);}return;}
     let plan;try{plan=await ask();}catch(e){if(runId===currentRunId)oops(' — 실패',e);return;}
     if(runId!==currentRunId)return;
     const ori=oriSel==='auto'?plan.orientation:oriSel;
     window.GM_MK=pbMode()==='mag'?magBegin(plan,model,prov,gal):null;const MO=(sc,o)=>pbMode()==='mag'?magOri(sc,o):o;
+    if(comicPanels()){const s=cpSeat(plan.scenes,comicPages());plan.scenes=s.scenes;plan._cpl=s.pages;}
     plan.scenes.forEach((scene,si)=>{
-      if(comicOn()){const lay=comicLayout(scene.layout);if(lay){scene.layout=lay;const c=naiCfg();scene.comic=c.comic;scene.bubbles=c.bubble;}else delete scene.layout;}
+      layOut(scene);
       mountScene(ctx,plan,scene,si,ori,prov,plan._by||model.name);
     });
   }));
@@ -2205,24 +2208,24 @@ function init(){
 }
 init();
 </script>
-<script src="assets/modes.js?v=20270101a"></script>
-<script src="assets/desk.js?v=20270101a"></script>
-<script src="assets/book-ui.js?v=20270101a"></script>
-<script src="assets/textfit.js?v=20270101a"></script>
-<script src="assets/runpod-workflows.js?v=20270101a"></script>
-<script src="assets/studio-engines.js?v=20270101a"></script>
-<script src="assets/studio-mag.js?v=20270101a"></script>
-<script src="assets/studio-ui.js?v=20270101a"></script>
-<script src="assets/studio-mat.js?v=20270101a"></script>
-<script src="assets/studio-web.js?v=20270101a"></script>
-<script src="assets/studio-sub.js?v=20270101a"></script>
-<script src="assets/page-png.js?v=20270101a"></script>
-<script src="assets/comic-panels.js?v=20270101a"></script>
-<script src="assets/director.js?v=20270101a"></script>
-<script src="assets/batch.js?v=20270101a"></script>
-<script src="assets/one-studio.js?v=20270101a"></script>
-<script src="assets/studio-link.js?v=20270101a"></script>
-<script src="assets/studio-video.js?v=20270101a"></script>
-<script type="module" src="assets/video-studio.js?v=20270101a"></script>
+<script src="assets/modes.js?v=20270102a"></script>
+<script src="assets/desk.js?v=20270102a"></script>
+<script src="assets/book-ui.js?v=20270102a"></script>
+<script src="assets/textfit.js?v=20270102a"></script>
+<script src="assets/runpod-workflows.js?v=20270102a"></script>
+<script src="assets/studio-engines.js?v=20270102a"></script>
+<script src="assets/studio-mag.js?v=20270102a"></script>
+<script src="assets/studio-ui.js?v=20270102a"></script>
+<script src="assets/studio-mat.js?v=20270102a"></script>
+<script src="assets/studio-web.js?v=20270102a"></script>
+<script src="assets/studio-sub.js?v=20270102a"></script>
+<script src="assets/page-png.js?v=20270102a"></script>
+<script src="assets/comic-panels.js?v=20270102a"></script>
+<script src="assets/director.js?v=20270102a"></script>
+<script src="assets/batch.js?v=20270102a"></script>
+<script src="assets/one-studio.js?v=20270102a"></script>
+<script src="assets/studio-link.js?v=20270102a"></script>
+<script src="assets/studio-video.js?v=20270102a"></script>
+<script type="module" src="assets/video-studio.js?v=20270102a"></script>
 </body>
 </html>
