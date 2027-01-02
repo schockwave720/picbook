@@ -12,24 +12,36 @@ function cpCells(sizes){const L=CP_W-CP_M*2,out=[],z=cpFix(sizes);let y=CP_M;for
 function cpPlan(scenes){
   const pages=[];let last=null;scenes.forEach((s,i)=>{const p=+s.page>0?+s.page:null,z=CP_SIZE[s.size]?s.size:i%3?'wide':'full';let pg=pages.at(-1);
     if(!pg||(p!==null?p!==last:pg.length>=2)||pg.length>=4||z==='full'||cpFull(pg))pages.push(pg=[]);pg.push({i,z,hero:s.hero===true});last=p;});
-  for(const pg of pages){if(!pg.some(q=>q.z==='full'||q.z==='big')){const h=pg.find(q=>q.hero)||pg.find(q=>q.z==='wide')||pg[0];h.z=pg.length===1?'full':'big';}cpFix(pg.map(q=>q.z)).forEach((z,k)=>pg[k].z=z);}
-  return pages;}
-function comicPages(){return Math.max(1,parseInt(document.getElementById('pages').value)||2);}
-function comicSeries(){const n=comicPages();return `SERIES: ${n} comic page${n>1?'s':''}. YOU decide the panels: between ${n} and ${n*3} scenes in total, 1 to 4 per page. ${PROG_HINT.story}
+  return pages.map(cpLead);}
+function cpLead(pg){if(!pg.some(q=>q.z==='full'||q.z==='big')){const h=pg.find(q=>q.hero)||pg.find(q=>q.z==='wide')||pg[0];h.z=pg.length===1?'full':'big';}cpFix(pg.map(q=>q.z)).forEach((z,k)=>pg[k].z=z);return pg;}
+// 주문한 쪽수에 맞춘다. 넘치면 통째 그림이 적은 이웃끼리 합치고(그래도 넘치면 마지막 쪽 앞에서 뺀다), 모자라면 칸 많은 쪽을 가른다
+function cpFit(pages,n){const P=pages.map(g=>g.map(q=>({...q})));
+  while(P.length>n){let k=-1,best=99;for(let i=0;i<P.length-1;i++){const g=[...P[i],...P[i+1]],c=g.length+g.filter(q=>q.z==='full').length*3;if(g.length<=4&&c<best){best=c;k=i;}}
+    if(k<0){P.splice(n-1,P.length-n);break;}P.splice(k,2,[...P[k],...P[k+1]].map(q=>({...q,z:q.z==='full'?'big':q.z})));}
+  while(P.length<n){const k=P.reduce((b,g,i)=>g.length>(P[b]?.length||1)?i:b,-1);if(k<0)break;const g=P[k],h=Math.ceil(g.length/2);P.splice(k,1,g.slice(0,h),g.slice(h));}
+  return P.map(cpLead);}
+// 받은 칸들 → 꼭 n쪽. notes는 다음 묶음에 넘길 쪽별 줄거리
+function cpSeat(scenes,n){const pages=cpFit(cpPlan(scenes),n),sc=pages.flat().map(q=>scenes[q.i]);let i=0;
+  return {scenes:sc,pages:pages.map(g=>g.map(q=>({...q,i:i++}))),notes:pages.map(g=>g.map(q=>String(scenes[q.i].scene_ko||scenes[q.i].prompt_natural||'').slice(0,60)).join(' / ').slice(0,150))};}
+function comicPages(){return Math.max(1,parseInt(document.getElementById('pages').value)||4);}
+function comicSeries(){const n=comicPages();if(BT){const b=BT,to=b.from+b.n-1;return `SERIES: one continuous comic of ${b.total} pages, made in parts. Produce ONLY pages ${b.from} to ${to} of ${b.total} now. YOU decide the panels: between ${b.n} and ${b.n*3} scenes in this part, 1 to 4 per page, and every one of these ${b.n} pages has at least one.
+${BT_RULE.story.replaceAll('picture','page')}
+${b.sheet?`CHARACTER SHEET (already decided, repeat it verbatim inside EVERY scene prompt, and return it unchanged):\n${b.sheet}`:'First write a "character_sheet": a compact English description of the protagonist(s), wardrobe, palette and rendering style that must be repeated verbatim inside EVERY scene prompt so the panels stay consistent.'}${b.done.length?`\nTHE STORY SO FAR, page by page (continue from here, never retell it):\n${b.done.map((t,i)=>`${i+1}. ${t}`).join('\n')}`:''}`;}
+  return `SERIES: ${n} comic page${n>1?'s':''}. YOU decide the panels: between ${n} and ${n*3} scenes in total, 1 to 4 per page. ${PROG_HINT.story}
 First write a "character_sheet": a compact English description of the protagonist(s), wardrobe, palette and rendering style that must be repeated verbatim inside EVERY scene prompt so the panels stay consistent.`;}
 function comicPanelBlock(){
-  if(!comicPanels())return '';const mono=naiCfg().comic==='mono',n=comicPages();
+  if(!comicPanels())return '';const mono=naiCfg().comic==='mono',n=comicPages(),from=BT?BT.from:1,to=BT?from+BT.n-1:n;
   return `
 === COMIC MODE: ONE SCENE = ONE PANEL (overrides the orientation and page-text rules above) ===
-The scenes are consecutive PANELS of one short Korean comic of ${n} page${n>1?'s':''}. The app draws each panel separately, lays out the page and letters it in Korean itself.
-LAYOUT IS YOUR DIRECTION. The owner wants the best pictures BIG and is bored by even grids. Every scene has "page" (1 to ${n}, never going back) and "size":
+The scenes are consecutive PANELS of one ${n>BT_COMIC?'':'short '}Korean comic of ${n} page${n>1?'s':''}. The app draws each panel separately, lays out the page and letters it in Korean itself.
+LAYOUT IS YOUR DIRECTION. The owner wants the best pictures BIG and is bored by even grids. Every scene has "page" (${from} to ${to}, never going back) and "size":
 - "full": the whole page is this one picture (tall 2:3), always alone on its page. Use it for the picture the owner most wants to stare at: the most beautiful, seductive, shocking or funny moment.
 - "big": a square across the full page width. "wide": a letterbox strip across the page, for places and movement; heads and the key action stay in its middle band. "small": a half-width square, always two in a row, for a quick reaction or a hand.
 - At least half of the pages, rounded up, are "full". Every other page is built around one "big". Never the same layout twice, never a page of equal panels. Few strong panels beat many weak ones.
 - "hero": true on the best panel of each page.
 - If the owner's order names a layout or a number of panels, obey it instead of these rules.
 Panels read left to right, top to bottom.
-- Tell it with pictures: every panel moves the story one beat (setup, push, turn, punch). Vary the shot. Never the same framing twice in a row. The final panel lands the joke or the blow.
+- Tell it with pictures: every panel moves the story one beat (setup, push, turn, punch). Vary the shot. Never the same framing twice in a row. ${to<n?'The last panel of this part pulls the reader on to the next page; the story does not end yet.':'The final panel lands the joke or the blow.'}
 - Each prompt draws ONE moment in ONE frame: no panels, no borders, no speech bubbles, no letters. Repeat the character_sheet wording in every panel so faces and clothes stay the same. Leave some calm background beside or above the heads for a bubble.${mono?'\n- Black-and-white: put "monochrome, greyscale, screentones" in prompt_tags and "black-and-white ink manga art with screentone" in prompt_natural of every panel.':''}
 - "talk": 0 to 2 lines spoken in the panel, in speaking order. "text" is natural spoken Korean, at most 22 characters. "side" is where that speaker stands in the picture you described ("left" or "right"). "kind" is "say", "think" or "shout". A "full" picture carries at most one line, or none.
 - "cap_ko": narration box, at most 28 characters, empty for most panels. Never describe what the picture already shows.
@@ -78,12 +90,12 @@ function comicScene(ctx,plan,scene,si,who){
   const L=plan._cpl=plan._cpl||cpPlan(plan.scenes),p=L.findIndex(g=>g.some(q=>q.i===si)),k=L[p].findIndex(q=>q.i===si);ctx._cp=ctx._cp||new Map();
   for(const eng of ctx.engines){const key=(plan._cpid=plan._cpid||Math.random())+eng+p;let pg=ctx._cp.get(key);
     if(!pg){pg=cpPage(ctx,plan,p,L[p].map(q=>q.z),eng,who);ctx._cp.set(key,pg);}
-    const q=pg.panels[k];q.scene=scene;q.ori=cpOri(q.size);ctx.addJob();cpDraw(pg,q,ctx.signal).finally(()=>{if(ctx.isLive())ctx.tick();});}
+    const q=pg.panels[k];q.scene=scene;q.ori=cpOri(q.size);ctx.addJob();cpDraw(pg,q,ctx.signal).finally(()=>{pg.left--;if(ctx.isLive())ctx.tick(pg.left===0);});}
 }
 function cpPage(ctx,plan,p,sizes,eng,who){
   const slot=el('div','img-card cp-page'),im=document.createElement('img'),lab=el('div','lab'),st=el('span','',''),row=el('div','cp-row');im.alt=`${plan.title||'만화'} ${p+1}쪽`;
-  const pg={slot,im,st,eng,no:p+1,title:plan.title||'',sheet:plan.character_sheet||'',panels:sizes.map(size=>({scene:{},raw:null,size})),fname:safeName(`${plan.title||'만화'}_${String(p+1).padStart(2,'0')}`),live:ctx.isLive};
-  st.textContent=`✍️ ${String(who||'').replace(/\s*\$[\d.].*$/,'')} · 🖼️ ${engLabel(eng)}`;const whole=()=>im.src&&showModal(im.src,pg.fname);im.style.cursor='zoom-in';im.title='칸을 누르면 그 그림만 크게 본다';
+  const pg={slot,im,st,eng,no:p+1,left:sizes.length,title:plan.title||'',sheet:plan.character_sheet||'',panels:sizes.map(size=>({scene:{},raw:null,size})),fname:safeName(`${plan.title||'만화'}_${String(p+1).padStart(plan._total>99?3:2,'0')}`),live:ctx.isLive};
+  st.textContent=`✍️ ${String(who||'').replace(/\s*\$[\d.].*$/,'')} · 🖼️ ${engLabel(eng)} · ${p+1}/${plan._total||plan._cpl.length}쪽`;const whole=()=>im.src&&showModal(im.src,pg.fname);im.style.cursor='zoom-in';im.title='칸을 누르면 그 그림만 크게 본다';
   im.onclick=e=>{const b=im.getBoundingClientRect(),k=im.naturalWidth/b.width,x=(e.clientX-b.left)*k,y=(e.clientY-b.top)*k-(pg.no===1&&pg.title?74:0),i=cpCells(pg.panels.map(q=>q.size)).cells.findIndex(c=>x>=c.x&&x<=c.x+c.w&&y>=c.y&&y<=c.y+c.h),q=pg.panels[i];q?.raw?showModal(q.raw,`${pg.fname}_${i+1}`):whole();};
   pg.panels.forEach((q,i)=>{const b=el('button','btn-sm',`${i+1}컷 ✏️`);b.title='이 칸의 말풍선을 고치거나 그림만 다시 그린다';b.onclick=()=>cpEdit(pg,q,i);q.btn=b;row.appendChild(b);});
   const z=el('button','btn-sm','🔍'),d=el('button','btn-sm','💾');z.onclick=whole;z.title='이 쪽 전체를 크게';d.onclick=()=>im.src&&askSave(im.src,pg.fname);row.append(z,d);lab.append(st,row);slot.append(im,lab);
@@ -93,8 +105,8 @@ function cpPage(ctx,plan,p,sizes,eng,who){
 async function cpDraw(pg,q,signal){
   q.err='';q.busy=true;cpMark(q);
   try{const u=await genImage(pg.eng,q.scene,q.ori,signal),im=await pgImg(u);if(q.raw)q.old={raw:q.raw,im:q.im};q.raw=u;q.im=im;}
-  catch(e){if(signal?.aborted)return;if(q.im)showToast('❌ '+e.message);else q.err=e.message;}
-  finally{q.busy=false;cpMark(q);cpRender(pg);}}
+  catch(e){if(signal?.aborted){if(!q.im)q.err='멈췄다';return;}if(q.im)showToast('❌ '+e.message);else q.err=e.message;}
+  finally{q.busy=false;cpMark(q);await cpRender(pg);}} // 쪽까지 짜여야 끝난 것이다. 덜 짠 쪽이 저장되지 않게
 function cpMark(q){if(q.btn){q.btn.classList.toggle('bad',!!q.err);q.btn.disabled=!!q.busy;q.btn.title=q.err||'이 칸의 말풍선을 고치거나 그림만 다시 그린다';}}
 // 칸이 올 때마다 다시 짠다. 겹치면 마지막 것만
 function cpRender(pg){pg.want=true;return pg.run=pg.run||(async()=>{while(pg.want){pg.want=false;await new Promise(r=>setTimeout(r,60));

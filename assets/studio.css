@@ -380,6 +380,7 @@ body.one #bkOut .scene~.scene .commentary{display:none}
 .one-after{justify-content:center;margin:0 0 14px}
 #gallery.one-grid,#gsOut.one-grid .gs-run{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(220px,46%),1fr));gap:10px;align-items:start}
 .one-grid>.one-after,.one-grid .gs-issuebar,.one-grid .gs-runhd,.one-grid .gs-err,.one-grid .scene:has(.err-box){grid-column:1/-1}
+.one-grid .cp-pages{grid-column:1/-1;grid-template-columns:repeat(auto-fill,minmax(min(220px,46%),1fr));gap:10px;align-items:start}
 .one-grid .scene,.one-grid .gs-spread{margin:0!important;min-height:0;padding:0;display:block}.one-grid .scene>:not(.scene-body),.one-grid .commentary,.one-grid .lab,.one-grid .gs-under,.one-grid .gs-pic .tools,.one-grid .gs-made,.one-grid .gs-thumbs{display:none!important}
 .one-grid .scene:has(.err-box)>*{display:block!important}.one-grid .scene-body{padding:0!important}.one-grid .gs-pic{min-height:0!important;padding:0!important}
 body.one .one-grid .img-card img,body.one .one-grid img.main{width:100%!important;height:auto!important;max-height:none!important}
