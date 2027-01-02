@@ -20,7 +20,7 @@ export const SIZES={
 };
 export function sizeOf(size,ori){return (SIZES[size]||SIZES.base)[ori==='landscape'?'landscape':'portrait'];}
 // 모델이 실제로 내놓을 길이(초)
-export function realSec(engine,sec){return isPV(engine)?pvSeconds(sec):engine==='sanav'?sanaFrames(sec)/24:engine==='wan'?wanFrames(sec)/WAN_FPS:engine==='prism'||engine==='merge'?framesFor(sec)/H3_FPS:+sec||5;}
+export function realSec(engine,sec){return isPV(engine)?pvSeconds(sec):engine==='sanav'?sanaFrames(sec)/16:engine==='wan'?wanFrames(sec)/WAN_FPS:engine==='prism'||engine==='merge'?framesFor(sec)/H3_FPS:+sec||5;}
 
 // ── ComfyUI 작업표
 export const STILL_MODELS={
@@ -88,19 +88,22 @@ export function buildWanInput({imageB64,prompt,negative='',w,h,sec,seed}){ // ge
     seed,cfg:2.0,width:snap32(w),height:snap32(h),length:wanFrames(sec),steps:10};
 }
 
-// 🟢 SANA-Video 2.0 5B (첫 그림 → 영상, 소리 없음). 공용 API가 없어서 내가 따로 올린 엔드포인트만 쓴다 → docs/SANA_KO.md의 주문서와 짝
-// 공식 규격: 짧은 변 736 × 긴 변 1280, 24fps, 프레임 8n+1, 최대 193(8초), 50단계, CFG 8, shift 12, motion 20
+// 🟢 SANA — 내 RunPod에 올린 worker/sana 하나가 그림(Sprint 1.6B)과 영상(SANA-Video 2B 480p)을 다 받는다. 기본 엔드포인트는 없다
+// 영상 공식 규격: 480×832, 16fps, 81프레임(5초), 50단계, CFG 6, motion 30. 소리 없음. 프레임은 4n+1, 여기서는 49~81
 export const isMute=e=>isPV(e)||e==='sanav'; // 대사를 못 하는 영상 엔진
-export function sanaSize(ori){return ori==='landscape'?[1280,736]:[736,1280];}
-export function sanaFrames(sec){return Math.max(6,Math.min(24,Math.round((+sec||5)*3)))*8+1;}
-export function buildSanaVideo({image,prompt,ori,sec,seed}){const [width,height]=sanaSize(ori);return {task:'ti2v',model:'SANA-Video_2.0_5B_720p',image,prompt,width,height,num_frames:sanaFrames(sec),fps:24,steps:50,cfg_scale:8,flow_shift:12,motion_score:20,...(Number.isInteger(seed)?{seed}:{})};}
+export function sanaSize(ori){return ori==='landscape'?[832,480]:[480,832];}
+export function sanaFrames(sec){return Math.round(Math.max(3,Math.min(5,+sec||5))*4)*4+1;}
+export function buildSanaImage({prompt,w,h,seed}){return {task:'t2i',prompt:String(prompt).slice(0,4000),width:w,height:h,steps:2,guidance:4.5,...(Number.isInteger(seed)?{seed}:{})};}
+export function buildSanaVideo({image,prompt,ori,sec,seed}){const [width,height]=sanaSize(ori);return {task:'i2v',image,prompt:String(prompt).slice(0,4000),width,height,num_frames:sanaFrames(sec),steps:50,guidance:6,motion_score:30,...(Number.isInteger(seed)?{seed}:{})};}
+// RunPod 쪽 안전장치: 한 작업이 도는 시간, 줄 선 시간까지 합친 수명(앱이 기다리는 20분과 같다). 창을 닫아도 이 뒤로는 작업이 안 돈다
+export const SANA_POLICY={image:{executionTimeout:300e3,ttl:1200e3},video:{executionTimeout:900e3,ttl:1200e3}};
 
 // ── 비용·시간 추정 (달러). lo~hi 범위로 보여 주고, 상한 검사는 비싼 쪽(hi)으로 한다
 const AREA=608*896;
 const RATE={ // 영상은 초당, 그림은 장당
   dirtymoss:{lo:.01,hi:.02,t:35},yogi:{lo:.01,hi:.02,t:35},primelust:{lo:.01,hi:.02,t:40},zimage:{lo:.004,hi:.01,t:12},
-  nai:{lo:0,hi:0,t:15},sana:{lo:.0025,hi:.005,t:8,flat:1}, // fal $0.0025/백만 화소. 올림해서 받으면 두 배
-  sanav:{lo:.007,hi:.035,t:35}, // 실측 없음. 5초 한 컷에 GPU 2~10분이라고 잡은 어림 — 한 번 돌려 보고 고쳐라
+  nai:{lo:0,hi:0,t:15},sana:{lo:.0005,hi:.002,t:4}, // 실측 없음. 24GB 카드(초당 약 $0.00035)로 2~5초라고 잡은 어림
+  sanav:{lo:.0034,hi:.0102,t:19}, // 실측 없음. 5초 480×832 한 컷에 40~110초($0.013~0.038)라고 잡은 어림. 근거: 공식 720p 5초가 RTX 5090에서 71초
   prism:{lo:.011,hi:.023,t:16},merge:{lo:.008,hi:.017,t:12},wan:{lo:.008,hi:.015,t:18},
   pvideo:{lo:.02,hi:.02,t:4,flat:1},pdraft:{lo:.005,hi:.005,t:3,flat:1},ws:{lo:.04,hi:.08,t:20,flat:1},xai:{lo:.02,hi:.05,t:15,flat:1},gk:{lo:0,hi:0,t:18,flat:1},
   subgrok:{lo:0,hi:0,t:40,flat:1},subgemini:{lo:0,hi:0,t:50,flat:1},subgpt:{lo:0,hi:0,t:70,flat:1},
@@ -155,7 +158,7 @@ export class RunpodClient{
   }
   static ep(id){id=String(id||'').trim();if(!/^[a-z0-9-]{6,40}$/i.test(id))throw new RpError('http','RunPod 엔드포인트 번호가 이상하다');return id;}
   // 만들기 요청은 자동으로 다시 보내지 않는다 — 두 번 결제될 수 있다
-  async run(ep,input){const d=await this.call(this.url(`/v2/${RunpodClient.ep(ep)}/run`),{method:'POST',headers:this.headers(true),body:JSON.stringify({input})},150);
+  async run(ep,input,policy){const d=await this.call(this.url(`/v2/${RunpodClient.ep(ep)}/run`),{method:'POST',headers:this.headers(true),body:JSON.stringify({input,...(policy?{policy}:{})})},150);
     if(!d?.id)throw new RpError('http','RunPod: 작업 번호가 안 왔다');return d.id;}
   status(ep,id){return this.call(this.url(`/v2/${RunpodClient.ep(ep)}/status/${encodeURIComponent(id)}`),{headers:this.headers(),cache:'no-store'},120);}
   async cancel(ep,id){try{await this.call(this.url(`/v2/${RunpodClient.ep(ep)}/cancel/${encodeURIComponent(id)}`),{method:'POST',headers:this.headers()},30);return true;}catch(e){return false;}}
@@ -169,7 +172,7 @@ export class RunpodClient{
       if(d?.status==='COMPLETED')return d;
       if(d&&['FAILED','CANCELLED','TIMED_OUT'].includes(d.status))throw new RpError(d.status==='FAILED'?'failed':d.status==='CANCELLED'?'cancelled':'timeout','RunPod '+d.status+': '+scrub(typeof d.error==='string'?d.error:JSON.stringify(d.error||''),this.auth().key).slice(0,200));
       if(Date.now()-since>this.maxWait){await this.cancel(ep,id);throw new RpError('timeout','20분이 지나도 안 끝나서 취소했다');}
-      onTick&&onTick({state:d?.status||'IN_PROGRESS',sec:Math.round((Date.now()-since)/1000)});
+      onTick&&onTick({state:d?.status||'IN_PROGRESS',sec:Math.round((Date.now()-since)/1000),...(typeof d?.output?.note==='string'?{note:d.output.note.slice(0,40),pct:+d.output.pct||0}:{})}); // worker가 보낸 진행
       await new Promise(r=>{const t=setTimeout(done,this.pollMs);function done(){clearTimeout(t);signal?.removeEventListener('abort',done);r();}signal?.addEventListener('abort',done,{once:true});});
     }
   }

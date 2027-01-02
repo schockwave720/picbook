@@ -1,60 +1,97 @@
 # 🟢 SANA 엔진 안내 (2027-01-02 조사)
 
-## 지금 되는 것과 안 되는 것
+SANA는 내 RunPod에 올린 worker 하나([worker/sana](../worker/sana))로만 돈다. fal·WaveSpeed·Hugging Face 데모는 부르지 않는다.
 
-| 자리 | 모델 | 어디서 도나 | 상태 |
-| --- | --- | --- | --- |
-| 그림책·만화·잡지 그림, 비디오 스틸 | SANA Sprint 1.6B | fal 유료 API `fal-ai/sana/sprint` | 코드와 모의 시험은 끝. **진짜 키로는 아직 안 돌려 봤다** |
-| 비디오 | SANA-Video 2.0 5B (첫 그림 → 영상) | 공용 API 없음. 내 RunPod에 따로 올려야 한다 | **백엔드 없음.** 누르면 돈 쓰기 전에 막는다 |
+**지금 상태: 코드와 모의 시험까지. worker 이미지는 만든 적이 없고, 모델을 받은 적도 GPU를 켠 적도 없다.** 엔드포인트 번호를 넣기 전에는 앱이 아무것도 보내지 않고 이유를 말한다. NovelAI가 기본인 것은 그대로다.
 
-NovelAI가 기본인 것은 그대로다. SANA는 ⚙️ 설정 → 🤖 AI에서 직접 골라야 쓴다 (키가 fal 하나뿐이고 연결된 구독도 없을 때만 저절로 고른다).
+## 고른 모델
 
-## 그림: SANA Sprint 1.6B
+| | 그림 | 영상 |
+| --- | --- | --- |
+| 모델 | SANA-Sprint 1.6B 1024px | SANA-Video 2B 480p |
+| 쓰는 자리 | 그림책·만화·잡지, 비디오 스틸 | 비디오 (첫 그림 → 영상) |
+| 규격 | 약 1백만 화소, 2단계, CFG 4.5 | 480×832 또는 832×480, 16fps, 3~5초, 50단계, CFG 6. **소리 없음** |
+| 저장소 표시 라이선스 | Apache 2.0 | Apache 2.0 |
+| 약한 곳 | 손가락, 읽을 수 있는 글자, 완벽한 실사 (모델 카드) | 480p, 5초까지, 대사 없음 |
+| 파일 | 9.74GB | 14.0GB |
 
-- 값: fal 표시가 $0.0025/백만 화소. 832×1216 한 장이 약 $0.0025, 올림해서 받으면 $0.005.
-- 필요한 것: fal 키와 잔액. 앱은 키를 `Authorization` 머리말로 `queue.fal.run`에만 보낸다.
-- 화면의 "이 창에서 약 $…"는 보낸 장수로 셈한 어림이다. 실제 청구는 fal 화면에서 본다.
-- fal은 키를 브라우저에 두지 말라고 적는다. 이 앱은 형 혼자 쓰는 정적 페이지라 다른 키처럼 이 브라우저 금고에 두고 바로 부른다. 공용 PC에서는 쓰지 말고, 남에게 열어 줄 거면 중계 서버로 옮겨야 한다.
-- 가중치와 코드는 Apache 2.0. 다만 모델 카드의 "직접 사용" 칸에는 연구용이라고 적혀 있다.
-- 모델 카드가 스스로 적은 약점: 손가락, 읽을 수 있는 글자, 완벽한 실사.
-- 지시문은 약 300토큰까지만 읽는다(diffusers 기본값). 길면 뒤가 잘린다. 네거티브와 참조 그림은 안 보낸다.
-- fal 안전검사는 기본값(켜짐) 그대로다. 걸리면 검은 그림이 오고 앱이 그렇게 말한다.
-- NovelAI와 품질이 같은지는 **비교하지 않았다.**
+- 두 저장소의 글 해석기(Gemma 2, 5.23GB)는 sha256이 같아서 한 벌만 담는다. 합계 **약 18.5GB**.
+- Sprint 모델 카드의 "직접 사용" 칸에는 연구용이라고 적혀 있다.
+- 글 해석기가 구글 Gemma 2라서 Gemma 이용 약관과 금지 용도 정책도 걸린다고 보는 편이 안전하다. 금지 용도 원문은 여기서 열지 못해 확인하지 못했다. 그래서 앱은 노골 장면을 SANA로 보내지 않는다 (NovelAI나 기존 RunPod로 간다).
+- **안 고른 것.** SANA-Video 2.0 5B: 720p지만 체크포인트 17.9GB에 LTX VAE와 약관 동의가 필요한 Gemma가 따로 붙고, diffusers판을 못 찾았다. SANA-Video 2.5: 글만 받고 5초에 약 46GB, 빠른 판은 대한민국을 뺀 MiniMax H3 라이선스가 걸린다고 저장소가 적는다.
 
-## 비디오: 왜 2.0이고 왜 아직 안 되나
+## 어디에 둘까
 
-- 공용 API를 못 찾았다. fal에 있던 `fal-ai/sana-video`는 2027-01-02에 404다.
-- **2.5 (16B)** 는 글만 받는다. 첫 그림을 못 받으니 스틸을 먼저 뽑는 이 앱의 흐름과 안 맞는다. 5초에 GPU 메모리 약 46GB. 저장소 문서는 빠른 체크포인트와 오디오 VAE에 MiniMax H3 커뮤니티 라이선스가 걸린다고 적고, 그 라이선스는 대한민국을 허용 지역에서 뺀다. 모델 카드는 Apache 2.0이라고만 적어 서로 어긋난다.
-- **2.0 5B** 는 첫 그림을 받고 Apache 2.0이다. 소리는 없다. 50단계라 빠르지 않다. 4단계 미리보기 판은 글만 받는다.
+기존 볼륨 `painter-models`는 120GB 중 약 11.5GB가 남았다 (2026-12-17 목록. 지금 값은 RunPod 화면에서 확인).
 
-### 올리려면 필요한 것
+| 방법 | 볼륨 | 판단 |
+| --- | --- | --- |
+| **이미지 안에 굽기** | 안 씀 | **추천.** 지울 것도 늘릴 것도 없고 지역에 안 묶인다. RunPod 문서는 이미지 받는 시간에 돈을 안 매긴다고 적는다 |
+| 그림만 굽기 (`SANA_TASKS=image`) | 안 씀 | 9.7GB. 영상은 못 쓴다 |
+| 기존 볼륨에 넣기 | 그림만 겨우, 둘 다는 불가 | 약 1.8GB만 남는다. 권하지 않는다 |
+| 새 볼륨 25GB | 월 약 $1.75 | 지역에 묶인다. worker 환경변수 `SANA_MODELS=/runpod-volume/sana` |
+| RunPod 모델 캐시 | 안 씀 | 엔드포인트마다 모델 하나만 된다. 둘로 쪼개야 하고 지금 worker는 지원하지 않는다 |
 
-1. RunPod 서버리스 엔드포인트 하나와 전용 worker. ComfyUI 작업표가 아니라 아래 주문서를 받아야 한다.
-2. 받을 파일: 체크포인트 17.9GB, 글 해석기 `google/gemma-2-2b-it`(사용 약관 동의 필요), LTX 2.3 VAE. 지금 쓰는 볼륨은 남은 자리가 약 11GB라 안 들어간다 (2026-12-17 목록 기준).
-3. 엔드포인트 번호를 ⚙️ 설정 → 🔑 키 → 🏃 RunPod 연결 → "SANA-Video 2.0" 칸에 넣는다.
+## 값과 시간 (전부 어림, 잰 적 없음)
 
-worker가 받는 `input`:
+24GB 카드(RTX 4090급)를 초당 $0.00031~0.00037로 잡았다. 카드 값은 자료마다 달라서 만들 때 화면의 값을 봐야 한다.
+
+| | GPU 시간 | 값 |
+| --- | --- | --- |
+| 그림 한 장 (깨어 있을 때) | 2~5초 | $0.0005~0.002 |
+| 5초 영상 한 컷 (깨어 있을 때) | 40~110초 | $0.013~0.038 |
+| 잠든 GPU 깨우기 (모델 올리기) | 30~120초 | $0.01~0.045, 깨울 때마다 |
+| 아무것도 안 할 때 | 0 | $0 (Active workers 0일 때) |
+
+- 영상 어림의 근거: 공식 720p 5초가 RTX 5090에서 71초. 480p는 화소가 절반이 안 된다.
+- GPU 메모리: 파일 크기로 셈하면 그림 약 10GB, 영상 약 10GB에 작업 공간이 더 붙는다. 24GB면 될 것으로 보지만 재지 않았다. worker는 그림과 영상 모델 중 쉬는 쪽을 CPU로 내린다.
+- 한 장씩 띄엄띄엄 시키면 깨우는 값이 그림 값보다 크다. 여러 장을 한 번에 시키는 편이 싸다.
+
+## 올리는 순서 (형이 허락한 뒤에만)
+
+1. 이 PR을 병합하거나 이 브랜치를 그대로 쓴다.
+2. RunPod 콘솔 → Serverless → New Endpoint → Import Git Repository → picbook. Dockerfile Path는 `worker/sana/Dockerfile`. GitHub가 연결돼 있어야 한다. 이때 RunPod이 모델 18.5GB를 받아 이미지를 만든다. Hugging Face 토큰은 필요 없다.
+3. 설정: Queue 방식, GPU 24GB, **Active workers 0, Max workers 1**, Idle timeout 5초, CUDA 12.8 이상, FlashBoot 켬, 네트워크 볼륨은 붙이지 않는다.
+4. 나온 엔드포인트 번호를 앱의 ⚙️ 설정 → 🔑 키 → 🏃 RunPod 연결 → "SANA 그림·영상" 칸에 넣는다.
+5. 그림 2장과 영상 1컷으로 시험한다. 예상 $0.02~0.10.
+
+RunPod의 GitHub 빌드는 docker 단계가 30분을 넘으면 실패한다. 그러면 PC에서 `docker build -f worker/sana/Dockerfile .`로 만들어 이미지 저장소에 올려야 한다.
+
+## worker가 받는 것과 주는 것
 
 ```json
-{"task":"ti2v","model":"SANA-Video_2.0_5B_720p","image":"<PNG base64>","prompt":"…",
- "width":736,"height":1280,"num_frames":121,"fps":24,"steps":50,"cfg_scale":8,"flow_shift":12,"motion_score":20,"seed":7}
+{"input":{"task":"t2i","prompt":"…","width":832,"height":1216,"steps":2,"guidance":4.5,"seed":7},
+ "policy":{"executionTimeout":300000,"ttl":1200000}}
+{"input":{"task":"i2v","image":"<PNG base64>","prompt":"…","width":480,"height":832,"num_frames":81,"steps":50,"guidance":6,"motion_score":30,"seed":7},
+ "policy":{"executionTimeout":900000,"ttl":1200000}}
 ```
 
-돌려줄 `output`: `{"video":"<mp4 base64 또는 https 주소>"}`. 주소로 줄 때는 브라우저가 받을 수 있게 CORS를 열어야 한다.
+돌려줄 때는 `{"image":"<PNG base64>"}` 또는 `{"video":"<MP4 base64>"}`.
 
-공식으로 확인된 크기는 가로 1280×736, 193프레임이다. 세로와 더 짧은 길이는 시험이 필요하다. 앱이 보여 주는 5초 한 컷 $0.06~0.31은 GPU 2~10분으로 잡은 **어림**이고 잰 적이 없다.
+| 상황 | 앱이 하는 일 |
+| --- | --- |
+| 줄 서는 중·모델 올리는 중·찍는 중 | 상태와 초, 영상은 %까지 보여 준다 |
+| 멈추기 | RunPod 작업도 취소한다 |
+| 20분 넘김 | 취소한다. 창을 닫았어도 RunPod이 같은 시간에 작업을 버린다 |
+| `BAD_INPUT` · `NO_MODEL` | 이유를 말하고 다시 보내지 않는다 |
+| `OOM` | 이유를 말한다. worker는 새로 켜진다 |
+| 비디오 모드에서 새로 고침 | 작업 번호로 이어받는다. RunPod은 결과를 30분만 들고 있다 |
+| 그림책·만화·잡지에서 새로 고침 | 그리던 장은 이어받지 못한다 (다른 RunPod 화가와 같다) |
 
-## 무료 공개 데모를 안 붙인 이유
+지시문은 약 300토큰까지만 읽는다. 결과 그림은 기존 갤러리에, 영상은 브라우저 저장소에 다른 엔진과 똑같이 저장된다.
 
-- 공식 SanaSprint Space는 로그인한 PRO 계정으로 그림이 나온다 (2027-01-02 사용자 확인). 공식 안내에는 본인 HF 토큰으로 부르는 길도 있다. 브라우저에서 바로 부르는 것도 막혀 있지 않다 (CORS 사전 확인만 했고 생성은 안 해 봤다). 부르는 곳은 `/infer`.
-- 한도는 하루 GPU 시간이다: 비로그인 2분, 무료 5분, PRO 40분. PRO가 한도를 넘으면 **충전해 둔 크레딧에서 10분당 $1이 저절로 빠진다.**
-- 남의 데모라 예고 없이 바뀌거나 멈출 수 있다. 그래서 기본 백엔드로 삼지 않았다.
-- SANA-Video 2.5 Space는 첫 시도에서 60초 안에 GPU를 못 잡았고, 재시도에서는 한도 안내가 떴다 (같은 날 사용자 확인).
+## 시험
+
+```
+python3 tests/sana_worker_test.py     # worker: 가짜 torch·diffusers
+node --test tests/unit.test.mjs       # 앱 주문서를 진짜 worker 검사기에 넣어 본다
+node tests/e2e-sana.mjs               # 화면: 가짜 RunPod
+```
 
 ## 출처
 
-- 그림 모델 카드: https://huggingface.co/Efficient-Large-Model/Sana_Sprint_1.6B_1024px
-- fal 값: https://fal.ai/models/fal-ai/sana/sprint · 형식: npm `@fal-ai/client` 1.11.0
-- 비디오 2.0: https://huggingface.co/Efficient-Large-Model/SANA-Video_2.0_5B_720p
-- 비디오 2.5: https://github.com/NVlabs/Sana/blob/main/docs/sana_video25.md · https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
-- ZeroGPU 한도: https://huggingface.co/docs/hub/spaces-zerogpu
+- https://huggingface.co/Efficient-Large-Model/Sana_Sprint_1.6B_1024px_diffusers
+- https://huggingface.co/Efficient-Large-Model/SANA-Video_2B_480p_diffusers · https://github.com/NVlabs/Sana/blob/main/docs/sana_video.md
+- 2.0과 2.5: https://huggingface.co/Efficient-Large-Model/SANA-Video_2.0_5B_720p · https://github.com/NVlabs/Sana/blob/main/docs/sana_video25.md
+- RunPod 과금·캐시·빌드 한도: https://github.com/runpod/docs (serverless/pricing, endpoints/model-caching, workers/github-integration)
+- Gemma 약관: https://ai.google.dev/gemma/terms

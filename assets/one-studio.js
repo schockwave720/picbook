@@ -55,6 +55,7 @@ async function oneGo(base){
   if(p.read&&p.n>12&&oneGo.ok!==p.n){oneGo.ok=p.n;showToast(`🔢 글에서 ${p.n}${oneUnit(k)}을 읽었다 — 맞으면 한 번 더 눌러라`);return;}oneGo.ok=0;
   if(dirIsAuto()&&!dirCur()){oneSettings('keys');showToast(gsMatHas()&&GS.mat.imgs.length&&dirPool().length?'👁️ 그림을 볼 줄 아는 글 AI가 없다 — Gemini나 OpenRouter 키를 넣어라':'🔑 글 쓰는 AI 키부터 하나 넣어라');return;}
   if(pntAuto()){const e=pntPick(k,oneStyleText()).eng;pbSetEngs([e]);}
+  if(document.querySelector('#engineRoom input[name="imgEng"][value="sana"]')?.checked&&!sanaEp()){oneSettings('keys');showToast('🟢 '+SANA_NEED);return;} // 글 AI 값도 쓰기 전에 막는다
   if(k==='mag'){GS.mode=p.issue?'issue':'spread';GS.n=p.issue?2:p.n;}
   else{const s=one$('pages'),n=p.n;if(![...s.options].some(o=>o.value===String(n)))s.appendChild(new Option(n,n));s.value=String(n);s.dispatchEvent(new Event('change',{bubbles:true}));one$('orientation').value=oneOri();}
   base();

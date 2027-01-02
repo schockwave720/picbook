@@ -1,0 +1,11 @@
+# 2027-01-02 PyPI 최신판으로 고정. torch·torchvision은 바탕 이미지에 들어 있다 (다시 깔지 않는다)
+runpod==2.5.0
+diffusers==0.44.0
+transformers==5.27.1
+accelerate==1.16.0
+sentencepiece==0.2.3
+ftfy==6.3.1
+beautifulsoup4==4.15.0
+imageio==2.39.0
+imageio-ffmpeg==0.8.2
+pillow==13.1.0
