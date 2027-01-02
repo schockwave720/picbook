@@ -27,14 +27,14 @@ SANA는 내 RunPod에 올린 worker 하나([worker/sana](../worker/sana))로만 
 | 방법 | 볼륨 | 판단 |
 | --- | --- | --- |
 | **이미지 안에 굽기** | 안 씀 | **추천.** 지울 것도 늘릴 것도 없고 지역에 안 묶인다. RunPod 문서는 이미지 받는 시간에 돈을 안 매긴다고 적는다 |
-| 그림만 굽기 (`SANA_TASKS=image`) | 안 씀 | 9.7GB. 영상은 못 쓴다 |
+| 그림만 굽기 (`Dockerfile.image`) | 안 씀 | 9.7GB. **첫 시험은 이것.** 영상은 못 쓴다 |
 | 기존 볼륨에 넣기 | 그림만 겨우, 둘 다는 불가 | 약 1.8GB만 남는다. 권하지 않는다 |
 | 새 볼륨 25GB | 월 약 $1.75 | 지역에 묶인다. worker 환경변수 `SANA_MODELS=/runpod-volume/sana` |
 | RunPod 모델 캐시 | 안 씀 | 엔드포인트마다 모델 하나만 된다. 둘로 쪼개야 하고 지금 worker는 지원하지 않는다 |
 
 ## 값과 시간 (전부 어림, 잰 적 없음)
 
-24GB 카드(RTX 4090급)를 초당 $0.00031~0.00037로 잡았다. 카드 값은 자료마다 달라서 만들 때 화면의 값을 봐야 한다.
+초당 값은 24GB급(L4·A5000·3090) $0.000208, RTX 4090 $0.000372로 본다. 2027-01-01 제3자 집계라서 만들 때 콘솔에 뜨는 값이 우선이다. 아래 표는 RTX 4090 쪽으로 넉넉하게 잡았다.
 
 | | GPU 시간 | 값 |
 | --- | --- | --- |
@@ -47,13 +47,33 @@ SANA는 내 RunPod에 올린 worker 하나([worker/sana](../worker/sana))로만 
 - GPU 메모리: 파일 크기로 셈하면 그림 약 10GB, 영상 약 10GB에 작업 공간이 더 붙는다. 24GB면 될 것으로 보지만 재지 않았다. worker는 그림과 영상 모델 중 쉬는 쪽을 CPU로 내린다.
 - 한 장씩 띄엄띄엄 시키면 깨우는 값이 그림 값보다 크다. 여러 장을 한 번에 시키는 편이 싸다.
 
-## 올리는 순서 (형이 허락한 뒤에만)
+## 첫 시험: 그림 한 장 (형이 허락한 뒤에만)
 
-1. 이 PR을 병합하거나 이 브랜치를 그대로 쓴다.
-2. RunPod 콘솔 → Serverless → New Endpoint → Import Git Repository → picbook. Dockerfile Path는 `worker/sana/Dockerfile`. GitHub가 연결돼 있어야 한다. 이때 RunPod이 모델 18.5GB를 받아 이미지를 만든다. Hugging Face 토큰은 필요 없다.
-3. 설정: Queue 방식, GPU 24GB, **Active workers 0, Max workers 1**, Idle timeout 5초, CUDA 12.8 이상, FlashBoot 켬, 네트워크 볼륨은 붙이지 않는다.
-4. 나온 엔드포인트 번호를 앱의 ⚙️ 설정 → 🔑 키 → 🏃 RunPod 연결 → "SANA 그림·영상" 칸에 넣는다.
-5. 그림 2장과 영상 1컷으로 시험한다. 예상 $0.02~0.10.
+| 항목 | 값 |
+| --- | --- |
+| 엔드포인트 | 새로 하나, Queue 방식, 이름 `picbook-sana`. 기존 엔드포인트는 안 건드린다 |
+| 코드 | picbook 저장소, 브랜치 `claude/project-thread-rqhvcp`, Dockerfile Path `worker/sana/Dockerfile.image` |
+| 모델 | SANA-Sprint 1.6B 9.74GB. RunPod의 빌드 서버가 공개 저장소에서 받는다. 토큰 없음 |
+| 볼륨 | 없음 |
+| GPU | 24GB급(L4·A5000·3090) 먼저, RTX 4090을 예비로. 1개 |
+| worker | **Active 0, Max 1**, Idle timeout 5초, FlashBoot 켬 |
+| 제한 | Execution timeout 300초, CUDA 12.8 이상만 |
+| 환경변수·비밀값 | 없음 |
+
+1. RunPod 콘솔 → Settings → Connections → GitHub가 연결돼 있는지 본다. 안 돼 있으면 picbook 저장소 하나만 고른다. **새 연결 권한이라 형이 직접 한다.**
+2. Serverless → New Endpoint → Import Git Repository에서 위 표대로 넣는다. 빌드에 드는 돈은 공식 문서에서 찾지 못했으니 화면에 값이 뜨면 거기서 멈춘다.
+3. 빌드가 끝나면 번호로 상태만 본다 (공짜): `python3 worker/sana/try_once.py 번호`
+4. 그림 한 장: `python3 worker/sana/try_once.py 번호 --go a.png`. 주문은 한 번만 나가고 15분이 넘으면 취소한다.
+5. 앱의 ⚙️ 설정 → 🔑 키 → 🏃 RunPod 연결 → "SANA 그림·영상" 칸에 번호를 넣고 그림책 1장을 그린다. PR을 병합하기 전이면 내 PC에서 이 브랜치를 열어야 한다.
+
+| 그림 한 장의 값 | GPU가 켜진 시간 | 값 |
+| --- | --- | --- |
+| 예상 | 40~130초 (모델 올리기 30~120초 + 그리기 + 쉬는 5초) | $0.01~0.05 |
+| 최악 | 약 12분 (켜지는 데 420초 + 실행 제한 300초 + 쉬는 5초) | 약 $0.27 |
+
+시험이 끝나면 Active 0이라 GPU 값은 안 나간다. RunPod은 7일 동안 주문이 없으면 Max를 2로, 14일이면 0으로 내린다. 그때는 콘솔에서 다시 올려야 한다.
+
+영상까지 쓰려면 Dockerfile Path를 `worker/sana/Dockerfile`로 바꿔 다시 만든다 (18.5GB).
 
 RunPod의 GitHub 빌드는 docker 단계가 30분을 넘으면 실패한다. 그러면 PC에서 `docker build -f worker/sana/Dockerfile .`로 만들어 이미지 저장소에 올려야 한다.
 
@@ -82,8 +102,10 @@ RunPod의 GitHub 빌드는 docker 단계가 30분을 넘으면 실패한다. 그
 
 ## 시험
 
+패키지 조합은 Python 3.12(바탕 이미지의 판)로 맞춰 봤다: torch와 accelerate를 뺀 나머지가 서로 안 부딪친다. 설치하지 않고 풀어만 본 것이다.
+
 ```
-python3 tests/sana_worker_test.py     # worker: 가짜 torch·diffusers
+python3 tests/sana_worker_test.py     # worker와 한 장 시험 도구: 가짜 torch·diffusers·RunPod
 node --test tests/unit.test.mjs       # 앱 주문서를 진짜 worker 검사기에 넣어 본다
 node tests/e2e-sana.mjs               # 화면: 가짜 RunPod
 ```

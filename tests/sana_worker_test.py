@@ -139,6 +139,51 @@ class T(unittest.TestCase):
         for f in ("requirements.txt", "models.py", "fetch_models.py", "handler.py"): self.assertIn("worker/sana/" + f, d)
 
 
+class Once(unittest.TestCase):
+    """그림 한 장 시험 도구: 주문은 딱 한 번, 막히면 취소, 엉뚱한 결과는 저장하지 않는다."""
+    OK = {"workers": {"idle": 0, "unhealthy": 0}, "jobs": {"inQueue": 0, "inProgress": 0}}
+
+    def play(self, states, health=None, png=None):
+        import random, try_once as O
+        im = Image.frombytes("RGB", (832, 1216), random.Random(1).randbytes(832 * 1216 * 3)) if png is None else png
+        b = io.BytesIO(); im.save(b, "PNG"); img = base64.b64encode(b.getvalue()).decode(); calls, clock = [], [0]; states = iter(states)
+
+        def call(path, body=None, post=False):
+            calls.append(path.split("/")[1])
+            if path.endswith("/health"): return health or self.OK
+            if path.endswith("/run"): self.assertEqual(H.parse(body["input"])["task"], "t2i"); return {"id": "j1"}
+            if "/cancel/" in path: return {}
+            st = next(states, "IN_PROGRESS")
+            if isinstance(st, Exception): raise st
+            return {"status": st, "error": "OOM: x", "output": {"image": img, "seconds": 2}, "delayTime": 60000, "executionTime": 40000}
+
+        def sleep(n): clock[0] += n
+        out = os.path.join(tempfile.mkdtemp(), "a.png")
+        try: r = O.go("myendpoint", out, call, sleep, lambda: clock[0], lambda *_: None)
+        except O.Stop as e: r = str(e)
+        return r, calls, os.path.exists(out)
+
+    def test_one_order(self):
+        r, c, saved = self.play(["IN_QUEUE", OSError("x"), "IN_PROGRESS", "COMPLETED"]); self.assertEqual((r["size"], saved, c.count("run"), c.count("cancel")), ((832, 1216), True, 1, 0))
+
+    def test_failure_is_not_resent(self):
+        r, c, saved = self.play(["FAILED"]); self.assertIn("OOM", r); self.assertEqual((saved, c.count("run")), (False, 1))
+
+    def test_stuck_is_cancelled(self):
+        r, c, _ = self.play([]); self.assertIn("제한 시간", r); self.assertEqual((c.count("run"), c.count("cancel")), (1, 1))
+        r, c, _ = self.play([OSError("x")] * 9); self.assertEqual((c.count("run"), c.count("cancel")), (1, 1))
+
+    def test_busy_or_sick_endpoint_sends_nothing(self):
+        for h in ({"workers": {}, "jobs": {"inQueue": 1}}, {"workers": {"unhealthy": 1}, "jobs": {}}): self.assertNotIn("run", self.play(["COMPLETED"], h)[1])
+
+    def test_wrong_picture_is_not_saved(self):
+        for im in (Image.new("RGB", (832, 1216)), Image.effect_noise((512, 512), 90)): self.assertFalse(self.play(["COMPLETED"], png=im)[2])
+
+    def test_image_only_dockerfile_matches(self):
+        a, b = ([l for l in (HERE / n).read_text().splitlines() if not l.startswith("#")] for n in ("Dockerfile", "Dockerfile.image"))
+        self.assertEqual([(x, y) for x, y in zip(a, b) if x != y], [("ARG SANA_TASKS=image,video", "ARG SANA_TASKS=image")]); self.assertEqual(len(a), len(b))
+
+
 def check(d):
     try: H.parse(d); return "ok"
     except H.JobError as e: return str(e)
