@@ -1,14 +1,14 @@
 /* 🎬 비디오·드라마 스튜디오 — 이야기 → 콘티 → 스틸 확정 → 영상 → 한 편.
    그림책 본체의 텍스트 AI(llmRaw·구독 중계), 화가(genNAI), 영상 엔진(pvStartWS·pvStartGK), 키 금고(getKey)를 그대로 빌려 쓴다.
    돈 낸 결과물은 받자마자 IndexedDB에 넣고, 작업 번호도 적어 둔다 → 새로고침해도 이어받는다. */
-import * as R from './runpod-client.js?v=20270101a';
-import * as D from './drama-prompts.js?v=20270101a';
-import * as G from './camera-grammar.js?v=20270101a';
-import * as K from './drama-director.js?v=20270101a';
-import * as L from './cine-lint.js?v=20270101a';
-import * as A from './drama-auto.js?v=20270101a';
-import {POD,PodRunner,podEstimate,NEED_PROXY} from './runpod-pod.js?v=20270101a';
-import {speechLines,arrange,stitch,ttsGemini,ttsEleven,musicGemini,musicEleven,MUSIC_USD,voiceFor,toSrt} from './drama-stitcher.js?v=20270101a';
+import * as R from './runpod-client.js?v=20270102d';
+import * as D from './drama-prompts.js?v=20270102d';
+import * as G from './camera-grammar.js?v=20270102d';
+import * as K from './drama-director.js?v=20270102d';
+import * as L from './cine-lint.js?v=20270102d';
+import * as A from './drama-auto.js?v=20270102d';
+import {POD,PodRunner,podEstimate,NEED_PROXY} from './runpod-pod.js?v=20270102d';
+import {speechLines,arrange,stitch,ttsGemini,ttsEleven,musicGemini,musicEleven,MUSIC_USD,voiceFor,toSrt} from './drama-stitcher.js?v=20270102d';
 
 const $=(s,r=document)=>r.querySelector(s),root=$('#vsRoot');
 const mk=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e;};
@@ -34,15 +34,16 @@ const auth=()=>({key:getKey('runpod'),pass:getKey('rpproxy')});
 const rp=new R.RunpodClient({auth,proxy:()=>cfg().proxy,pollMs:window.VS_POLL_MS||3000});
 const pod=new PodRunner({auth,proxy:()=>cfg().proxy,relay:async()=>{try{const d=await (await fetch(PB_RELAY+'/status',{signal:AbortSignal.timeout(1500),cache:'no-store'})).json();return d.runpod?PB_RELAY:'';}catch(e){return '';}},onState:()=>podBadge(),...(window.VS_POD||{})});
 const guard=()=>new R.SpendGuard({perRun:cfg().perRun,perSession:cfg().perSession,load:()=>sessionStorage.getItem('pb_vs_spent'),save:v=>sessionStorage.setItem('pb_vs_spent',v)});
-const STILLS={auto:'알아서 — 그림체는 NovelAI, 실사는 RunPod',dirtymoss:'🏃 Dirty-Moss V2 — 실사·영화',zimage:'🏃 Z-Image — 제일 빠르고 쌈',yogi:'🏃 Yogi MOSS — 실사',primelust:'🏃 PrimeLust MOSS — 화보',nai:'🎨 NovelAI V5 — 그림체',subgrok:'💻 내 Grok 구독 (0원)',subgemini:'💻 내 Gemini 구독 (0원)',subgpt:'💻 내 ChatGPT 구독 (0원)'};
-const VIDEOS={merge:'🏃 H3 Merge — 빠르고 쌈·소리 (기본)',pvideo:'⚡ P-Video — 20초면 나온다·대사 없는 컷용',pdraft:'⚡ P-Video 초벌 — 제일 싸다·움직임 확인용',prism:'🏃 H3 PRISM — 느리고 비쌈·소리',gk:'💻 내 Grok 구독 (0원)',flow:'💻 Google Flow (손으로 옮긴다)',xai:'🤖 Grok 영상 API',ws:'🌊 WaveSpeed H3 — 비상용'};
+const STILLS={auto:'알아서 — 그림체는 NovelAI, 실사는 RunPod',dirtymoss:'🏃 Dirty-Moss V2 — 실사·영화',zimage:'🏃 Z-Image — 제일 빠르고 쌈',yogi:'🏃 Yogi MOSS — 실사',primelust:'🏃 PrimeLust MOSS — 화보',nai:'🎨 NovelAI V5 — 그림체',sana:'🟢 SANA Sprint — 초고속·fal 유료 (장당 약 $0.003)',subgrok:'💻 내 Grok 구독 (0원)',subgemini:'💻 내 Gemini 구독 (0원)',subgpt:'💻 내 ChatGPT 구독 (0원)'};
+const VIDEOS={merge:'🏃 H3 Merge — 빠르고 쌈·소리 (기본)',pvideo:'⚡ P-Video — 20초면 나온다·대사 없는 컷용',pdraft:'⚡ P-Video 초벌 — 제일 싸다·움직임 확인용',prism:'🏃 H3 PRISM — 느리고 비쌈·소리',get sanav(){return '🟢 SANA-Video 2.0 — '+(epOf('sana')?'내 RunPod에 올린 것·소리 없음·실전 시험 전':'아직 못 쓴다 (백엔드 없음)');},gk:'💻 내 Grok 구독 (0원)',flow:'💻 Google Flow (손으로 옮긴다)',xai:'🤖 Grok 영상 API',ws:'🌊 WaveSpeed H3 — 비상용'};
 // 결과물 아래에 작게 적는 이름: 글 AI → 그림 모델 → 영상 모델
-const MADE={dirtymoss:'Dirty-Moss V2',zimage:'Z-Image Turbo',yogi:'Yogi MOSS',primelust:'PrimeLust MOSS',nai:'NovelAI V5',subgrok:'Grok Imagine',subgemini:'Gemini',subgpt:'ChatGPT',prism:'MiniMax H3 PRISM',merge:'MiniMax H3 Merge',pvideo:'P-Video',pdraft:'P-Video 초벌',wan:'Wan 2.2',gk:'Grok Imagine',flow:'Google Flow',xai:'Grok Imagine API',ws:'MiniMax H3 (WaveSpeed)',upload:'직접 올림'};
+const MADE={dirtymoss:'Dirty-Moss V2',zimage:'Z-Image Turbo',yogi:'Yogi MOSS',primelust:'PrimeLust MOSS',nai:'NovelAI V5',sana:'SANA Sprint 1.6B',sanav:'SANA-Video 2.0',subgrok:'Grok Imagine',subgemini:'Gemini',subgpt:'ChatGPT',prism:'MiniMax H3 PRISM',merge:'MiniMax H3 Merge',pvideo:'P-Video',pdraft:'P-Video 초벌',wan:'Wan 2.2',gk:'Grok Imagine',flow:'Google Flow',xai:'Grok Imagine API',ws:'MiniMax H3 (WaveSpeed)',upload:'직접 올림'};
 const nameOf=e=>MADE[e]||(typeof engLabel==='function'?engLabel(e):e);
 const uniq=l=>[...new Set(l.filter(Boolean))].join(', ');
 function madeBy(list){const st=uniq(list.map(s=>still(s)&&nameOf(still(s).engine))),cl=uniq(list.map(s=>clip(s)&&nameOf(clip(s).engine)));return [P.by&&`✍️ ${P.by}`,P.byDir&&P.byDir!==P.by&&`🎬 감독 ${P.byDir}`,st&&`🖼️ ${st}`,cl&&`🎥 ${cl}`].filter(Boolean).join(' · ');}
-const needKey={nai:'novelai',ws:'wavespeed',xai:'xai',gk:null,flow:null,subgrok:null,subgemini:null,subgpt:null};
+const needKey={nai:'novelai',sana:'fal',ws:'wavespeed',xai:'xai',gk:null,flow:null,subgrok:null,subgemini:null,subgpt:null};
 const isRp=e=>!(e in needKey);
+const SANA_NEED='SANA-Video는 아직 백엔드가 없다 — 공용 API가 없어서 RunPod에 따로 올려야 한다. 올렸으면 ⚙️ 설정 → 🔑 키 → RunPod 연결에 엔드포인트 번호를 넣어라. 돈은 안 나갔다';
 
 // ── 저장소
 let _db;const db=()=>_db||(_db=new Promise((res,rej)=>{const r=indexedDB.open('picbook-video',2);r.onupgradeneeded=e=>{const d=r.result;if(e.oldVersion<1){d.createObjectStore('proj',{keyPath:'id'});d.createObjectStore('blob');}d.createObjectStore('seeds',{keyPath:'id'});};r.onsuccess=()=>res(r.result);r.onerror=()=>{_db=null;rej(r.error);};}));
@@ -78,6 +79,7 @@ async function okSpend(est,what){
 
 // ── 엔진 준비: 키가 없으면 키 창을 열어 준다
 async function ready(engine){
+  if(engine==='sanav'&&!epOf('sana'))throw new Error(SANA_NEED);
   if(engine==='flow')return;
   if(SUBS.includes(engine)){await gmSubStatus();if(!subOn(engine)){gmSubSetup();throw new Error(`${STILLS[engine].split(' (')[0].slice(3)} 연결이 꺼져 있다 — 열린 창대로 켜라`);}if(GM_SUB.v<6){gmSubSetup();throw new Error('연결 창이 옛 버전이다 — 검은 창을 닫고 연결 파일을 다시 더블클릭해라');}return;}
   if(engine==='gk'){const s=await gmSubStatus();if(!s.ok||!s.clis.grok?.ok){gmSubSetup();throw new Error('Grok 구독 연결이 꺼져 있다 — 열린 창대로 켜라');}return;}
@@ -92,6 +94,7 @@ const filtered=()=>typeof pvGrokOn==='function'&&pvGrokOn()?'gk':getKey('xai')?'
 function pick(kind,s,engine){
   const sf=D.safety(s,P);if(sf.block)throw new Error('🚫 '+sf.why);
   if(sf.adult&&s.characters.length&&P.refs?.imgs.some(x=>x.as==='character'&&x.real))throw new Error('🚫 올린 사진 속 사람을 닮은 인물은 노골 장면에 안 쓴다 — 사진을 "분위기만"으로 바꿔라');
+  if(kind==='still'&&engine==='sana'&&sf.adult){if(!getKey('novelai')&&!getKey('runpod'))throw new Error('노출 장면은 NovelAI·RunPod만 그린다 — 둘 중 하나의 키를 넣어라');return {engine:P.drawn&&getKey('novelai')||!getKey('runpod')?'nai':'dirtymoss',minor:false,sana:true};} // fal 안전검사에 걸려 검은 그림만 온다
   if(kind==='still')return {engine:sf.minor&&['dirtymoss','yogi','primelust'].includes(engine)?'zimage':engine,minor:sf.minor};
   const up=!!still(s)?.up;
   if((sf.minor||up&&sf.adult)&&isRp(engine)){const alt=filtered();
@@ -100,7 +103,7 @@ function pick(kind,s,engine){
   if(R.isPV(engine)&&sf.adult)return {engine:'merge',minor:false,h3:true}; // 남의 서버로는 야한 장면을 안 보낸다 → 내 RunPod의 H3
   return {engine,minor:sf.minor||up}; // 올린 사진은 옷차림 그대로
 }
-const estItem=(kind,s,engine)=>{const [w,h]=R.sizeOf(cfg().size,P.ori);return {engine,sec:s.duration_sec+(kind==='video'?leadOf(s,engine):0),w,h};};
+const estItem=(kind,s,engine)=>{const [w,h]=engine==='sanav'?R.sanaSize(P.ori):R.sizeOf(cfg().size,P.ori);return {engine,sec:s.duration_sec+(kind==='video'?leadOf(s,engine):0),w,h};};
 const isH3=e=>e==='prism'||e==='merge',leadOf=(s,e)=>isH3(e)&&K.isNight(s,P)?1:0; // 밤 컷은 1초 더 찍고, 어두워지는 그 1초를 편집에서 버린다
 function costOf(kind,list){return R.estimate(list.map(s=>{let e=cfg()[kind==='still'?'still':'video'];try{e=pick(kind,s,e).engine;}catch(x){}return estItem(kind,s,e);}),{lanes:R.lanesFor(list.length,cfg().lanes)});}
 
@@ -119,6 +122,7 @@ const anchorsFirst=list=>P.chars.filter(c=>P.scenes.filter(s=>s.characters.inclu
 async function makeStill(s,{engine,minor},signal,tick){
   const cast=D.castOf(s,P.chars),split=engine==='nai'&&cast.length>1&&naiCfg().chars,prompt=D.stillPrompt(s,P,{minor,tags:engine==='nai',split}),extra=D.stillNeg(s,P),seed=D.sceneSeed(s,P),[w,h]=P.ori==='landscape'?[1344,768]:[768,1344];
   if(engine==='nai'){tick('NovelAI가 그리는 중');const an=cfg().naiRef&&anchorOf(s),ab=an&&await getBlob(still(an).k),ref=ab?await b64(await cropPng(ab,...(P.ori==='landscape'?[1216,832]:[832,1216]))):null;const u=await genNAI({prompt_tags:prompt,negative:[minor?'nsfw, nude':'',R.NEG_BASE,extra].filter(Boolean).join(', '),characters:split?cast.map(c=>({tags:D.charLine(c,{wide:G.isWide(s)})})):[],_seed:seed,_ref:ref,_drama:true},'nai-diffusion-5-full',[w,h],signal);return {blob:await (await fetch(u)).blob(),engine,seed,ref:!!ref&&/정밀/.test(NAI_USED.get(u)||'')};}
+  if(engine==='sana'){const u=await sanaPaint({prompt_natural:prompt},null,signal,{size:[w,h],seed,tick});paid(R.estimate([{engine}],{cold:false}));return {blob:await (await fetch(u)).blob(),engine,seed};}
   if(SUBS.includes(engine)){tick(`${STILLS[engine].split(' (')[0].slice(3)}이 그리는 중`);const an=engine==='subgrok'&&anchorOf(s),z=an?await gmShrink(await urlOf(still(an).k),1024):null,ref=z&&`data:${z.mimeType};base64,${z.base64}`,go=r=>gmSubPaint(engine,{prompt_natural:prompt},P.ori==='landscape'?'landscape169':'portrait916',signal,r);
     let u,used=!!ref;try{u=await go(ref);}catch(e){if(!ref||signal.aborted||/한도|거절|로그인|끊겼다|꺼져/.test(e.message))throw e;used=false;tick('얼굴 참조가 안 먹어 그냥 그리는 중');u=await go();}
     return {blob:await (await fetch(u)).blob(),engine,seed,ref:used};}
@@ -131,10 +135,10 @@ async function takeStill(s,signal,tick){const j=s.job,d=await rp.wait(j.ep,j.id,
 const paid=e=>{guard().add((e.lo+e.hi)/2);spentLine();};
 const native=()=>['off','web','auto'].includes(cfg().tts); // 대사를 영상 AI가 직접 말한다
 // 내레이션: Gemini 목소리로 따로 읽을 수 있으면 그쪽, 아니거나 대사와 섞인 컷이면 영상 AI가 읽는다
-const bakeNar=(s,e)=>native()&&e!=='wan'&&!R.isPV(e)&&!!s.narrator_ko&&!(cfg().tts==='auto'&&getKey('gemini')&&!s.dialogue_ko);
+const bakeNar=(s,e)=>native()&&e!=='wan'&&!R.isMute(e)&&!!s.narrator_ko&&!(cfg().tts==='auto'&&getKey('gemini')&&!s.dialogue_ko);
 const musicKey=()=>!cfg().pay&&!!(getKey('gemini')||getKey('elevenlabs'));
 const scored=()=>P.opt?.music!==false&&!!(P.bgm||P.auto&&P.target&&musicKey());
-function clipPrompt(s,minor,sheet=false,engine=cfg().video){return D.motionPrompt(s,P,{calm:cfg().calm,minor,sheet,speak:native()&&!R.isPV(engine),nar:bakeNar(s,engine),scored:scored(),h3:isH3(engine)});}
+function clipPrompt(s,minor,sheet=false,engine=cfg().video){return D.motionPrompt(s,P,{calm:cfg().calm,minor,sheet,speak:native()&&!R.isMute(engine),nar:bakeNar(s,engine),scored:scored(),h3:isH3(engine)});}
 const META=['action_en','still_prompt','motion_prompt','shot','angle','lens','rel','cam','acting'];
 const metaOf=s=>({...JSON.parse(JSON.stringify(Object.fromEntries(META.map(k=>[k,s[k]])))),stillSeed:still(s)?.seed??null});
 async function makeClip(s,{engine,minor,plain},signal,tick){
@@ -145,6 +149,7 @@ async function makeClip(s,{engine,minor,plain},signal,tick){
   const job={kind:'video',engine,seed,sec:s.duration_sec,w,h,ts:Date.now(),nar:bakeNar(s,engine),lead,meta:metaOf(s)};tick('그림 보내는 중');s.vseed=null;
   if(R.isPV(engine)){job.ep=R.DEFAULT_EP.pvideo;const [W,H]=P.ori==='landscape'?[1280,720]:[720,1280];job.w=W;job.h=H;
     job.id=await rp.run(job.ep,R.buildPVideo({image:await jpgUrl(src,W,H),prompt,sec:s.duration_sec,seed,draft:engine==='pdraft'}));}
+  else if(engine==='sanav'){job.ep=epOf('sana');const [W,H]=R.sanaSize(P.ori);job.w=W;job.h=H;job.id=await rp.run(job.ep,R.buildSanaVideo({image:await b64(await cropPng(src,W,H)),prompt,ori:P.ori,sec:s.duration_sec,seed}));}
   else if(isRp(engine)){job.ep=epOf(engine==='wan'?'wan':'h3');const image=await b64(png);
     job.id=await rp.run(job.ep,engine==='wan'?R.buildWanInput({imageB64:image,prompt,negative:minor?'nsfw':R.NEG_NO_MINOR,w,h,sec:s.duration_sec,seed}):{workflow:R.buildH3({model:engine,prompt,w,h,frames:R.framesFor(s.duration_sec+lead),seed,sheet:sheetK?'sheet.png':null,...(near?{sheetNote:'shows the same person up close, for face and outfit only'}:{})}),images:[{name:'src.png',image},...(sheetK?[{name:'sheet.png',image:await b64(await getBlob(sheetK))}]:[])]});}
   else if(engine==='ws'){job.id=await pvStartWS({src:await pvB64(png)},PV_WS_STD,prompt,Math.max(5,s.duration_sec),getKey('wavespeed'));}
@@ -219,6 +224,7 @@ async function order(kind,list,{engine,reseed}={}){
     const est=R.estimate(plan.map(p=>estItem(kind,p.s,p.engine)),{lanes:R.lanesFor(plan.length,cfg().lanes)});
     if(kind==='video'&&list.length>=15&&['prism','merge'].includes(e)&&plan.every(p=>p.engine===e)){const how=await askPod(list.length,e,est);if(!how)return;if(how.pod)return void podBatch(list,e,how.cap);}
     if(!await okSpend(est,`${kind==='still'?'스틸':'영상'} ${list.length}개`))return;
+    if(plan.some(p=>p.sana))toast('↪️ 노출 장면은 SANA 대신 NovelAI·RunPod가 그린다');
     if(plan.some(p=>p.moved||p.h3))toast(plan.some(p=>p.moved)?'↪️ 올린 사진·미성년 장면은 검열 있는 엔진으로 보낸다':'↪️ 야한 장면은 P-Video 대신 내 RunPod의 H3로 찍는다');
     if(reseed)list.forEach(s=>{s.seed=D.newSeed();});
     enqueue(list.map(s=>({s,kind,engine:e})));
@@ -361,7 +367,7 @@ async function makeFilm({auto=null,say:tell}={}){
   try{
     const scenes=[];const paidVoice=['gemini','eleven'].includes(c.tts);if(paidVoice&&!await vaultEnsure('목소리를 만들려면 금고를 열어라'))throw new Error('금고가 잠겨 있다');
     for(const [i,s] of list.entries()){const k=clip(s)||still(s),pic=!clip(s);let blob=await getBlob(k.k);if(!blob)throw new Error(`${P.scenes.indexOf(s)+1}번 파일이 사라졌다`);const [sw,sh]=P.ori==='landscape'?[1280,720]:[720,1280];if(pic)blob=await cropPng(blob,sw,sh);const lines=speechLines(s,P.chars);
-      if(c.tts==='auto'&&!k.nar&&getKey('gemini')&&!lost)for(const l of lines)if(l.who==='narrator'||pic||R.isPV(k.engine))try{say(`목소리 만드는 중 ${i+1}/${list.length}`,0);l.audio=await voiceBlob(l,ac.signal);}catch(e){if(ac.signal.aborted)throw e;lost='목소리를 못 만들어 자막으로만 넣은 말이 있다 ('+R.scrub(e.message).slice(0,90)+')';break;}
+      if(c.tts==='auto'&&!k.nar&&getKey('gemini')&&!lost)for(const l of lines)if(l.who==='narrator'||pic||R.isMute(k.engine))try{say(`목소리 만드는 중 ${i+1}/${list.length}`,0);l.audio=await voiceBlob(l,ac.signal);}catch(e){if(ac.signal.aborted)throw e;lost='목소리를 못 만들어 자막으로만 넣은 말이 있다 ('+R.scrub(e.message).slice(0,90)+')';break;}
       if(paidVoice)for(const l of lines){say(`목소리 만드는 중 ${i+1}/${list.length}`,0);l.audio=await voiceBlob(l,ac.signal);if(ac.signal.aborted)throw new Error('멈췄다');}
       scenes.push({blob,still:pic,w:pic?sw:k.w,h:pic?sh:k.h,sec:pic?s.duration_sec:k.sec,plan:!pic&&(isH3(k.engine)||['gk','flow'].includes(k.engine))?s.duration_sec:0,lead:pic?0:k.lead||0,slow:s.slow,keyword:s.keyword,trans:s.trans||c.trans,lines,
         grade:!pic&&c.grade&&K.isNight(s,P)&&!(k.luma<40)?(K.lookOf(P)==='noir'?'noir':'night'):null});}
@@ -510,10 +516,11 @@ async function openSeeds(target){
 const SHEETING=new Set();
 async function makeSheet(x){
   if(SHEETING.has(x.id))return;const one={...D.normScene({still_prompt:'reference sheet'}),characters:[x.id]};
-  try{const sf=D.safety(one,P);if(sf.block)throw new Error('🚫 '+sf.why);let eng=cfg().still;if(sf.minor&&eng!=='nai'&&!SUBS.includes(eng))eng='zimage';
+  try{const sf=D.safety(one,P);if(sf.block)throw new Error('🚫 '+sf.why);let eng=cfg().still;if(sf.minor&&!['nai','sana'].includes(eng)&&!SUBS.includes(eng))eng='zimage';if(eng==='sana'&&sf.adult)eng=getKey('novelai')?'nai':'dirtymoss';
     const prompt=K.sheetPrompt(x,D.charLine(x)+(sf.minor?'. Family-friendly, fully clothed.':'')),neg=sf.minor?'nsfw, nude, cleavage':R.NEG_NO_MINOR,seed=x.seed;await ready(eng);let blob;
     if(!x.job&&!await okSpend(R.estimate([{engine:eng}]),'인물 시트 1장'))return;SHEETING.add(x.id);paintSheet(x,'시트 그리는 중');
     if(SUBS.includes(eng)&&!x.job)blob=await (await fetch(await gmSubPaint(eng,{prompt_natural:prompt},'landscape'))).blob();
+    else if(eng==='sana'&&!x.job){blob=await (await fetch(await sanaPaint({prompt_natural:prompt},null,undefined,{size:[1216,832],seed,tick:m=>paintSheet(x,m)}))).blob();paid(R.estimate([{engine:eng}],{cold:false}));}
     else if(eng==='nai'&&!x.job)blob=await (await fetch(await genNAI({prompt_tags:prompt,negative:neg+', '+R.NEG_BASE,characters:[],_seed:seed,_drama:true},'nai-diffusion-5-full',[1216,832]))).blob();
     else{if(!x.job){const ep=epOf(eng==='zimage'?'zimage':'h3'),id=await rp.run(ep,{workflow:eng==='zimage'?R.buildZImage({prompt,w:1216,h:832,seed}):R.buildMossStill({model:eng,prompt,negative:neg,w:1216,h:832,seed})});paid(R.estimate([{engine:eng}],{cold:false}));x.job={ep,id,ts:Date.now()};await saveNow();}
       let d;try{d=await rp.wait(x.job.ep,x.job.id,{since:x.job.ts,onTick:t=>paintSheet(x,`시트 그리는 중 ${t.sec}초`)});}catch(e){if(['failed','gone','cancelled','timeout'].includes(e.kind))x.job=null;throw e;}
@@ -671,7 +678,7 @@ async function paintMedia(s){
   if(cl?.strip?.length){const q=mk('div','vs-strip');cl.strip.forEach((f,i)=>{const b=mk('figure',f.luma<R.BLACK_LUMA?'bad':''),im=mk('img');im.src=f.src;im.alt=f.t+'초';im.onclick=()=>showModal(f.src,fname());b.append(im,mk('figcaption','',i===4?'끝':f.t+'초'));q.append(b);});q.title='얼굴이 바뀌거나 손이 뭉개졌으면 🔄 다시 — 이 컷만 새로 찍는다';c.media.append(q);}
   if(busy(s))return;c.msg.className='vs-st';c.msg.replaceChildren();
   if(s.err){c.msg.className='vs-st bad';c.msg.append('❌ '+s.err.msg);
-    const alt=cfg().pay?(s.err.kind==='still'?SUBS.filter(subOn):[]):s.err.kind==='still'?['zimage','dirtymoss','nai']:['merge','prism','pvideo','gk','xai','ws'],now=cfg()[s.err.kind==='still'?'still':'video'],w=mk('div','vs-row');w.append(mk('small','','다른 엔진으로:'));
+    const alt=cfg().pay?(s.err.kind==='still'?SUBS.filter(subOn):[]):s.err.kind==='still'?['zimage','dirtymoss','nai',...(getKey('fal')?['sana']:[])]:['merge','prism','pvideo',...(epOf('sana')?['sanav']:[]),'gk','xai','ws'],now=cfg()[s.err.kind==='still'?'still':'video'],w=mk('div','vs-row');w.append(mk('small','','다른 엔진으로:'));
     alt.filter(e=>e!==now&&!(isRp(e)&&['credit','auth'].includes(s.err.why))).forEach(e=>w.append(btn('gs-btn',`${(s.err.kind==='still'?STILLS:VIDEOS)[e].split(' — ')[0]} ${est(s.err.kind,e)}`,()=>order(s.err.kind,[s],{engine:e}))));
     if(s.err.kind==='video'&&st)w.append(btn('gs-btn','🌐 Google Flow (손으로)',async()=>{dl(await getBlob(st.k),`still_${P.scenes.indexOf(s)+1}.png`);open('https://labs.google/flow','_blank','noopener');toast('받은 스틸을 Flow에 올려 만들고, 📎로 영상을 넣어라');}));c.msg.append(w);}
   if(s.job)c.msg.append(btn('gs-btn vs-hot','⏬ 돈 낸 결과 이어받기',()=>resume([s])));
@@ -708,7 +715,7 @@ function rpBox(){
   const w=$('#rpBox');if(!w)return;w.replaceChildren();const d=mk('details','gs-more');d.append(mk('summary','','🏃 RunPod 연결 — 안 건드려도 된다'));const g=mk('div','vs-set');
   const inp=(v,ph,fn)=>{const i=mk('input','gs-in');i.value=v||'';i.placeholder=ph;i.spellcheck=false;i.autocomplete='off';i.name='rp_'+D.uid();i.onchange=()=>{try{fn(i.value.trim());toast('💾 저장');}catch(e){toast('⚠️ '+e.message);}};return i;};
   g.append(field('프록시 주소 (비우면 RunPod 직통)',inp(cfg().proxy,'https://내이름.workers.dev 또는 '+PB_RELAY,v=>setCfg({proxy:R.cleanProxy(v)}))));
-  [['h3','H3 (스틸·영상)'],['zimage','Z-Image']].forEach(([k,t])=>g.append(field(t+' 엔드포인트',inp(cfg().ep?.[k],R.DEFAULT_EP[k],v=>setCfg({ep:{...cfg().ep,[k]:v?R.RunpodClient.ep(v):undefined}})))));
+  [['h3','H3 (스틸·영상)'],['zimage','Z-Image'],['sana','SANA-Video 2.0 (직접 올려야 있다)']].forEach(([k,t])=>g.append(field(t+' 엔드포인트',inp(cfg().ep?.[k],R.DEFAULT_EP[k]||'비어 있음 = 백엔드 없음',v=>setCfg({ep:{...cfg().ep,[k]:v?R.RunpodClient.ep(v):undefined}})))));
   const p=mk('p','gs-mini');p.append('프록시 만드는 법: ');const a=mk('a','','3단계 안내');a.href='https://github.com/schockwave720/picbook/blob/main/relay/CLOUDFLARE_SETUP_KO.md';a.target='_blank';a.rel='noopener';p.append(a);g.append(p);d.append(g);w.append(d);}
 
 // ── 켜기

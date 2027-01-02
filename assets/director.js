@@ -56,4 +56,5 @@ function pntPick(kind,text){const t=String(text||''),photo=(kind!=='comic'||loca
   if(photo&&rp)return {eng:'rpdirtymoss',why:'실사라서'};if(nai)return {eng:'nai',why:photo?'RunPod 키가 없어서':'그림체라서'};
   if(rp)return {eng:'rpzimage',why:'NovelAI 키가 없어서'};
   for(const e of ['subgrok','subgemini','subgpt'])if(typeof gmSubPaintOn==='function'&&gmSubPaintOn(e))return {eng:e,why:'구독이라 공짜'};
+  if(getKey('fal'))return {eng:'sana',why:'fal 키만 있어서'};
   return {eng:'nai',why:'키를 넣으면 그린다'};}

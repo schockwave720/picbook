@@ -70,7 +70,7 @@ function oneLine(){
   else{const l=pbEngs();out.push(`🖌️ ${l.map(x=>engLabel(x).replace(/\s*\(.*$/,'')).join(', ')||'그림 AI를 골라라'}`);oneCost(out,l,n);}
   const t=out.join(' · ');if(e.textContent!==t)e.textContent=t;
 }
-function oneCost(out,engs,n){const R=window.VS?.R,m=engs.filter(x=>/^rp/.test(x));if(!R||!m.length||m.length!==engs.length)return;const r=R.estimate(m.flatMap(x=>Array(n).fill({engine:x.slice(2)==='zimage'?'zimage':x.slice(2)})));if(r.hi)out.push(R.money(r));}
+function oneCost(out,engs,n){const R=window.VS?.R,m=engs.filter(x=>/^rp|^sana$/.test(x));if(!R||!m.length||m.length!==engs.length)return;const r=R.estimate(m.flatMap(x=>Array(n).fill({engine:x==='sana'?x:x.slice(2)})));if(r.hi)out.push(R.money(r));}
 // 종류를 바꾸면: 적은 글과 올린 자료가 따라온다
 let ONE_AT=null;
 function oneKind(k){

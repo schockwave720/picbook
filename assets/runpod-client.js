@@ -20,7 +20,7 @@ export const SIZES={
 };
 export function sizeOf(size,ori){return (SIZES[size]||SIZES.base)[ori==='landscape'?'landscape':'portrait'];}
 // 모델이 실제로 내놓을 길이(초)
-export function realSec(engine,sec){return isPV(engine)?pvSeconds(sec):engine==='wan'?wanFrames(sec)/WAN_FPS:engine==='prism'||engine==='merge'?framesFor(sec)/H3_FPS:+sec||5;}
+export function realSec(engine,sec){return isPV(engine)?pvSeconds(sec):engine==='sanav'?sanaFrames(sec)/24:engine==='wan'?wanFrames(sec)/WAN_FPS:engine==='prism'||engine==='merge'?framesFor(sec)/H3_FPS:+sec||5;}
 
 // ── ComfyUI 작업표
 export const STILL_MODELS={
@@ -88,17 +88,25 @@ export function buildWanInput({imageB64,prompt,negative='',w,h,sec,seed}){ // ge
     seed,cfg:2.0,width:snap32(w),height:snap32(h),length:wanFrames(sec),steps:10};
 }
 
+// 🟢 SANA-Video 2.0 5B (첫 그림 → 영상, 소리 없음). 공용 API가 없어서 내가 따로 올린 엔드포인트만 쓴다 → docs/SANA_KO.md의 주문서와 짝
+// 공식 규격: 짧은 변 736 × 긴 변 1280, 24fps, 프레임 8n+1, 최대 193(8초), 50단계, CFG 8, shift 12, motion 20
+export const isMute=e=>isPV(e)||e==='sanav'; // 대사를 못 하는 영상 엔진
+export function sanaSize(ori){return ori==='landscape'?[1280,736]:[736,1280];}
+export function sanaFrames(sec){return Math.max(6,Math.min(24,Math.round((+sec||5)*3)))*8+1;}
+export function buildSanaVideo({image,prompt,ori,sec,seed}){const [width,height]=sanaSize(ori);return {task:'ti2v',model:'SANA-Video_2.0_5B_720p',image,prompt,width,height,num_frames:sanaFrames(sec),fps:24,steps:50,cfg_scale:8,flow_shift:12,motion_score:20,...(Number.isInteger(seed)?{seed}:{})};}
+
 // ── 비용·시간 추정 (달러). lo~hi 범위로 보여 주고, 상한 검사는 비싼 쪽(hi)으로 한다
 const AREA=608*896;
 const RATE={ // 영상은 초당, 그림은 장당
   dirtymoss:{lo:.01,hi:.02,t:35},yogi:{lo:.01,hi:.02,t:35},primelust:{lo:.01,hi:.02,t:40},zimage:{lo:.004,hi:.01,t:12},
-  nai:{lo:0,hi:0,t:15},
+  nai:{lo:0,hi:0,t:15},sana:{lo:.0025,hi:.005,t:8,flat:1}, // fal $0.0025/백만 화소. 올림해서 받으면 두 배
+  sanav:{lo:.007,hi:.035,t:35}, // 실측 없음. 5초 한 컷에 GPU 2~10분이라고 잡은 어림 — 한 번 돌려 보고 고쳐라
   prism:{lo:.011,hi:.023,t:16},merge:{lo:.008,hi:.017,t:12},wan:{lo:.008,hi:.015,t:18},
   pvideo:{lo:.02,hi:.02,t:4,flat:1},pdraft:{lo:.005,hi:.005,t:3,flat:1},ws:{lo:.04,hi:.08,t:20,flat:1},xai:{lo:.02,hi:.05,t:15,flat:1},gk:{lo:0,hi:0,t:18,flat:1},
   subgrok:{lo:0,hi:0,t:40,flat:1},subgemini:{lo:0,hi:0,t:50,flat:1},subgpt:{lo:0,hi:0,t:70,flat:1},
 };
 const COLD=150; // 잠든 GPU 깨우는 시간(초)
-export const VIDEO_ENGINES=['prism','merge','wan','pvideo','pdraft','ws','xai','gk'];
+export const VIDEO_ENGINES=['prism','merge','wan','pvideo','pdraft','sanav','ws','xai','gk'];
 export function isVideo(engine){return VIDEO_ENGINES.includes(engine);}
 export function estimate(items,{lanes=1,cold=true}={}){ // items: [{engine,sec,w,h}]
   let lo=0,hi=0,t=0,rp=false;

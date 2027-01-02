@@ -141,8 +141,8 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
 </style>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<link rel="stylesheet" href="assets/studio.css?v=20270102c">
-<link rel="stylesheet" href="assets/textfit.css?v=20270102c">
+<link rel="stylesheet" href="assets/studio.css?v=20270102d">
+<link rel="stylesheet" href="assets/textfit.css?v=20270102d">
 </head>
 <body>
 <nav class="pb-modes" id="pbModes"><button data-m="book" class="on">📖 그림책</button><button data-m="comic">💬 만화</button><button data-m="mag">📰 잡지</button><button data-m="video">🎬 비디오</button></nav>
@@ -392,6 +392,10 @@ textarea.note{width:100%;background:var(--bg);border:1px solid var(--border);bor
       </div>
       <div style="width:100%;display:flex;gap:6px;align-items:center"><span id="tasteSt" style="flex:1"></span><button class="btn-sm" id="tasteReset" title="점수 기록 전부 지우기">점수 초기화</button></div>
     </div>
+    <div style="font-size:9px;font-weight:600;color:var(--green);margin:6px 0 2px">🟢 NVIDIA SANA — fal 유료 API (장당 약 $0.003)</div>
+    <div class="optgrid">
+      <label class="opt"><input type="checkbox" name="imgEng" value="sana"> SANA Sprint 1.6B (초고속 · fal 키 · 장당 약 $0.003)</label>
+    </div>
     <div style="font-size:9px;font-weight:600;color:var(--gemini);margin:6px 0 2px">💎 Gemini</div>
     <div class="optgrid">
       <label class="opt"><input type="checkbox" name="imgEng" value="nanobana3"> NanoBanana 3 (최신)</label>
@@ -610,7 +614,7 @@ const API_KEYS_CONFIG=[
   {id:'groq',label:'🚀 Groq',placeholder:'gsk_...'},
   {id:'cerebras',label:'⚡ Cerebras',placeholder:'csk-...'},
   {id:'openrouter',label:'🛣️ OpenRouter (400+모델·가성비 라우팅)',placeholder:'sk-or-v1-...'},
-  {id:'fal',label:'⚡ fal (FLUX 등 그림 · Hermes 기본 화가)',placeholder:'fal 키 (id:secret)'},
+  {id:'fal',label:'⚡ fal (SANA Sprint · FLUX 등 그림)',placeholder:'fal 키 (id:secret)'},
   {id:'civitai',label:'🧩 Civitai (체크포인트로 그리기)',placeholder:'civitai 키'},
   {id:'huggingface',label:'🤗 Hugging Face',placeholder:'hf_...'},
   {id:'wavespeed',label:'🌊 WaveSpeed (Hermes · Seedream·Z-Image·Wan 등)',placeholder:'wsk_...'},
@@ -913,7 +917,7 @@ function parseCuratorJSON(raw){
 }
 
 // ===== 이미지 엔진 =====
-const IMG_LABELS={subgpt:'ChatGPT (내 구독)',subgemini:'Gemini (내 구독)',subgrok:'Grok (내 구독)',submeta:'Meta AI (내 구독)',rpzimage:'RunPod Z-Image Turbo',rpsemireal:'RunPod SemiRealMM v5',rpprimelust:'RunPod PrimeLust MOSS',rpyogi:'RunPod Yogi MOSS v2',rpdirtymoss:'RunPod Dirty-Moss V2',nai45c:'NovelAI V4.5 Curated',gemflash:'Gemini 3.1 Flash Image',webpaint:'🌐 웹 화가 (구독)',muse2:'Meta Muse Image 2.0',muse:'Meta Muse Image 1.0',civzimg:'Civitai Z-Image Turbo',civanima:'Civitai Anima',krea3:'Krea 3',nai:'NovelAI V5 Full',nai5c:'NovelAI V5 Curated',nai5m:'NovelAI V5 Full 절약',nai45:'NovelAI V4.5 Full',nanobana3:'NanoBanana 3',nanobana21:'NanoBanana 2.1',nanobana2lite:'NanoBanana 2 Lite',nanobanapro:'NanoBanana Pro',gpt:'GPT Image 2.6 Flare',gptpro:'GPT Image 2.6 Sunburst',grok:'Grok Imagine 2.0',grokpro:'Grok Imagine 2.0 고화질'};
+const IMG_LABELS={sana:'SANA Sprint 1.6B (fal)',subgpt:'ChatGPT (내 구독)',subgemini:'Gemini (내 구독)',subgrok:'Grok (내 구독)',submeta:'Meta AI (내 구독)',rpzimage:'RunPod Z-Image Turbo',rpsemireal:'RunPod SemiRealMM v5',rpprimelust:'RunPod PrimeLust MOSS',rpyogi:'RunPod Yogi MOSS v2',rpdirtymoss:'RunPod Dirty-Moss V2',nai45c:'NovelAI V4.5 Curated',gemflash:'Gemini 3.1 Flash Image',webpaint:'🌐 웹 화가 (구독)',muse2:'Meta Muse Image 2.0',muse:'Meta Muse Image 1.0',civzimg:'Civitai Z-Image Turbo',civanima:'Civitai Anima',krea3:'Krea 3',nai:'NovelAI V5 Full',nai5c:'NovelAI V5 Curated',nai5m:'NovelAI V5 Full 절약',nai45:'NovelAI V4.5 Full',nanobana3:'NanoBanana 3',nanobana21:'NanoBanana 2.1',nanobana2lite:'NanoBanana 2 Lite',nanobanapro:'NanoBanana Pro',gpt:'GPT Image 2.6 Flare',gptpro:'GPT Image 2.6 Sunburst',grok:'Grok Imagine 2.0',grokpro:'Grok Imagine 2.0 고화질'};
 const ORI={
   landscape:{gemini:'16:9',gpt:'1536x1024',grok:'16:9',nai:[1216,832]},
   portrait:{gemini:'2:3',gpt:'1024x1536',grok:'2:3',nai:[832,1216]},
@@ -943,6 +947,7 @@ async function genImage0(eng,scene,ori,signal){
     case 'muse': return genMeta(scene.prompt_natural,'muse-image-1.0',o.gpt,signal);
     case 'civzimg': return genCustom({id:'civzimg',kind:'civitai',model:'eco:zImage:turbo',keyId:'civitai',dialect:'natural',label:'Civitai Z-Image'},scene,ori,signal);
     case 'civanima': return genCustom({id:'civanima',kind:'civitai',model:'eco:anima',keyId:'civitai',dialect:'tags',label:'Civitai Anima'},scene,ori,signal);
+    case 'sana': return sanaPaint(scene,ori,signal);
     case 'krea3': return genCustom({id:'krea3',kind:'krea',model:'krea/krea-3',keyId:'krea',dialect:'natural',label:'Krea 3'},scene,ori,signal);
     case 'nai': return genNAI(scene,'nai-diffusion-5-full',o.nai,signal);
     case 'nai5c': return genNAI(scene,'nai-diffusion-5-curated',o.nai,signal);
@@ -2208,25 +2213,26 @@ function init(){
 }
 init();
 </script>
-<script src="assets/modes.js?v=20270102c"></script>
-<script src="assets/desk.js?v=20270102c"></script>
-<script src="assets/book-ui.js?v=20270102c"></script>
-<script src="assets/textfit.js?v=20270102c"></script>
-<script src="assets/runpod-workflows.js?v=20270102c"></script>
-<script src="assets/studio-engines.js?v=20270102c"></script>
-<script src="assets/studio-mag.js?v=20270102c"></script>
-<script src="assets/studio-ui.js?v=20270102c"></script>
-<script src="assets/studio-mat.js?v=20270102c"></script>
-<script src="assets/studio-web.js?v=20270102c"></script>
-<script src="assets/studio-sub.js?v=20270102c"></script>
-<script src="assets/page-png.js?v=20270102c"></script>
-<script src="assets/comic-panels.js?v=20270102c"></script>
-<script src="assets/director.js?v=20270102c"></script>
-<script src="assets/batch.js?v=20270102c"></script>
-<script src="assets/one-studio.js?v=20270102c"></script>
-<script src="assets/wildcard.js?v=20270102c"></script>
-<script src="assets/studio-link.js?v=20270102c"></script>
-<script src="assets/studio-video.js?v=20270102c"></script>
-<script type="module" src="assets/video-studio.js?v=20270102c"></script>
+<script src="assets/modes.js?v=20270102d"></script>
+<script src="assets/desk.js?v=20270102d"></script>
+<script src="assets/book-ui.js?v=20270102d"></script>
+<script src="assets/textfit.js?v=20270102d"></script>
+<script src="assets/runpod-workflows.js?v=20270102d"></script>
+<script src="assets/studio-engines.js?v=20270102d"></script>
+<script src="assets/sana.js?v=20270102d"></script>
+<script src="assets/studio-mag.js?v=20270102d"></script>
+<script src="assets/studio-ui.js?v=20270102d"></script>
+<script src="assets/studio-mat.js?v=20270102d"></script>
+<script src="assets/studio-web.js?v=20270102d"></script>
+<script src="assets/studio-sub.js?v=20270102d"></script>
+<script src="assets/page-png.js?v=20270102d"></script>
+<script src="assets/comic-panels.js?v=20270102d"></script>
+<script src="assets/director.js?v=20270102d"></script>
+<script src="assets/batch.js?v=20270102d"></script>
+<script src="assets/one-studio.js?v=20270102d"></script>
+<script src="assets/wildcard.js?v=20270102d"></script>
+<script src="assets/studio-link.js?v=20270102d"></script>
+<script src="assets/studio-video.js?v=20270102d"></script>
+<script type="module" src="assets/video-studio.js?v=20270102d"></script>
 </body>
 </html>

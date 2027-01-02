@@ -1,7 +1,7 @@
 /* 책상 정리 — 제일 중요한 셋을 맨 위에, 색깔로 갈라서:
    ① 큐레이터(글 쓰는 AI) ② 그림 모델 ③ 무엇을 원하나(주제 + 참고 그림·글) → 찍기
    나머지(수위·화풍·판형·만화·RunPod·Civitai·API 키)는 ⚙️ 세부 설정 안에 접어 둔다. */
-const DESK_REC_ENG=['nai','nai5m']; // 기본은 NovelAI V5 Full과 V5 빠른(절약) 둘만 — 나머지는 '다른 그림 AI'
+const DESK_REC_ENG=['nai','nai5m','sana']; // 기본은 NovelAI V5 Full과 V5 빠른(절약), 그리고 SANA Sprint만 — 나머지는 '다른 그림 AI'
 const DESK_DEF_CUR='openrouter|or-gem4h'; // OpenRouter의 Gemini 4 Hydrogen — 그림을 잘 보고(참조 그림), 한국어도 되고, 값도 낮은 편
 const dk$=id=>document.getElementById(id);
 function deskField(id){return dk$(id)?.closest('.gs-field');}

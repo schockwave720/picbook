@@ -193,3 +193,8 @@ test('P-Video 주문서: 정수 초, 부풀리기 끔, 값은 5초 $0.10 · 초�
   assert.deepEqual([b.duration,b.draft,b.prompt_upsampling,b.seed],[5,true,false,7]);assert.equal(R.pvSeconds(99),10);assert.equal(R.realSec('pvideo',5),5);
   const c=e=>R.estimate([{engine:e,sec:5,w:608,h:896}]).hi;assert.ok(Math.abs(c('pvideo')-.1)<1e-9&&Math.abs(c('pdraft')-.025)<1e-9);assert.equal(R.pickOutput({result:'https://image.runpod.ai/a.mp4',cost:.1},'video'),'https://image.runpod.ai/a.mp4');
   assert.equal(R.pvFile('https://image.runpod.ai/p-video/ab-1/result.mp4'),'/rpfile/p-video/ab-1/result.mp4');assert.equal(R.pvFile('https://evil.example/p-video/a/result.mp4'),null);});
+test('SANA-Video 주문서: 공식 규격(736×1280, 8n+1 프레임, 24fps)이고 기본 엔드포인트는 없다',()=>{
+  const b=R.buildSanaVideo({image:'x',prompt:'p',ori:'portrait',sec:5,seed:7});assert.deepEqual([b.task,b.width,b.height,b.num_frames,b.fps,b.steps,b.cfg_scale,b.seed],['ti2v',736,1280,121,24,50,8,7]);
+  assert.deepEqual(R.sanaSize('landscape'),[1280,736]);for(const s of [0,1,2,3.3,5,8,15]){const f=R.sanaFrames(s);assert.equal((f-1)%8,0);assert.ok(f>=49&&f<=193);}
+  assert.equal(R.DEFAULT_EP.sana,undefined);assert.ok(R.isMute('sanav')&&R.isMute('pvideo')&&!R.isMute('merge'));assert.ok(R.isVideo('sanav'));assert.ok(Math.abs(R.realSec('sanav',5)-121/24)<1e-9);});
+test('SANA Sprint 값: 한 장 $0.0025~0.005, GPU 깨우는 시간은 안 붙는다',()=>{const e=R.estimate([{engine:'sana'}]);assert.deepEqual([e.lo,e.hi,e.sec],[.0025,.005,8]);});

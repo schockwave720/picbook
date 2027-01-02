@@ -1,6 +1,6 @@
 /* 🎬 한 번에 만들기 — 글에서 길이·비율을 읽고, 총 길이를 맞추고, 무엇을 다시 찍어야 하는지 가린다. 순수 모듈. */
-import * as D from './drama-prompts.js?v=20270101a';
-import {PURPOSE,LOOKS} from './drama-director.js?v=20270101a';
+import * as D from './drama-prompts.js?v=20270102d';
+import {PURPOSE,LOOKS} from './drama-director.js?v=20270102d';
 
 export const LENS_SEC={auto:'길이 알아서',5:'5초 한 컷',10:'10초 한 컷',15:'15초',20:'20초',30:'30초',45:'45초',60:'1분',90:'1분 30초',120:'2분',180:'3분',240:'4분',300:'5분'};
 export const clampSec=n=>Math.max(4,Math.min(600,Math.round(+n||30)));
