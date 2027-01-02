@@ -57,7 +57,10 @@ try{await Promise.all([
     await pg.reload();await pg.waitForTimeout(900);await until(async()=>(await pg.evaluate(()=>window.VS?.P?.scenes?.[0]?.clips?.length))===1,'저장');ok('비디오(가짜 worker): 진행률 → 새로 고침 → 이어받기 → 저장');
     // 메모리 부족은 한 번만 더, 주문서 거절은 다시 안 보낸다. 앞 영상은 남는다
     w.fail='BAD_INPUT: 크기';await btn('🔄 다시 $0.0');await until(async()=>/주문서를 worker가 거절/.test((await P()).scenes[0].err?.msg||''),'거절');const n=w.rp.length;assert.equal(n,3);assert.equal((await P()).scenes[0].clips.length,1);w.fail=null;
-    const k=await pg.evaluate(()=>{const s={...VS.P.scenes[0],still_prompt:'nude figure'};return [VS.pick('still',s,'sana').engine,VS.pick('video',s,'sanav').engine];});assert.ok(!k.includes('sana')&&k[1]==='merge');ok('비디오: 거절된 주문은 되풀이하지 않고, 노골 장면은 SANA로 안 간다');})(),
+    const k=await pg.evaluate(()=>{const s={...VS.P.scenes[0],still_prompt:'nude figure'};return [VS.pick('still',s,'sana').engine,VS.pick('video',s,'sanav').engine];});assert.ok(!k.includes('sana')&&k[1]==='merge');ok('비디오: 거절된 주문은 되풀이하지 않고, 노골 장면은 SANA로 안 간다');
+    // 인물 시트: SANA는 SANA 주문서, 기존 화가는 예전 ComfyUI 작업표 그대로
+    w.rp.length=3;const sheet=()=>P().then(p=>p.chars[0].sheet);await pg.locator('.vs-sheet >> text=3패널 시트').first().click();await until(sheet,'SANA 시트');assert.deepEqual([w.rp[3].ep,w.rp[3].input.task,w.rp[3].input.width,w.rp[3].input.height],[EP,'t2i',1216,832]);const was=await sheet();
+    await pg.evaluate(()=>localStorage.setItem('pb_vs_cfg',JSON.stringify({...JSON.parse(localStorage.pb_vs_cfg),still:'dirtymoss'})));await pg.locator('.vs-sheet >> text=3패널 시트').first().click();await until(async()=>{const x=await sheet();return x&&x!==was;},'기존 시트');assert.ok(w.rp[4].input.workflow&&!w.rp[4].policy&&w.rp[4].ep==='gm0bxfxd4tm84l');ok('인물 시트: SANA와 기존 화가 둘 다');})(),
   ]);assert.deepEqual(errs,[]);
 }catch(e){console.log('❌',e.stack.slice(0,1200),errs);process.exitCode=1;}
 finally{await br.close();srv.close();fs.rmSync(T,{recursive:true,force:true});}
