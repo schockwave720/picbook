@@ -90,7 +90,7 @@ function comicScene(ctx,plan,scene,si,who){
   const L=plan._cpl=plan._cpl||cpPlan(plan.scenes),p=L.findIndex(g=>g.some(q=>q.i===si)),k=L[p].findIndex(q=>q.i===si);ctx._cp=ctx._cp||new Map();
   for(const eng of ctx.engines){const key=(plan._cpid=plan._cpid||Math.random())+eng+p;let pg=ctx._cp.get(key);
     if(!pg){pg=cpPage(ctx,plan,p,L[p].map(q=>q.z),eng,who);ctx._cp.set(key,pg);}
-    const q=pg.panels[k];q.scene=scene;q.ori=cpOri(q.size);ctx.addJob();cpDraw(pg,q,ctx.signal).finally(()=>{pg.left--;if(ctx.isLive())ctx.tick(pg.left===0);});}
+    const q=pg.panels[k];q.scene=scene;{const w=wcNote(()=>pg.panels.map(x=>x.scene)),o=pg.slot.querySelector('.wc-sent');if(w)o?o.replaceWith(w):pg.slot.append(w);}q.ori=cpOri(q.size);ctx.addJob();cpDraw(pg,q,ctx.signal).finally(()=>{pg.left--;if(ctx.isLive())ctx.tick(pg.left===0);});}
 }
 function cpPage(ctx,plan,p,sizes,eng,who){
   const slot=el('div','img-card cp-page'),im=document.createElement('img'),lab=el('div','lab'),st=el('span','',''),row=el('div','cp-row');im.alt=`${plan.title||'만화'} ${p+1}쪽`;
